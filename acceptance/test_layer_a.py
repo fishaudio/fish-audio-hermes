@@ -943,11 +943,12 @@ def test_live_stt_compat(paid, request):
 def test_live_stt_vocabulary(paid, request):
     # A vocabulary list over Fish's limits (110 valid terms and one of 40 characters) still opens the realtime session
     # and transcribes: the plugin cuts it to 100 terms of up to 32 characters (code points) before the config is sent.
-    # The kept terms include one of exactly 32 ASCII characters and one of 32 CJK code points.
+    # The kept terms include one of exactly 32 ASCII characters, one of 32 CJK code points (96 UTF-8 bytes) and one of
+    # 20 emoji (40 UTF-16 units), so a pass also shows Fish counts code points.
     if paid.meta['host'] == 'evaos':
         na(request, 'matrix O: fork has no live STT seam or transcribe-stream route')
     words = sorted({w.strip('.,?!').lower() for clip in LIVE_CLIPS for w in ASR_TEXTS[clip].split()} - {''})
-    terms = words + ['f' * 32, '魚' * 32, 'x' * 40] + [f'Fishterm {i}' for i in range(108 - len(words))]
+    terms = words + ['f' * 32, '魚' * 32, '🐟' * 20, 'x' * 40] + [f'Fishterm {i}' for i in range(107 - len(words))]
     saved = config(paid)
     try:
         altered = copy.deepcopy(saved)

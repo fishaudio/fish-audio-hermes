@@ -259,7 +259,8 @@ def test_dictation_terms_cap_and_quiet_logging(caplog, monkeypatch):
     monkeypatch.setattr(settings, "_terms_warned", [0])
     terms = [f"Secretname{i}" for i in range(105)]
     with caplog.at_level("WARNING"):
-        assert settings.dictation_terms({"dictation_terms": terms + terms + [7, "y" * 33, "Y" * 33]}) == terms[:100]
+        for _ in range(2):
+            assert settings.dictation_terms({"dictation_terms": terms + terms + [7, "y" * 33, "Y" * 33]}) == terms[:100]
         assert settings.dictation_terms({"dictation_terms": terms}) == terms[:100]
     # Each distinct term counts once (5 over the cap, 1 non-text item, 1 over-long term), and the same count warns once.
     assert caplog.text.count("Skipped 7 live dictation terms") == 1 and "Skipped 5 live dictation terms" in caplog.text
