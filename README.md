@@ -326,7 +326,8 @@ final second). Microphone PCM streams to
 the old ElevenLabs-compatible endpoint with phrase captions and billing per committed phrase.
 Set `dictation_terms` to a comma-separated list of names, products and jargon (up to 100 terms of up to 32
 characters) and the plugin sends it to the realtime endpoint as custom vocabulary when each session opens; blank,
-repeated, over-long and extra terms are skipped, so the list can never stop a session from starting. The compat
+repeated, over-long and extra terms are skipped (lengths count characters as Unicode code points), so the list
+stays inside Fish's limits. The compat
 endpoint and file transcription take no vocabulary.
 Remote self-hosted endpoints and plugin-host isolation keep file transcription; a loopback `base_url` receives
 live audio. Language and prompt hints are ignored on both endpoints.

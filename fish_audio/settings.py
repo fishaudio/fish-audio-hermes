@@ -231,27 +231,30 @@ _terms_warned = [0]
 
 def dictation_terms(transport):
     """The dictation_terms setting as Fish's realtime context.terms: commas or new lines separate terms; a YAML list
-    works too. Blank and repeated terms are dropped, and so are terms over Fish's limits, so an over-long list can never
-    refuse the session. The terms themselves are never logged."""
+    works too. Blank and repeated terms are dropped, and so are non-text items and terms over Fish's limits (counted in
+    code points). Only the number skipped is logged, never the terms."""
     raw = _mapping(transport).get("dictation_terms")
     if isinstance(raw, str):
         items = re.split(r"[,\n]", raw)
     elif isinstance(raw, list):
-        items = [item for item in raw if isinstance(item, str)]
+        items = raw
     else:
         return []
     terms, seen, skipped = [], set(), 0
     for item in items:
+        if not isinstance(item, str):
+            skipped += 1
+            continue
         term = " ".join(item.split())
         if not term or term.casefold() in seen:
             continue
+        seen.add(term.casefold())
         if len(term) > MAX_TERM_CHARS or len(terms) == MAX_DICTATION_TERMS:
             skipped += 1
             continue
-        seen.add(term.casefold())
         terms.append(term)
-    if skipped and _terms_warned[0] != skipped:
-        _terms_warned[0] = skipped
+    warn, _terms_warned[0] = skipped and _terms_warned[0] != skipped, skipped
+    if warn:
         logger.warning("Skipped %d live dictation terms: Fish takes up to %d terms of up to %d characters.",
                        skipped, MAX_DICTATION_TERMS, MAX_TERM_CHARS)
     return terms

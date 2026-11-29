@@ -246,6 +246,7 @@ def test_dictation_terms_reach_the_realtime_config(realtime, monkeypatch):
     (None, []), ("", []), (" , \n ", []), (7, []), ({"a": 1}, []),
     (["Main  Street", 3, "", "main street", "Kyoto"], ["Main Street", "Kyoto"]),
     ("a" * 32 + "," + "b" * 33, ["a" * 32]),
+    ("漢" * 32 + "\n" + "字" * 33, ["漢" * 32]),
 ])
 def test_dictation_terms_parsing(value, expected):
     from fish_audio.settings import dictation_terms
@@ -253,12 +254,15 @@ def test_dictation_terms_parsing(value, expected):
     assert dictation_terms(None) == []
 
 
-def test_dictation_terms_cap_and_quiet_logging(caplog):
-    from fish_audio.settings import dictation_terms
+def test_dictation_terms_cap_and_quiet_logging(caplog, monkeypatch):
+    from fish_audio import settings
+    monkeypatch.setattr(settings, "_terms_warned", [0])
     terms = [f"Secretname{i}" for i in range(105)]
     with caplog.at_level("WARNING"):
-        assert dictation_terms({"dictation_terms": terms}) == terms[:100]
-    assert "Skipped 5 live dictation terms" in caplog.text
+        assert settings.dictation_terms({"dictation_terms": terms + terms + [7, "y" * 33, "Y" * 33]}) == terms[:100]
+        assert settings.dictation_terms({"dictation_terms": terms}) == terms[:100]
+    # Each distinct term counts once (5 over the cap, 1 non-text item, 1 over-long term), and the same count warns once.
+    assert caplog.text.count("Skipped 7 live dictation terms") == 1 and "Skipped 5 live dictation terms" in caplog.text
     assert "Secretname" not in caplog.text
 
 
