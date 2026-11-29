@@ -93,10 +93,20 @@ function launch(tree) {
 
 // --- shared UI steps ---
 const SHIM = fs.readFileSync(path.join(HERE, 'mic-shim.js'), 'utf8')
+// Desktop 0.23.5+ covers the whole window with a first-run "choose an inference provider" screen while no model
+// provider is configured, which the test home never has. A user dismisses it with "I'll choose a provider later";
+// the harness sets the same remembered skip before the app loads (setup, not a row).
+const SKIP_FIRST_RUN = "try { localStorage.setItem('hermes-onboarding-skipped-v1', '1') } catch {}"
 async function setup(s) {
   await s.cdp.send('Page.enable')
   await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SHIM })
+  await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SKIP_FIRST_RUN })
   await s.page.evaluate(SHIM)
+  if (await s.page.evaluate(() => localStorage.getItem('hermes-onboarding-skipped-v1') !== '1')) {
+    await s.page.evaluate(SKIP_FIRST_RUN)
+    await s.page.evaluate(() => location.reload())
+    await s.page.waitForLoadState('domcontentloaded', { timeout: 60000 }).catch(() => {})
+  }
   await c.clickText(s, 'No thanks', { timeout: 1500 }).catch(() => {})
   return enableDesktopHalf(s)
 }
