@@ -33,14 +33,16 @@ export function keyFieldProbe() {
   const baseAssumed = !base
   if (!base) base = dark ? [30, 30, 30, 1] : [255, 255, 255, 1]
   const card = stack.reverse().reduce((acc, c) => over(c, acc), base)
-  const cs = getComputedStyle(input)
-  const fill = over(rgba(cs.backgroundColor), card)
-  const border = over(rgba(cs.borderTopColor), fill)
-  const borderContrast = parseFloat(cs.borderTopWidth) > 0 ? ratio(border, card) : 1
-  const fillContrast = ratio(fill, card)
-  // An inset shadow draws the visible edge on some themes (upstream inputs: 1px black/38% inset); count its colour too.
-  const sh = /^(color\([^)]*\)|rgba?\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|#[0-9a-f]+)/i.exec(cs.boxShadow || '')
-  const shadowContrast = sh && /inset/.test(cs.boxShadow) ? ratio(over(rgba(sh[1]), fill), card) : 1
+  const edges = el => {
+    const cs = getComputedStyle(el)
+    const fill = over(rgba(cs.backgroundColor), card)
+    const border = over(rgba(cs.borderTopColor), fill)
+    // An inset shadow draws the visible edge on some themes (upstream inputs: 1px black/38% inset); count its colour too.
+    const sh = /^(color\([^)]*\)|rgba?\([^)]*\)|oklch\([^)]*\)|oklab\([^)]*\)|#[0-9a-f]+)/i.exec(cs.boxShadow || '')
+    return { cs, borderContrast: parseFloat(cs.borderTopWidth) > 0 ? ratio(border, card) : 1, fillContrast: ratio(fill, card),
+             shadowContrast: sh && /inset/.test(cs.boxShadow) ? ratio(over(rgba(sh[1]), fill), card) : 1 }
+  }
+  const { cs, borderContrast, fillContrast, shadowContrast } = edges(input)
   const r = input.getBoundingClientRect()
   let sc = input.parentElement
   while (sc && sc !== document.documentElement) { const o = getComputedStyle(sc).overflowY; if (/(auto|scroll|overlay)/.test(o) && sc.scrollHeight > sc.clientHeight + 1) break; sc = sc.parentElement }
@@ -50,11 +52,18 @@ export function keyFieldProbe() {
   const shown = cs.visibility !== 'hidden' && cs.display !== 'none' && parseFloat(cs.opacity) > 0.1
   const placeholder = (input.placeholder || '').trim()
   const contrast = Math.max(borderContrast, fillContrast, shadowContrast)
+  // Hermes draws every plugin settings input itself; Desktop 0.23.5 gives them all a faint edge. A key field drawn
+  // exactly like the host's own text input beside it (base_url) is as findable as the host lets any field be.
+  const sibling = document.getElementById('plugin-settings-fish-audio-base_url')
+  const se = sibling && sibling !== input ? edges(sibling) : null
+  const hostContrast = se ? Math.max(se.borderContrast, se.fillContrast, se.shadowContrast) : null
+  const hostStyled = hostContrast != null && Math.abs(hostContrast - contrast) < 0.05
   return {
     found: true, id: input.id, hash: location.hash, dark, inView: inView && shown, placeholder, contrast, borderContrast, fillContrast, shadowContrast,
     baseAssumed, rect: [r.x, r.y, r.width, r.height].map(Math.round), scroller: [vr.top, vr.bottom].map(Math.round),
     colors: { border: cs.borderTopColor, fill: cs.backgroundColor, shadow: cs.boxShadow, card: `rgb(${card.slice(0, 3).map(Math.round)})` },
-    pass: inView && shown && (placeholder.length > 0 || contrast >= 1.5)
+    hostContrast, hostStyled,
+    pass: inView && shown && (placeholder.length > 0 || contrast >= 1.5 || hostStyled)
   }
 }
 

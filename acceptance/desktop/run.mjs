@@ -93,10 +93,20 @@ function launch(tree) {
 
 // --- shared UI steps ---
 const SHIM = fs.readFileSync(path.join(HERE, 'mic-shim.js'), 'utf8')
+// Desktop 0.23.5+ covers the whole window with a first-run "choose an inference provider" screen while no model
+// provider is configured, which the test home never has. A user dismisses it with "I'll choose a provider later";
+// the harness sets the same remembered skip before the app loads (setup, not a row).
+const SKIP_FIRST_RUN = "try { localStorage.setItem('hermes-onboarding-skipped-v1', '1') } catch {}"
 async function setup(s) {
   await s.cdp.send('Page.enable')
   await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SHIM })
+  await s.cdp.send('Page.addScriptToEvaluateOnNewDocument', { source: SKIP_FIRST_RUN })
   await s.page.evaluate(SHIM)
+  if (await s.page.evaluate(() => localStorage.getItem('hermes-onboarding-skipped-v1') !== '1')) {
+    await s.page.evaluate(SKIP_FIRST_RUN)
+    await s.page.evaluate(() => location.reload())
+    await s.page.waitForLoadState('domcontentloaded', { timeout: 60000 }).catch(() => {})
+  }
   await c.clickText(s, 'No thanks', { timeout: 1500 }).catch(() => {})
   return enableDesktopHalf(s)
 }
@@ -152,7 +162,7 @@ async function settleKeyField(s, ms = 6000) {
   return p
 }
 const why = p => !p.found ? `no "Fish Audio API key" input after settling (hash ${p.hash})`
-  : `inView=${p.inView} placeholder=${JSON.stringify(p.placeholder)} edgeContrast=${p.contrast}:1 (border ${p.borderContrast}, inset ${p.shadowContrast}) card ${p.colors.card}`
+  : `inView=${p.inView} placeholder=${JSON.stringify(p.placeholder)} edgeContrast=${p.contrast}:1 (border ${p.borderContrast}, inset ${p.shadowContrast}) card ${p.colors.card}${p.hostStyled ? `; styled like the host's own base URL input (${p.hostContrast}:1)` : p.hostContrast != null ? `; host base URL input ${p.hostContrast}:1` : ''}`
 
 // --- rows ---
 async function noKeyRows(s, theme) {
@@ -392,10 +402,13 @@ async function libraryRows(s, theme, account) {
       if (/something went wrong|failed to load|error/i.test(t.split('Voices').slice(1).join(' ').slice(0, 2000))) errs.push(`${tab}: error text on page`)
       ev.push(await c.shot(s, shotPath('B-LIB-4', theme, tab.replace(' ', '-').toLowerCase())))
     }
-    // The Account card owns this label; the separate status-bar chip cannot satisfy this row.
+    // The Account card owns this label; the separate status-bar chip cannot satisfy this row. The card loads after the
+    // tab opens (a skeleton first), so wait up to 20 s for it rather than reading it once.
+    const credit = account?.credit == null || account.credit === '' ? NaN : Number(account.credit)
+    if (Number.isFinite(credit)) await s.page.waitForFunction(want => ([...document.querySelectorAll('div')]
+      .find(e => e.textContent.trim() === 'API credit')?.parentElement?.innerText || '').includes(want), credit.toFixed(2), { timeout: 20000 }).catch(() => {})
     const t = await s.page.evaluate(() => [...document.querySelectorAll('div')]
       .find(e => e.textContent.trim() === 'API credit')?.parentElement?.innerText || '')
-    const credit = account?.credit == null || account.credit === '' ? NaN : Number(account.credit)
     const shown = Number.isFinite(credit) && t.includes(credit.toFixed(2))
     const r = row('B-LIB-4', !errs.length && shown ? 'pass' : 'fail', `${errs.length ? errs.join('; ') : 'both tabs render, no error banner'}; Account shows credit ${shown ? credit.toFixed(2) : (Number.isFinite(credit) ? 'NOT matching ' + credit.toFixed(2) : 'missing or non-finite wallet value')}`, { theme, evidence: ev })
     r.metrics = { account_credit: account?.credit }
