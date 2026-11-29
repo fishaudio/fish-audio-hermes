@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Live dictation vocabulary (`dictation_terms`):** a new setting (Settings ▸ Plugins ▸ Fish Audio, or `plugins.entries.fish-audio.settings.dictation_terms`) lists names, products and jargon for live dictation to recognize. The plugin sends it to Fish's realtime endpoint (`transcribe-stream-1`) as `context.terms`, cut to Fish's limits of 100 terms of up to 32 characters. New acceptance row A-STT-VOCAB.
+
 ## 1.15.0 — 2026-11-27
 
 Adds Fish Audio's `s3-pro` TTS model (`S3 Pro`); the default paid model stays `s2.1-pro`.

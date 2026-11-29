@@ -37,6 +37,11 @@ config_schema:
     default: realtime
     label: "Live dictation endpoint"
     description: "realtime: Fish's transcribe-stream-1 (Preview), word-by-word captions, billed $0.36 per hour of open session, per second. compat: Fish's ElevenLabs-compatible endpoint, phrase captions, billed per committed phrase."
+  dictation_terms:
+    type: str
+    default: ""
+    label: "Live dictation vocabulary"
+    description: "Names, products and jargon for live dictation to recognize, separated by commas: up to 100 terms of up to 32 characters each. Used by the realtime endpoint (transcribe-stream-1) only."
   transport:
     type: str
     choices: [http, ws]

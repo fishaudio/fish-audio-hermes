@@ -225,6 +225,38 @@ def transport_settings():
     return _mapping(_mapping(_mapping(_mapping(config.get("plugins")).get("entries")).get("fish-audio")).get("settings"))
 
 
+MAX_DICTATION_TERMS, MAX_TERM_CHARS = 100, 32  # Fish's realtime limits for context.terms
+_terms_warned = [0]
+
+
+def dictation_terms(transport):
+    """The dictation_terms setting as Fish's realtime context.terms: commas or new lines separate terms; a YAML list
+    works too. Blank and repeated terms are dropped, and so are terms over Fish's limits, so an over-long list can never
+    refuse the session. The terms themselves are never logged."""
+    raw = _mapping(transport).get("dictation_terms")
+    if isinstance(raw, str):
+        items = re.split(r"[,\n]", raw)
+    elif isinstance(raw, list):
+        items = [item for item in raw if isinstance(item, str)]
+    else:
+        return []
+    terms, seen, skipped = [], set(), 0
+    for item in items:
+        term = " ".join(item.split())
+        if not term or term.casefold() in seen:
+            continue
+        if len(term) > MAX_TERM_CHARS or len(terms) == MAX_DICTATION_TERMS:
+            skipped += 1
+            continue
+        seen.add(term.casefold())
+        terms.append(term)
+    if skipped and _terms_warned[0] != skipped:
+        _terms_warned[0] = skipped
+        logger.warning("Skipped %d live dictation terms: Fish takes up to %d terms of up to %d characters.",
+                       skipped, MAX_DICTATION_TERMS, MAX_TERM_CHARS)
+    return terms
+
+
 _OPERATOR_TERMINAL = ContextVar("fish_audio_operator_terminal", default=False)
 
 

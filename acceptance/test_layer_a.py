@@ -939,6 +939,24 @@ def test_live_stt_compat(paid, request):
         set_config(paid, saved)
 
 
+@pytest.mark.row('A-STT-VOCAB')
+def test_live_stt_vocabulary(paid, request):
+    # A full vocabulary list over Fish's limits (101 terms, one over 32 characters) still opens the realtime
+    # session and transcribes: the plugin cuts it to 100 terms of up to 32 characters before the config is sent.
+    if paid.meta['host'] == 'evaos':
+        na(request, 'matrix O: fork has no live STT seam or transcribe-stream route')
+    words = sorted({w.strip('.,?!').lower() for clip in LIVE_CLIPS for w in ASR_TEXTS[clip].split()} - {''})
+    terms = words + [f'Fishterm {i}' for i in range(101 - len(words) - 1)] + ['x' * 40]
+    saved = config(paid)
+    try:
+        altered = copy.deepcopy(saved)
+        altered.setdefault('plugins', {}).setdefault('entries', {}).setdefault('fish-audio', {}).setdefault('settings', {})['dictation_terms'] = ', '.join(terms)
+        set_config(paid, altered)
+        paced_live_stt(paid, request)
+    finally:
+        set_config(paid, saved)
+
+
 @pytest.mark.row('A-TOOL-AUDITION')
 def test_voice_audition(paid, request):
     code = '\n    '.join([

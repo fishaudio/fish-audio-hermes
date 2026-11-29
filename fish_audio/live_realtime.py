@@ -27,8 +27,9 @@ def _clean(text):
 
 
 class FishRealtimeSession(_LiveSession):
-    def __init__(self, url, key, user_agent, errors):
+    def __init__(self, url, key, user_agent, errors, terms=()):
         super().__init__(url, key, user_agent, errors)
+        self._terms = list(terms)
         self._pending, self._texts, self._draft = bytearray(), {}, None
         self._done = self._degraded = False
         self._noise = 0
@@ -43,9 +44,12 @@ class FishRealtimeSession(_LiveSession):
                                open_timeout=8, close_timeout=1, max_size=1024 * 1024, ping_interval=None)
         self._connected = self._activity = time.monotonic()
         self._watch()
-        self._send({"type": "config", "protocol_version": 1,
-                    "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1},
-                    "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}})
+        config = {"type": "config", "protocol_version": 1,
+                  "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1},
+                  "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}}
+        if self._terms:
+            config["context"] = {"terms": self._terms}
+        self._send(config)
         deadline = time.monotonic() + 8
         while True:
             remaining = deadline - time.monotonic()
