@@ -250,6 +250,7 @@ All settings are per profile.
 | Pronunciation dictionaries | `tts.fish-audio.pronunciation_dictionary`; `fish_pronunciations use` | Up to three pinned dictionaries for ordinary voice replies. |
 | Streaming | `plugins.entries.fish-audio.settings.streaming` | `auto` streams sentence by sentence on Hermes 0.21.6+; `"off"` uses whole-file speech. |
 | Live dictation | `stt.streaming: true`; `live_transcription` | `realtime` (Preview, word by word) or `compat` (phrase captions). |
+| Dictation vocabulary | `dictation_terms` | Names, products and jargon for live dictation to recognize, separated by commas (or a YAML list): up to 100 terms of up to 32 characters each; longer or extra terms are skipped. Realtime endpoint only. |
 | Free-model policy | `allow_free_model` | `false` never uses `s2.1-pro-free`, even when named. |
 | API endpoint | `base_url` | Fish's API by default; any https URL, or http on loopback, for a self-hosted endpoint. |
 | Operator mode | `operator_account` | The operator manages the key and billing; the agent hides amounts and account links. |
@@ -275,11 +276,12 @@ plugins:
       settings:
         streaming: auto        # auto | "off"
         live_transcription: realtime # realtime (Preview) | compat
+        dictation_terms: "Fish Audio, Hermes, Kubernetes" # live dictation vocabulary (realtime)
         allow_free_model: true # false = never use s2.1-pro-free
 ```
 
 The `plugins.entries.fish-audio.settings` keys (`base_url`, `streaming`, `transport`, `allow_free_model`,
-`live_transcription`, `operator_account`) and the API key also appear in Desktop ▸ Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings (on
+`live_transcription`, `dictation_terms`, `operator_account`) and the API key also appear in Desktop ▸ Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings (on
 older Desktop, the gear on the fish-audio row in Capabilities ▸ Plugins). Set the voice and model from the Fish Audio settings page, the Voices page, `/fish use` or
 `/fish model`. Saved voice names live in `tts.fish-audio.aliases` (name → voice id). On a managed agent, when the
 operator sets the voice, model or names, the plugin says so instead of saving.
@@ -322,6 +324,11 @@ of open session, per second, including silence and that final wait (about $0.001
 final second). Microphone PCM streams to
 `wss://api.fish.audio/v1/asr/realtime`. Set `plugins.entries.fish-audio.settings.live_transcription: compat` to use
 the old ElevenLabs-compatible endpoint with phrase captions and billing per committed phrase.
+Set `dictation_terms` to a comma-separated list of names, products and jargon (up to 100 terms of up to 32
+characters) and the plugin sends it to the realtime endpoint as custom vocabulary when each session opens; blank,
+repeated, over-long and extra terms are skipped (lengths count characters as Unicode code points), so the list
+stays inside Fish's limits. The compat
+endpoint and file transcription take no vocabulary.
 Remote self-hosted endpoints and plugin-host isolation keep file transcription; a loopback `base_url` receives
 live audio. Language and prompt hints are ignored on both endpoints.
 

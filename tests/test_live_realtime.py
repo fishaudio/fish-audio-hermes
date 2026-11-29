@@ -226,3 +226,49 @@ def test_clean_keeps_a_mark_after_a_tag_on_its_letter():
     assert live_realtime._clean("e[x]\u0301") == "e\u0301"
     assert live_realtime._clean("ก[laughter]ิน") == "กิน"
     assert live_realtime._clean("नमस्ते[laughter]दोस्त") == "नमस्ते दोस्त"
+
+
+def test_dictation_terms_reach_the_realtime_config(realtime, monkeypatch):
+    terms = "Fish Audio, transcribe-stream-1\nZephyr,, fish audio , " + "x" * 33
+    server, _ = realtime()  # registers the loopback port; that session never connects
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"base_url": server.base, "dictation_terms": terms})
+    session = stt.FishAudioTranscriptionProvider().open_stream_session()
+    try:
+        session.push_audio(bytes(3200))
+        result = session.finalize()
+        assert result["success"] is True, result
+        assert server.frames[0]["context"] == {"terms": ["Fish Audio", "transcribe-stream-1", "Zephyr"]}
+    finally:
+        session._close()
+
+
+@pytest.mark.parametrize("value,expected", [
+    (None, []), ("", []), (" , \n ", []), (7, []), ({"a": 1}, []),
+    (["Main  Street", 3, "", "main street", "Kyoto"], ["Main Street", "Kyoto"]),
+    ("a" * 32 + "," + "b" * 33, ["a" * 32]),
+    ("漢" * 32 + "\n" + "字" * 33, ["漢" * 32]),
+])
+def test_dictation_terms_parsing(value, expected):
+    from fish_audio.settings import dictation_terms
+    assert dictation_terms({"dictation_terms": value}) == expected
+    assert dictation_terms(None) == []
+
+
+def test_dictation_terms_cap_and_quiet_logging(caplog, monkeypatch):
+    from fish_audio import settings
+    monkeypatch.setattr(settings, "_terms_warned", [0])
+    terms = [f"Secretname{i}" for i in range(105)]
+    with caplog.at_level("WARNING"):
+        for _ in range(2):
+            assert settings.dictation_terms({"dictation_terms": terms + terms + [7, "y" * 33, "Y" * 33]}) == terms[:100]
+        assert settings.dictation_terms({"dictation_terms": terms}) == terms[:100]
+    # Each distinct term counts once (5 over the cap, 1 non-text item, 1 over-long term), and the same count warns once.
+    assert caplog.text.count("Skipped 7 live dictation terms") == 1 and "Skipped 5 live dictation terms" in caplog.text
+    assert "Secretname" not in caplog.text
+
+
+def test_no_terms_sends_no_context(realtime):
+    server, session = realtime()
+    session.push_audio(bytes(3200))
+    session.finalize()
+    assert "context" not in server.frames[0]

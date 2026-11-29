@@ -11,7 +11,7 @@ from ._compat import HAS_STT_STREAM_SEAM, TranscriptionProvider
 from . import client, models
 from .errors import FishAudioError
 from .secrets import fish_api_key, redact
-from .settings import DEFAULT_BASE_URL, _base_url, _config, _mapping, transport_settings
+from .settings import DEFAULT_BASE_URL, _base_url, _config, _mapping, dictation_terms, transport_settings
 from .tts import FishAudioTTSProvider, setup_message
 from .state import record_failure
 
@@ -82,7 +82,7 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
             "auth": "Fish Audio live authentication failed.", "unavailable": "Fish Audio live transcription failed.",
             "timeout": "Fish Audio live transcription timed out.", "no_speech": "no speech detected"}.items()}
         if not compat:
-            return FishRealtimeSession(url, key, client._user_agent(), errors)
+            return FishRealtimeSession(url, key, client._user_agent(), errors, dictation_terms(transport_settings()))
         # Hermes's own microphone threshold (voice.silence_threshold, default 200), so quiet mics get captions too.
         threshold = _mapping(_config().get("voice")).get("silence_threshold")
         if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not 1 <= threshold < 32768:
