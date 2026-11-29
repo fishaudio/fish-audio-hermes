@@ -126,7 +126,7 @@ test('B-LIB-4 requires the Account card credit; a matching status chip cannot co
     ['Infinity','Infinity','fail'], ['1.2','1.2','fail'], ['1.2','1.20','pass'], ['1.2','unavailable','fail','Voices Fish $1.20']]) {
     const rows = [], c = {clickText:async()=>{}, sleep:async()=>{}, text:async()=>pageText, shot:async()=>''}
     await vm.runInNewContext(`(async()=>{${run.slice(start, end)}})()`, {
-      want:()=>true, s:{page:{evaluate:async fn=>fn()}}, theme:'dark', account:{credit}, c, shotPath(){},
+      want:()=>true, s:{page:{evaluate:async fn=>fn(), waitForFunction:async()=>{}}}, theme:'dark', account:{credit}, c, shotPath(){},
       document:{querySelectorAll:()=>[{textContent:'API credit', parentElement:{innerText:text}},
         {textContent:'Fish $1.20', parentElement:{innerText:pageText}}]},
       row:(id,status,reason)=>{ const r={metrics:{}}; rows.push({status,reason}); return r }
