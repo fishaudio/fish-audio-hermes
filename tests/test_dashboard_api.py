@@ -15,6 +15,7 @@ from pathlib import Path
 import sys
 import time
 import threading
+from datetime import datetime
 from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock
 
@@ -60,7 +61,9 @@ def env(monkeypatch, tmp_path):
                   "tts": {"provider": "fish-audio", "fish-audio": {"model": "s2.1-pro"}}}
         profiles[name] = SimpleNamespace(key=key, base=base, home=home, config=config, saves=0)
     active = lambda: profiles[current["name"]]  # noqa: E731
-    secrets, settings, media, voices = (api._fa(n) for n in ("secrets", "settings", "media", "voices"))
+    secrets, settings, media, voices, models = (api._fa(n) for n in ("secrets", "settings", "media", "voices", "models"))
+    # The dashboard runs its own copy of fish_audio, so pin its clock too (conftest pins only fish_audio.models).
+    monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime(2026, 10, 31, tzinfo=tz)))
     monkeypatch.setattr(secrets, "fish_api_key", lambda: active().key)
     monkeypatch.setattr(settings, "_config", lambda: active().config)
     monkeypatch.setattr(media, "audio_output_dir", lambda: active().home / "audio")
