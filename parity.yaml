@@ -712,6 +712,7 @@ entries:
     enum:
     - transcribe-1
     - transcribe-1-pro
+    - transcribe-2-pro
     required: false
 - path: /v1/asr
   method: post
@@ -6160,6 +6161,453 @@ entries:
         enum: null
         required: true
   reason: 'Audio infill is not built; planned in #145 (Later milestone).'
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: action
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: category
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: cursor
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: limit
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: outcome
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum:
+    - failure
+    - success
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: since
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: query
+  field: team_id
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: events
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: array
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: array
+        enum: null
+        required: true
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: has_more
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: boolean
+        enum: null
+        required: true
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: message
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '400':
+        type: string
+        enum: null
+        required: true
+      '401':
+        type: string
+        enum: null
+        required: true
+      '403':
+        type: string
+        enum: null
+        required: true
+      '404':
+        type: string
+        enum: null
+        required: true
+      '429':
+        type: string
+        enum: null
+        required: true
+      '503':
+        type: string
+        enum: null
+        required: true
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: next_cursor
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: true
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: reason
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '400':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '404':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '429':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '503':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: schema_version
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum:
+    - '1'
+    required: false
+    responses:
+      '200':
+        type: string
+        enum:
+        - '1'
+        required: false
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /v1/audit-logs
+  method: get
+  location: response
+  field: status
+  surface: 'Not exposed: a team''s security audit log for SIEM polling'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: true
+    responses:
+      '400':
+        type: integer
+        enum: null
+        required: true
+      '401':
+        type: integer
+        enum: null
+        required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
+      '404':
+        type: integer
+        enum: null
+        required: true
+      '429':
+        type: integer
+        enum: null
+        required: true
+      '503':
+        type: integer
+        enum: null
+        required: true
+  reason: Needs an owner/admin key with the audit_log:read scope; an audit feed for security tools, not an agent
+    feature.
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: available_credit
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: balance_status
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum:
+    - empty
+    - low
+    - normal
+    - zero
+    required: false
+    responses:
+      '200':
+        type: string
+        enum:
+        - empty
+        - low
+        - normal
+        - zero
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: has_billing_history
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: boolean
+        enum: null
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: has_credit
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: boolean
+        enum: null
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: package_credit
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/api-credit
+  method: get
+  location: response
+  field: reserved_credit
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
+- path: /wallet/{user_id}/package
+  method: get
+  location: response
+  field: subscription_source
+  surface: 'Account wallet: field not read'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum:
+    - contract
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum:
+        - contract
+        required: false
+  reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
+    on 2026-11-30 without documentation.'
 doc_only:
 - field: asr_realtime
   surface: 'Live dictation: native realtime STT (transcribe-stream-1), MessagePack, manual turns, drafts'
