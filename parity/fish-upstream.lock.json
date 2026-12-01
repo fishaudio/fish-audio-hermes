@@ -1,9 +1,10 @@
 {
-  "fetch_date": "2026-11-25",
-  "fish_audio_api_skill_sha256": "b46ecf7830c6488b7d4b56c5bd53cf4f355ef512748af2371c48f9c241905787",
+  "fetch_date": "2026-12-01",
+  "fish_audio_api_skill_sha256": "7a04a0020febddbf1ea61a90a567643d1bafdced58fb2c66e3664f1e143a514e",
   "known_model_ids": [
     "drama-3",
     "s1",
+    "s1-mini",
     "s2-pro",
     "s2.1-pro",
     "s2.1-pro-free",
@@ -23,15 +24,21 @@
     "Fish Audio S1 retirement",
     "Fish Audio S2",
     "Fish Audio S2.1 Pro",
+    "JavaScript SDK 0.2.0",
     "Live 3 full-duplex model",
     "More normalization languages",
     "Pronunciation dictionaries API, alias rules, and IPA on Drama 3",
+    "Python SDK 1.5.0: realtime speech to text",
+    "Python SDK 1.6.0: word timestamps",
     "Realtime Speech to Text (`transcribe-stream-1`)",
     "Swedish and Malay normalization",
     "TTS language field",
     "Transcribe 1 Pro",
+    "Voice Agent test progress, run history, cancellation, and folders",
     "Voice Agents",
     "Voice Agents React Native SDK and widget",
+    "Voice Agents native iOS and Android SDKs",
+    "n8n node 0.5.0",
     "transcribe-1 retirement",
     "v0.2.0",
     "v1.0.0",
@@ -80,6 +87,6 @@
     "transcribe-1": "\\$0.36 / audio hour",
     "transcribe-stream-1": "\\$0.36 / session hour"
   },
-  "fish_agent_plugin_version": "0.1.8",
+  "fish_agent_plugin_version": "0.1.11",
   "fish_mcp_config_sha256": "7761b377319d78aa99d23c8cc9832b5618247979728cfb3187b60b0e3de60a3f"
 }
