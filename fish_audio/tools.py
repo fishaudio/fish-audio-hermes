@@ -241,7 +241,7 @@ SCHEMAS = {
         "n": _field("integer", minimum=1, maximum=4, default=2), "seed": _field("integer"),
         "speed": _field("number", exclusiveMinimum=0, maximum=3), "design_token": S},
     "fish_transcribe": {"file_path": S, "path": _field("string", description="Same as file_path."),
-        "model": _field("string", enum=["transcribe-1-pro", "transcribe-1"], default="transcribe-1-pro", description="transcribe-1 is deprecated; from 2026-12-31 requests use transcribe-1-pro."),
+        "model": _field("string", enum=list(models.ASR_MODEL_IDS), default=models.STT_DEFAULT, description="transcribe-2-pro is recommended. transcribe-1 is deprecated; from 2026-12-31 requests use transcribe-2-pro."),
         "language": S, "timestamps": _field("boolean", default=True),
         "diarize": _field("string", enum=["auto", "true", "false"], default="auto"),
         "num_speakers": _field("integer", minimum=1), "min_speakers": _field("integer", minimum=1),
@@ -264,7 +264,7 @@ SCHEMAS = {
         "text": S, "characters": _field("integer", minimum=0), "bytes": _field("integer", minimum=0),
         "model": _field("string", enum=[r["id"] for r in MODELS]),
         "audio_seconds": _field("number", minimum=0),
-        "asr_model": _field("string", enum=["transcribe-1-pro", "transcribe-1"])},
+        "asr_model": _field("string", enum=list(models.ASR_MODEL_IDS))},
 }
 DESCRIPTIONS = {
     "fish_pronunciations": "Manage reusable pronunciations: list/get dictionaries, versions/get_version rules, create, publish, delete/delete_version, or use refs as this profile's defaults ([] clears). Each published version holds the COMPLETE rule list, replacing previous rules. Delete actions require Hermes approval; the latest version cannot be deleted. On operator-managed agents, listing, creating, publishing and deleting dictionaries are refused. Free: dictionary management has no Fish charge.",

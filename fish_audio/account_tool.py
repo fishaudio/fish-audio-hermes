@@ -16,8 +16,8 @@ def estimate(args, *, operator=False, now=None):
     if field == "audio_seconds":
         require(type(value) in {int, float} and math.isfinite(value) and value >= 0,
                 "audio_seconds must be a finite non-negative number.")
-        model = args.get("asr_model", "transcribe-1-pro")
-        require(model in {"transcribe-1-pro", "transcribe-1"}, "Choose a supported ASR model.")
+        model = args.get("asr_model", models.STT_DEFAULT)
+        require(model in models.ASR_MODEL_IDS, "Choose a supported ASR model.")
         model = models.effective_stt_model(model, now.date() if now else None)
         result, units = {"model": model, "audio_seconds": value}, value / 3600
     else:

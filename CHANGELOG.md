@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 1.17.0 — 2026-12-04
+
+Adds Fish Audio's Transcribe 2 speech-to-text models (`transcribe-2-pro` and `transcribe-stream-2`) as the new defaults.
+
+- **Transcribe 2 (`transcribe-2-pro`, `transcribe-stream-2`):** Fish's new speech-to-text models are now the defaults. Voice notes, `fish_transcribe`, `hermes fish transcribe` and `fish_account` estimates use `transcribe-2-pro` ($0.06 per audio hour until 2027-01-01 08:00 UTC, then $0.16); `transcribe-1-pro` stays selectable. Live dictation uses `transcribe-stream-2` ($0.12 per session hour until then, $0.26 after), chosen by the new `realtime_model` setting (Settings ▸ Plugins ▸ Fish Audio ▸ Live dictation model), which can switch back to `transcribe-stream-1`. A configured `stt.fish-audio.model` is never rewritten. New acceptance rows A-STT-2PRO and A-STT-STREAM1.
+- `dictation_terms` now also goes to `transcribe-2-pro` as Fish's `keyterms`, and live dictation on `transcribe-stream-2` sends the Hermes language as `language_hints`.
+- **Fixed:** the `transcribe-1` retirement notice now says Fish serves and bills it as `transcribe-2-pro` from 2026-12-31 (Fish changed the target from `transcribe-1-pro`), and requests follow.
+
 ## 1.16.0 — 2026-11-29
 
 Adds custom vocabulary to live dictation.

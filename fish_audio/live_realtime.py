@@ -6,6 +6,7 @@ import unicodedata
 import msgpack
 from websockets.exceptions import ConnectionClosed
 
+from .models import REALTIME_DEFAULT
 from .live_stt import _CJK, FINALIZE_TIMEOUT, _LiveSession, join_text
 
 
@@ -27,9 +28,12 @@ def _clean(text):
 
 
 class FishRealtimeSession(_LiveSession):
-    def __init__(self, url, key, user_agent, errors, terms=()):
+    def __init__(self, url, key, user_agent, errors, terms=(), *, model=REALTIME_DEFAULT, language_hints=()):
         super().__init__(url, key, user_agent, errors)
         self._terms = list(terms)
+        self._model = model
+        # Stream-1 refuses stream-2-only config fields with invalid_config, so they are kept off its sessions.
+        self._language_hints = list(language_hints) if model == "transcribe-stream-2" else []
         self._pending, self._texts, self._draft = bytearray(), {}, None
         self._done = self._degraded = False
         self._noise = 0
@@ -40,7 +44,7 @@ class FishRealtimeSession(_LiveSession):
     def _connect(self):
         from websockets.sync.client import connect
         self._socket = connect(self._url, additional_headers={"Authorization": "Bearer " + self._key,
-                               "model": "transcribe-stream-1", "User-Agent": self._agent}, user_agent_header=None,
+                               "model": self._model, "User-Agent": self._agent}, user_agent_header=None,
                                open_timeout=8, close_timeout=1, max_size=1024 * 1024, ping_interval=None)
         self._connected = self._activity = time.monotonic()
         self._watch()
@@ -49,6 +53,8 @@ class FishRealtimeSession(_LiveSession):
                   "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}}
         if self._terms:
             config["context"] = {"terms": self._terms}
+        if self._language_hints:
+            config["language_hints"] = self._language_hints
         self._send(config)
         deadline = time.monotonic() + 8
         while True:

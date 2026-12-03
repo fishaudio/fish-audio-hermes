@@ -11,11 +11,11 @@ from ._compat import HAS_STT_STREAM_SEAM, TranscriptionProvider
 from . import client, models
 from .errors import FishAudioError
 from .secrets import fish_api_key, redact
-from .settings import DEFAULT_BASE_URL, _base_url, _config, _mapping, dictation_terms, transport_settings
+from .settings import DEFAULT_BASE_URL, _base_url, _config, _mapping, dictation_terms, realtime_model, transport_settings
 from .tts import FishAudioTTSProvider, setup_message
 from .state import record_failure
 
-MODEL_PRO = "transcribe-1-pro"
+MODEL_PRO = models.STT_DEFAULT
 MODEL_T1 = "transcribe-1"
 logger = logging.getLogger(__name__)
 _warned_models = set()
@@ -25,6 +25,21 @@ MIMES = {
     ".webm": "audio/webm", ".m4a": "audio/mp4", ".mp4": "audio/mp4",
     ".aac": "audio/aac", ".flac": "audio/flac",
 }
+
+
+def _primary_language(language):
+    """The ISO 639 primary subtag of a language hint such as "pt-BR", or None."""
+    if isinstance(language, str):
+        primary = language.split("-", 1)[0].lower()
+        if re.fullmatch(r"[a-z]{2,3}", primary):
+            return primary
+    return None
+
+
+def keyterm_fields(model):
+    """dictation_terms as transcribe-2-pro keyterms (a repeated multipart field); other models ignore keyterms."""
+    terms = dictation_terms(transport_settings()) if model == "transcribe-2-pro" else []
+    return {"keyterms": terms} if terms else {}
 
 
 def _live_base():
@@ -50,7 +65,8 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
         return FishAudioTTSProvider().get_setup_schema()
 
     def list_models(self):
-        return [{"id": MODEL_PRO, "display": "Transcribe 1 Pro (recommended)"},
+        return [{"id": MODEL_PRO, "display": "Transcribe 2 Pro (recommended)"},
+                {"id": "transcribe-1-pro", "display": "Transcribe 1 Pro"},
                 {"id": MODEL_T1, "display": "Transcribe 1 (deprecated)"}]
 
     def default_model(self):
@@ -82,7 +98,10 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
             "auth": "Fish Audio live authentication failed.", "unavailable": "Fish Audio live transcription failed.",
             "timeout": "Fish Audio live transcription timed out.", "no_speech": "no speech detected"}.items()}
         if not compat:
-            return FishRealtimeSession(url, key, client._user_agent(), errors, dictation_terms(transport_settings()))
+            transport = transport_settings()
+            primary = _primary_language(language)
+            return FishRealtimeSession(url, key, client._user_agent(), errors, dictation_terms(transport),
+                                       model=realtime_model(transport), language_hints=[primary] if primary else [])
         # Hermes's own microphone threshold (voice.silence_threshold, default 200), so quiet mics get captions too.
         threshold = _mapping(_config().get("voice")).get("silence_threshold")
         if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not 1 <= threshold < 32768:
@@ -98,7 +117,7 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
                 return result
             path = Path(file_path).expanduser()
             chosen = MODEL_PRO if model is None else str(model).strip().lower()
-            if chosen not in {MODEL_PRO, MODEL_T1}:
+            if chosen not in models.ASR_MODEL_IDS:
                 fingerprint = hashlib.sha256(chosen.encode()).hexdigest()
                 if fingerprint not in _warned_models:
                     _warned_models.add(fingerprint)
@@ -106,15 +125,15 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
                 chosen = MODEL_PRO
             chosen = models.effective_stt_model(chosen)
             if chosen == MODEL_T1 and path.suffix.lower() == ".webm":
-                logger.debug("Upgrading WebM transcription to transcribe-1-pro.")
+                logger.debug("Upgrading WebM transcription to %s.", MODEL_PRO)
                 chosen = MODEL_PRO
             fields = {"ignore_timestamps": "true"}
-            if chosen == MODEL_PRO:
+            if chosen in models.PRO_ASR_MODELS:
                 fields.update(tag_audio_events="false", diarize="false")
-            if isinstance(language, str):
-                primary = language.split("-", 1)[0].lower()
-                if re.fullmatch(r"[a-z]{2,3}", primary):
-                    fields["language"] = primary
+            fields.update(keyterm_fields(chosen))
+            primary = _primary_language(language)
+            if primary:
+                fields["language"] = primary
             base_url = _base_url(transport_settings().get("base_url", DEFAULT_BASE_URL))
             try:
                 audio = path.read_bytes()

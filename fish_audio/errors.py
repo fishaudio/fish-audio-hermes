@@ -3,7 +3,7 @@ import json
 import re
 
 from .secrets import redact
-from .models import DEFAULT_MODEL, free_model_phase
+from .models import ASR_MODEL_IDS, DEFAULT_MODEL, STT_DEFAULT, free_model_phase
 
 KEY_URL = "https://fish.audio/app/api-keys"
 BILLING_URL = "https://fish.audio/app/developers/billing"
@@ -62,10 +62,10 @@ def response_error(status, headers=None, body=b"", model=None, key="", *, defaul
             messages[status_code] = (messages[status_code][0], text)
         text_keys.update({messages[401][1]: "credentialOperator", messages[402][1]: "quotaOperator",
                           messages[429][1]: "rateLimitOperator"})
-    if status == 400 and model in {"transcribe-1", "transcribe-1-pro"}:
+    if status == 400 and model in ASR_MODEL_IDS:
         message = "Fish Audio could not decode this audio."
         if model == "transcribe-1":
-            message += " transcribe-1-pro accepts more formats (including WebM)."
+            message += f" {STT_DEFAULT} accepts more formats (including WebM)."
         messages[400] = ("invalid_request", message)
     headers = {str(k).lower(): v for k, v in (headers or {}).items()}
     kind, message = messages.get(status, ("availability", "Fish Audio is unavailable. Try again later."))

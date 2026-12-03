@@ -89,8 +89,9 @@ and never rebinds Hermes module attributes. Hermes builds without the hook, and 
 
 With `stt.provider: fish-audio` and `stt.streaming: true` on Hermes 0.21.6+, a session opens with the first
 microphone audio. From then until you stop, all microphone PCM, pauses included, streams to Fish's realtime endpoint
-`wss://api.fish.audio/v1/asr/realtime` (model `transcribe-stream-1`, Preview), authenticated with your profile's key
-in an `Authorization: Bearer` header. Fish bills $0.36 per hour of open session, per second, and an open session holds
+`wss://api.fish.audio/v1/asr/realtime` (the `realtime_model` setting: `transcribe-stream-2` by default, or
+`transcribe-stream-1`), authenticated with your profile's key in an `Authorization: Bearer` header. Fish bills per hour
+of open session, per second, and an open session holds
 one of the account's concurrent connections. The key and safe error text are captured in the opener's profile scope.
 
 With `plugins.entries.fish-audio.settings.live_transcription: compat`, audio instead streams to

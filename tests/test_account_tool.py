@@ -59,12 +59,13 @@ def test_drama_price_cutoff(config, when, usd):
 def test_catalog_is_single_source(config):
     result = call("models")
     rows = {r["id"]: r for r in result["models"]}
-    assert set(rows) == models.MODEL_IDS | {"transcribe-1-pro", "transcribe-1", "transcribe-stream-1", "voice-design-1"}
+    assert set(rows) == models.MODEL_IDS | {"transcribe-2-pro", "transcribe-1-pro", "transcribe-1", "transcribe-stream-2",
+                                            "transcribe-stream-1", "voice-design-1"}
     assert all(any(row is item for item in models.MODEL_CATALOG) for row in models.MODELS)
-    assert all(r["price_as_of"] == "2026-11-25" and r["source"] == models.PRICE_SOURCE for r in rows.values())
+    assert all(r["price_as_of"] == "2026-12-03" and r["source"] == models.PRICE_SOURCE for r in rows.values())
     assert rows["s3-pro"]["price"] == {"usd": 15, "unit": "1,000,000 UTF-8 bytes"}
     assert rows["transcribe-1-pro"]["price"]["usd"] == .36
-    assert rows["transcribe-stream-1"]["kind"] == "realtime_stt" and rows["voice-design-1"]["price"]["usd"] == .01
+    assert rows["transcribe-stream-1"]["kind"] == rows["transcribe-stream-2"]["kind"] == "realtime_stt" and rows["voice-design-1"]["price"]["usd"] == .01
     assert rows["s2.1-pro-free"]["ends"] == "2026-11-30"
 
 
@@ -100,8 +101,23 @@ def test_units_and_asr_estimates(config):
     assert result["audio_seconds"] == 1800 and result["usd_estimate"] == pytest.approx(.18)
     assert result["unit_price"] == {"usd": .36, "unit": "audio hour"}
     assert "billable_bytes" not in result
-    result = account_tool.estimate({"audio_seconds": 1, "asr_model": "transcribe-1"}, now=datetime(2027, 1, 1, tzinfo=timezone.utc))
-    assert result["model"] == "transcribe-1-pro"
+    result = account_tool.estimate({"audio_seconds": 1, "asr_model": "transcribe-1"}, now=datetime(2027, 1, 2, tzinfo=timezone.utc))
+    assert result["model"] == "transcribe-2-pro" and result["unit_price"] == {"usd": .16, "unit": "audio hour"}
+    assert call("estimate", audio_seconds=1)["model"] == "transcribe-2-pro"
+
+
+@pytest.mark.parametrize("when,pro,stream", [("2026-12-03T00:00:00+00:00", .06, .12),
+                                             ("2027-01-01T07:59:59+00:00", .06, .12),
+                                             ("2027-01-01T08:00:00+00:00", .16, .26),
+                                             ("2027-01-01T17:00:00+09:00", .16, .26)])
+def test_transcribe_2_launch_price_cutoff(config, when, pro, stream):
+    now = datetime.fromisoformat(when)
+    rows = {r["id"]: r for r in models.pricing(now)}
+    assert rows["transcribe-2-pro"]["price"] == {"usd": pro, "unit": "audio hour"}
+    assert rows["transcribe-stream-2"]["price"] == {"usd": stream, "unit": "session hour"}
+    assert "launch price" in rows["transcribe-2-pro"]["notes"]
+    assert account_tool.estimate({"audio_seconds": 3600, "asr_model": "transcribe-2-pro"}, now=now)["usd_estimate"] == pytest.approx(pro)
+    assert rows["transcribe-1"]["notes"] == "From 2026-12-31 served and billed as transcribe-2-pro."
 
 
 @pytest.mark.parametrize("args", [{}, {"text": "hi", "bytes": 2}, {"text": 3}, {"characters": -1},
