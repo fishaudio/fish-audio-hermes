@@ -65,7 +65,7 @@ read-aloud and voice notes go through it.
 | **Voice library** | Search Fish Audio's community voices from chat (`/fish voices narrator`) and switch with `/fish use <id>`. |
 | **Voice names** | Save a voice under a short name in any script (`/fish alias add 猫 <voice id>`), then use the name wherever a voice id goes: `/fish use 猫`, `/fish preview 猫` or `fish_speak`. |
 | **Your own voices** | Clone a voice from a short sample, or describe one in words and pick from the candidates. Cloning and deleting from chat go through Hermes's approval gate, so by default Hermes asks you first. |
-| **Speech-to-text** | Voice notes use `transcribe-1-pro`. Live dictation uses native realtime (Preview) for word-by-word captions without sound or speaker tags in CLI voice mode, TUI and Desktop (Hermes 0.21.6+). `fish_transcribe` adds speaker turns, timestamps and SRT subtitles. |
+| **Speech-to-text** | Voice notes use `transcribe-2-pro`. Live dictation uses native realtime (`transcribe-stream-2`) for word-by-word captions without sound or speaker tags in CLI voice mode, TUI and Desktop (Hermes 0.21.6+). `fish_transcribe` adds speaker turns, timestamps and SRT subtitles. |
 | **Desktop Voices page** | In Hermes Desktop: browse and preview voices, pick one for the agent, clone or design your own, and check your credit. |
 | **Account at a glance** | `/fish balance` shows your API credit and plan. When credits run out, tools and `/fish` commands reply with a top-up link; for voice replies, `/fish status` shows the last error. |
 
@@ -269,7 +269,7 @@ stt:
   provider: fish-audio
   streaming: true              # live dictation on Hermes 0.21.6+
   fish-audio:
-    model: transcribe-1-pro
+    model: transcribe-2-pro
 plugins:
   entries:
     fish-audio:
@@ -312,28 +312,33 @@ both providers still work. Config changes apply to the active profile; managed i
 ### Live dictation
 
 On Hermes 0.21.6 or newer, set `stt.provider: fish-audio` and `stt.streaming: true`. Live dictation works in CLI
-voice mode, the TUI and Desktop dictation (the composer mic). Native realtime STT (`transcribe-stream-1`, Preview)
-is the default, with word-by-word draft captions. Sound tags and speaker tags are removed; the final text joins
+voice mode, the TUI and Desktop dictation (the composer mic). Native realtime STT is the default, with word-by-word
+draft captions. Its model is the `realtime_model` setting (Desktop: **Live dictation model**): `transcribe-stream-2`
+(the default) or `transcribe-stream-1` (Preview). Sound tags and speaker tags are removed; the final text joins
 all committed turns. Any doubt about completeness makes Hermes transcribe the recording as a file instead,
 including a degraded turn, an early close or no final answer within 15 seconds of stopping.
 
 The session opens with the first audio and closes once Fish confirms the last words, usually about a second after
 you stop; if Fish never confirms, the plugin stops waiting after 15 seconds (a recording Hermes cancels or discards
-closes 30 seconds after its last audio, because Hermes gives the plugin no cancel signal). Fish bills $0.36 per hour
-of open session, per second, including silence and that final wait (about $0.001 for a 10-second dictation plus its
-final second). Microphone PCM streams to
+closes 30 seconds after its last audio, because Hermes gives the plugin no cancel signal). Fish bills per hour of
+open session, per second, including silence and that final wait: `transcribe-stream-2` is $0.12 per session hour
+until 2027-01-01 08:00 UTC and $0.26 after (about $0.0007 for a 10-second dictation plus its final second at the
+later price); `transcribe-stream-1` is $0.36. Microphone PCM streams to
 `wss://api.fish.audio/v1/asr/realtime`. Set `plugins.entries.fish-audio.settings.live_transcription: compat` to use
 the old ElevenLabs-compatible endpoint with phrase captions and billing per committed phrase.
 Set `dictation_terms` to a comma-separated list of names, products and jargon (up to 100 terms of up to 32
 characters) and the plugin sends it to the realtime endpoint as custom vocabulary when each session opens; blank,
 repeated, over-long and extra terms are skipped (lengths count characters as Unicode code points), so the list
-stays inside Fish's limits. The compat
-endpoint and file transcription take no vocabulary.
+stays inside Fish's limits. The same list goes with `transcribe-2-pro` voice notes and `fish_transcribe` calls as
+Fish's `keyterms`. The compat endpoint and the older file models take no vocabulary.
 Remote self-hosted endpoints and plugin-host isolation keep file transcription; a loopback `base_url` receives
-live audio. Language and prompt hints are ignored on both endpoints.
+live audio. On `transcribe-stream-2` the Hermes language hint is sent as Fish's `language_hints`; prompt hints are
+ignored on both endpoints.
 
-`transcribe-1` is deprecated and retires on 2026-12-31; from then requests use `transcribe-1-pro` at the same price.
-Choose `transcribe-1-pro`. The plugin never rewrites your configured model.
+File transcription defaults to `transcribe-2-pro` ($0.06 per audio hour until 2027-01-01 08:00 UTC, then $0.16);
+`transcribe-1-pro` ($0.36) stays available. `transcribe-1` is deprecated and retires on 2026-12-31; from then Fish
+serves and bills its requests as `transcribe-2-pro`. Choose `transcribe-2-pro`. The plugin never rewrites your
+configured model.
 
 ### Operator-managed keys
 
@@ -460,7 +465,7 @@ Ask for each piece of speech through one tool only.
 Fish's [official plugin](https://github.com/fishaudio/fish-audio-plugin) connects Claude Code, claude.ai, Codex and ChatGPT to its MCP server.
 [Fish Audio voice agents](https://docs.fish.audio/agents/overview), including Live 3, Fish's full-duplex real-time
 voice model, run on Fish's agent platform (website widget, React SDK, WebRTC or a phone number) and are not in this plugin.
-Live dictation in Hermes uses Fish's realtime transcription model, `transcribe-stream-1`.
+Live dictation in Hermes uses Fish's realtime transcription models, `transcribe-stream-2` by default.
 
 ## Troubleshooting and reporting a bug
 

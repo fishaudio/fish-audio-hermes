@@ -7,7 +7,7 @@ import msgpack
 import pytest
 from websockets.exceptions import ConnectionClosed
 
-from fish_audio import live_realtime, live_stt, stt
+from fish_audio import live_realtime, live_stt, settings, stt
 from test_live_stt import KEY, REAL_CONNECT, REAL_CREATE
 
 
@@ -105,10 +105,10 @@ def test_happy_path(realtime, first, second, joined):
     assert server.closed.wait(1)
     assert server.frames[0] == {"type": "config", "protocol_version": 1,
         "audio": {"format": "pcm_s16le", "sample_rate": 16000, "channels": 1},
-        "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}}
+        "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}, "language_hints": ["ja"]}
     assert server.frames[1:] == [{"type": "audio", "data": bytes(n)} for n in (3200, 3200, 3200, 17)] + [{"type": "audio_done"}]
     assert server.headers[0]["Authorization"] == "Bearer " + KEY
-    assert server.headers[0]["model"] == "transcribe-stream-1"
+    assert server.headers[0]["model"] == "transcribe-stream-2"
     assert server.headers[0]["User-Agent"].startswith("fish-audio-hermes/")
     assert server.paths == ["/v1/asr/realtime"]
 
@@ -238,6 +238,29 @@ def test_dictation_terms_reach_the_realtime_config(realtime, monkeypatch):
         result = session.finalize()
         assert result["success"] is True, result
         assert server.frames[0]["context"] == {"terms": ["Fish Audio", "transcribe-stream-1", "Zephyr"]}
+    finally:
+        session._close()
+
+
+@pytest.mark.parametrize("setting,model,language,hints", [
+    (None, "transcribe-stream-2", "pt-BR", ["pt"]),
+    ("transcribe-stream-2", "transcribe-stream-2", None, None),
+    ("transcribe-stream-2", "transcribe-stream-2", "not a language", None),
+    (" Transcribe-Stream-1 ", "transcribe-stream-1", "en", None),  # stream-1 refuses stream-2-only fields
+    ("transcribe-stream-9", "transcribe-stream-2", "en", ["en"]),
+])
+def test_realtime_model_setting_and_language_hints(realtime, monkeypatch, caplog, setting, model, language, hints):
+    server, _ = realtime()  # registers the loopback port; that session never connects
+    transport = {"base_url": server.base, **({} if setting is None else {"realtime_model": setting})}
+    monkeypatch.setattr(stt, "transport_settings", lambda: transport)
+    monkeypatch.setattr(settings, "_realtime_warned", [False])
+    session = stt.FishAudioTranscriptionProvider().open_stream_session(language=language)
+    try:
+        session.push_audio(bytes(3200))
+        assert session.finalize()["success"] is True
+        assert server.headers[0]["model"] == model
+        assert server.frames[0].get("language_hints") == hints
+        assert "transcribe-stream-9" not in caplog.text
     finally:
         session._close()
 

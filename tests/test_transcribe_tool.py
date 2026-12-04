@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import respx
 
-from fish_audio import media, settings, tools, transcribe
+from fish_audio import media, settings, stt, tools, transcribe
 
 BASE = "https://api.fish.audio"
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -36,7 +36,7 @@ def test_transcription_usage(monkeypatch, operator, duration, fail):
     if fail:
         assert "usage" not in result
     else:
-        expected = {"model": "transcribe-1-pro", "audio_seconds": duration}
+        expected = {"model": "transcribe-2-pro", "audio_seconds": duration}
         if not operator and type(duration) in {int, float}:
             expected["usd_estimate"] = transcribe.account_tool.estimate({"audio_seconds": duration})["usd_estimate"]
         assert result["usage"] == expected
@@ -56,7 +56,8 @@ def test_field_validation_matrix(args):
 
 
 @pytest.mark.parametrize("model,file,wire", [("transcribe-1-pro", "synthetic.ogg", "transcribe-1-pro"),
-    ("transcribe-1", "synthetic.ogg", "transcribe-1"), ("transcribe-1", "synthetic.webm", "transcribe-1-pro")])
+    ("transcribe-2-pro", "synthetic.ogg", "transcribe-2-pro"),
+    ("transcribe-1", "synthetic.ogg", "transcribe-1"), ("transcribe-1", "synthetic.webm", "transcribe-2-pro")])
 def test_asr_fields_exact_model_timeout_and_raw_markers(model, file, wire):
     with respx.mock(assert_all_called=True) as mock:
         route = mock.post(BASE + "/v1/asr").respond(json={"text": "<|speaker:0|> [laughter] hello", "duration": 1,
@@ -68,7 +69,7 @@ def test_asr_fields_exact_model_timeout_and_raw_markers(model, file, wire):
         assert dict(request.headers)["model"] == wire
         assert request.extensions["timeout"]["read"] == 900
         assert b'name="ignore_timestamps"\r\n\r\ntrue' in request.content
-        if wire == "transcribe-1-pro":
+        if wire != "transcribe-1":
             assert b'name="tag_audio_events"\r\n\r\nfalse' in request.content
             assert b'name="diarize"\r\n\r\nauto' in request.content
         else:
@@ -77,11 +78,13 @@ def test_asr_fields_exact_model_timeout_and_raw_markers(model, file, wire):
         assert (FIXTURES / file).read_bytes() in request.content
 
 
+@pytest.mark.parametrize("model", ["transcribe-2-pro", "transcribe-1-pro"])
 @pytest.mark.parametrize("hints", [{"num_speakers": 2}, {"min_speakers": 1, "max_speakers": 3}, {"min_speakers": 1}])
-def test_valid_speaker_hints_sent(hints):
+def test_valid_speaker_hints_sent(hints, model):
     with respx.mock(assert_all_called=True) as mock:
         route = mock.post(BASE + "/v1/asr").respond(json={"text": "hi", "segments": []})
-        assert call(diarize="true", **hints)["success"]
+        assert call(diarize="true", model=model, **hints)["success"]
+        assert route.calls.last.request.headers["model"] == model
         for key, value in hints.items():
             assert f'name="{key}"\r\n\r\n{value}'.encode() in route.calls.last.request.content
 
@@ -163,3 +166,22 @@ def test_transcription_uses_validated_fd_bytes(tmp_path, monkeypatch):
         route = mock.post(BASE + "/v1/asr").respond(json={"text": "hi"})
         assert call(file_path=str(path))["success"]
         assert original in route.calls.last.request.content and b"replacement" not in route.calls.last.request.content
+
+
+@pytest.mark.parametrize("model,sent", [("transcribe-2-pro", True), ("transcribe-1-pro", False)])
+def test_dictation_terms_sent_as_keyterms(monkeypatch, model, sent):
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"dictation_terms": "Zephyr, Fish Audio"})
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(BASE + "/v1/asr").respond(json={"text": "hi", "segments": []})
+        assert call(model=model)["success"]
+        content = route.calls.last.request.content
+        assert (content.count(b'name="keyterms"') == 2) is sent
+        assert (b'name="keyterms"\r\n\r\nZephyr' in content) is sent
+
+
+def test_schema_lists_every_asr_model():
+    from fish_audio.models import ASR_MODEL_IDS
+    schema = tools.SCHEMAS["fish_transcribe"]["model"]
+    assert schema["enum"] == list(ASR_MODEL_IDS) == ["transcribe-2-pro", "transcribe-1-pro", "transcribe-1"]
+    assert schema["default"] == "transcribe-2-pro"
+    assert tools.SCHEMAS["fish_account"]["asr_model"]["enum"] == list(ASR_MODEL_IDS)

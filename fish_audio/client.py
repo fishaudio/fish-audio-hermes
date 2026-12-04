@@ -299,7 +299,7 @@ def tts_live(params, key, base_url, *, timeout=30):
 
 def transcribe_audio(audio, filename, mime, fields, *, key, base_url, model, sleep=None, read_timeout=300):
     """Multipart ASR through the same client, with safe errors and bounded retries."""
-    if model not in {"transcribe-1-pro", "transcribe-1"}:
+    if model not in models.ASR_MODEL_IDS:
         raise ValueError("Unknown Fish Audio ASR model.")
     sleep = time.sleep if sleep is None else sleep
     timeout = httpx.Timeout(connect=10, read=read_timeout, write=60, pool=10)

@@ -8,7 +8,7 @@ from fish_audio import cli, client, commands, models, settings, stt, transcribe,
 from fish_audio.tool_support import ToolInputError
 
 
-@pytest.mark.parametrize("today,expected", [("2026-12-30", "transcribe-1"), ("2026-12-31", "transcribe-1-pro"), ("2027-01-01", "transcribe-1-pro")])
+@pytest.mark.parametrize("today,expected", [("2026-12-30", "transcribe-1"), ("2026-12-31", "transcribe-2-pro"), ("2027-01-01", "transcribe-2-pro")])
 def test_stt_retirement(monkeypatch, today, expected, tmp_path, capsys):
     day = date.fromisoformat(today)
     monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime.combine(day, time(), tz)))
@@ -25,8 +25,8 @@ def test_stt_retirement(monkeypatch, today, expected, tmp_path, capsys):
     assert stt.FishAudioTranscriptionProvider().transcribe(path, model="transcribe-1")["success"]
     transcribe.execute({"file_path": str(Path(__file__).parent / "fixtures/synthetic.ogg"), "model": "transcribe-1"}, "synthetic", "unused", "")
     assert calls == [expected, expected]
-    warning = ("transcribe-1 is deprecated: Fish retires it on 2026-12-31 and then serves it as transcribe-1-pro at the same price. Choose transcribe-1-pro."
-               if expected == "transcribe-1" else "transcribe-1 has retired; requests use transcribe-1-pro.")
+    warning = ("transcribe-1 is deprecated: Fish retires it on 2026-12-31 and then serves and bills it as transcribe-2-pro. Choose transcribe-2-pro."
+               if expected == "transcribe-1" else "transcribe-1 has retired; requests use transcribe-2-pro.")
     monkeypatch.setattr(commands, "fish_api_key", lambda: "synthetic")
     monkeypatch.setattr(commands.account, "cached_wallet", lambda *a: None)
     monkeypatch.setattr(commands.account, "get_package", lambda *a: None)

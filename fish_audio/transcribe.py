@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import account_tool, client, media, models, settings
-from .stt import MODEL_PRO, MODEL_T1
+from .stt import MODEL_PRO, MODEL_T1, keyterm_fields
 from .tool_support import require, integer
 from .voices import MIMES, KINDS
 
@@ -135,7 +135,7 @@ def speech_timestamps(events, audio_path):
 def execute(args, key, base, session):
     path, kind, audio = media.validate_input_file(args.get("file_path"), max_bytes=50 * 1024 * 1024, kinds=KINDS | {"aac"})
     model = args.get("model", MODEL_PRO)
-    require(model in {MODEL_PRO, MODEL_T1}, "Use transcribe-1-pro or transcribe-1 (exact lowercase).")
+    require(model in models.ASR_MODEL_IDS, "Use " + ", ".join(models.ASR_MODEL_IDS) + " (exact lowercase).")
     model = models.effective_stt_model(model)
     if model == MODEL_T1 and kind == "webm":
         model = MODEL_PRO
@@ -147,11 +147,13 @@ def execute(args, key, base, session):
     require(all(integer(v, 1) for v in hints.values()), "Speaker counts must be positive integers.")
     require(not ("num_speakers" in hints and len(hints) > 1), "num_speakers cannot be combined with min/max_speakers.")
     require(hints.get("min_speakers", 1) <= hints.get("max_speakers", float("inf")), "min_speakers cannot exceed max_speakers.")
-    require(not hints or model == MODEL_PRO and diarize != "false", "Speaker hints require transcribe-1-pro and diarize != false.")
+    require(not hints or model in models.PRO_ASR_MODELS and diarize != "false",
+            "Speaker hints require transcribe-2-pro or transcribe-1-pro and diarize != false.")
     fields = {"ignore_timestamps": str(not (args.get("srt", False) or args.get("timestamps", True))).lower()}
-    if model == MODEL_PRO:
+    if model in models.PRO_ASR_MODELS:
         fields.update(diarize=diarize, tag_audio_events=str(args.get("tag_audio_events", True)).lower())
         fields.update({name: str(value) for name, value in hints.items()})
+    fields.update(keyterm_fields(model))
     if "language" in args:
         fields["language"] = args["language"]
     data = client.transcribe_audio(audio, path.name, MIMES.get(kind, "audio/aac"), fields,

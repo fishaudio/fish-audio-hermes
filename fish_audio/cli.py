@@ -56,7 +56,7 @@ def setup(parser):
         speak.add_argument("--" + flag, action="store_true")
     transcribe = sub.add_parser("transcribe", help="Transcribe an audio file")
     transcribe.add_argument("file_path")
-    transcribe.add_argument("--model", choices=("transcribe-1-pro", "transcribe-1"))
+    transcribe.add_argument("--model", choices=models.ASR_MODEL_IDS)
     transcribe.add_argument("--language")
     transcribe.add_argument("--diarize", action="store_const", const="true")
     transcribe.add_argument("--srt", action="store_true", default=None)

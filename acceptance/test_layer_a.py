@@ -959,6 +959,44 @@ def test_live_stt_vocabulary(paid, request):
         set_config(paid, saved)
 
 
+@pytest.mark.row('A-STT-2PRO')
+def test_core_stt_transcribe_2_pro(paid, request):
+    # The default model (no stt.fish-audio.model) and an explicit transcribe-2-pro both transcribe, with a vocabulary
+    # from the clip's own words that the plugin sends as keyterms; Fish refusing keyterms would fail the call.
+    words = sorted({w.strip('.,?!') for w in ASR_TEXTS[CORPUS.stem].split()} - {''})[:20]
+    saved = config(paid)
+    results = {}
+    try:
+        for label, model in (('default', None), ('explicit', 'transcribe-2-pro')):
+            altered = copy.deepcopy(saved)
+            altered.setdefault('plugins', {}).setdefault('entries', {}).setdefault('fish-audio', {}).setdefault('settings', {})['dictation_terms'] = ', '.join(words)
+            stt_cfg = altered.setdefault('stt', {}).setdefault('fish-audio', {})
+            stt_cfg.pop('model', None)
+            if model:
+                stt_cfg['model'] = model
+            set_config(paid, altered)
+            result = core(paid, f'import json; from tools.transcription_tools import transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
+            assert result.get('success'), scrub(result)
+            results[label] = result
+    finally:
+        set_config(paid, saved)
+    evidence(request, paid, results, {label: wer(r['transcript']) for label, r in results.items()})
+
+
+@pytest.mark.row('A-STT-STREAM1')
+def test_live_stt_stream_1(paid, request):
+    if paid.meta['host'] == 'evaos':
+        na(request, 'matrix O: fork has no live STT seam or transcribe-stream route')
+    saved = config(paid)
+    try:
+        altered = copy.deepcopy(saved)
+        altered.setdefault('plugins', {}).setdefault('entries', {}).setdefault('fish-audio', {}).setdefault('settings', {})['realtime_model'] = 'transcribe-stream-1'
+        set_config(paid, altered)
+        paced_live_stt(paid, request)
+    finally:
+        set_config(paid, saved)
+
+
 @pytest.mark.row('A-TOOL-AUDITION')
 def test_voice_audition(paid, request):
     code = '\n    '.join([

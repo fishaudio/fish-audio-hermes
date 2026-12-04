@@ -6,7 +6,7 @@ import httpx
 import pytest
 import respx
 
-from fish_audio import client, stt
+from fish_audio import client, models, stt
 
 URL = "https://api.fish.audio/v1/asr"
 
@@ -29,8 +29,8 @@ def transport(monkeypatch):
         yield
 
 
-@pytest.mark.parametrize("model,suffix,expected", [(None, "ogg", stt.MODEL_PRO),
-    ("  Transcribe-1-PRO  ", "webm", stt.MODEL_PRO), ("unknown", "mp3", stt.MODEL_PRO),
+@pytest.mark.parametrize("model,suffix,expected", [(None, "ogg", "transcribe-2-pro"),
+    ("  Transcribe-1-PRO  ", "webm", "transcribe-1-pro"), ("transcribe-2-pro", "mp3", "transcribe-2-pro"), ("unknown", "mp3", stt.MODEL_PRO),
     (stt.MODEL_T1, "webm", stt.MODEL_PRO), (stt.MODEL_T1, "mp3", stt.MODEL_T1)])
 def test_model_header_fields_and_clean_transcript(tmp_path, model, suffix, expected):
     path = tmp_path / f"sample.{suffix}"
@@ -49,7 +49,8 @@ def test_model_header_fields_and_clean_transcript(tmp_path, model, suffix, expec
         assert parts["ignore_timestamps"].get_payload(decode=True) == b"true"
         assert parts["language"].get_payload(decode=True) == b"en"
         assert "prompt" not in parts and "extra" not in parts
-        if expected == stt.MODEL_PRO:
+        assert "keyterms" not in parts  # no dictation_terms configured
+        if expected in models.PRO_ASR_MODELS:
             assert parts["diarize"].get_payload(decode=True) == b"false"
             assert parts["tag_audio_events"].get_payload(decode=True) == b"false"
         else:
@@ -130,8 +131,11 @@ def test_no_key_and_surface(monkeypatch):
     provider = stt.FishAudioTranscriptionProvider()
     assert provider.name == "fish-audio" and provider.display_name == "Fish Audio"
     assert provider.default_model() == stt.MODEL_PRO
-    assert provider.list_models() == [{"id": stt.MODEL_PRO, "display": "Transcribe 1 Pro (recommended)"},
+    assert stt.MODEL_PRO == "transcribe-2-pro"
+    assert provider.list_models() == [{"id": "transcribe-2-pro", "display": "Transcribe 2 Pro (recommended)"},
+                                      {"id": "transcribe-1-pro", "display": "Transcribe 1 Pro"},
                                       {"id": stt.MODEL_T1, "display": "Transcribe 1 (deprecated)"}]
+    assert [row["id"] for row in provider.list_models()] == list(models.ASR_MODEL_IDS)
     assert provider.is_available()
     monkeypatch.setattr(stt, "fish_api_key", lambda: "")
     with respx.mock(assert_all_called=True) as mock:
@@ -301,3 +305,18 @@ def test_operator_stt_missing_key_presentation(monkeypatch):
     result = stt.FishAudioTranscriptionProvider().transcribe("unused.ogg")
     assert result["error_kind"] == "credential"
     assert result["error"] == "Ask the operator of this agent to finish the Fish Audio setup."
+
+
+@pytest.mark.parametrize("model,sent", [("transcribe-2-pro", True), ("transcribe-1-pro", False), ("transcribe-1", False)])
+def test_dictation_terms_become_keyterms_on_transcribe_2_pro(tmp_path, monkeypatch, model, sent):
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"dictation_terms": "Fish Audio, Zephyr,, fish audio"})
+    path = tmp_path / "sample.mp3"
+    path.write_bytes(b"synthetic audio")
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(URL).respond(json={"text": "Zephyr"})
+        assert stt.FishAudioTranscriptionProvider().transcribe(path, model=model)["success"]
+        body = BytesParser(policy=default).parsebytes(
+            f"Content-Type: {route.calls.last.request.headers['content-type']}\r\n\r\n".encode() + route.calls.last.request.content)
+        keyterms = [part.get_payload(decode=True) for part in body.iter_parts()
+                    if part.get_param("name", header="content-disposition") == "keyterms"]
+        assert keyterms == ([b"Fish Audio", b"Zephyr"] if sent else [])

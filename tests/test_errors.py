@@ -90,11 +90,11 @@ def test_defaulted_paid_quota_hint_and_safe_trace(monkeypatch):
     assert response_error(400, body=None).kind == "invalid_request"
 
 
-@pytest.mark.parametrize("model,hint", [("transcribe-1", True), ("transcribe-1-pro", False)])
+@pytest.mark.parametrize("model,hint", [("transcribe-1", True), ("transcribe-1-pro", False), ("transcribe-2-pro", False)])
 def test_asr_decode_wording_is_specific(model, hint):
     message = str(response_error(400, model=model))
     assert message.startswith("Fish Audio could not decode this audio.") and "synthesis" not in message
-    assert ("transcribe-1-pro accepts more formats (including WebM)." in message) == hint
+    assert ("transcribe-2-pro accepts more formats (including WebM)." in message) == hint
 
 
 def test_paid_quota_keeps_link_without_redundant_switch():

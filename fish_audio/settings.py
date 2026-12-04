@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .models import DEFAULT_MODEL, MODEL_IDS, canonical_model, free_model_phase
+from .models import DEFAULT_MODEL, MODEL_IDS, REALTIME_DEFAULT, REALTIME_MODEL_IDS, canonical_model, free_model_phase
 from .account import cached_wallet
 from .errors import BILLING_URL
 
@@ -258,6 +258,23 @@ def dictation_terms(transport):
         logger.warning("Skipped %d live dictation terms: Fish takes up to %d terms of up to %d characters.",
                        skipped, MAX_DICTATION_TERMS, MAX_TERM_CHARS)
     return terms
+
+
+_realtime_warned = [False]
+
+
+def realtime_model(transport):
+    """The realtime_model setting: a known Fish realtime model, else the default (the bad value is never logged)."""
+    raw = _mapping(transport).get("realtime_model")
+    if raw is None or raw == "":
+        return REALTIME_DEFAULT
+    model = raw.strip().lower() if isinstance(raw, str) else None
+    if model in REALTIME_MODEL_IDS:
+        return model
+    if not _realtime_warned[0]:
+        _realtime_warned[0] = True
+        logger.warning("Unknown Fish Audio realtime_model setting; using %s.", REALTIME_DEFAULT)
+    return REALTIME_DEFAULT
 
 
 _OPERATOR_TERMINAL = ContextVar("fish_audio_operator_terminal", default=False)

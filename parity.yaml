@@ -705,8 +705,10 @@ entries:
   surface: STT provider / fish_transcribe model
   status: verified
   tests:
-  - tests/test_stt.py::test_model_header_fields_and_clean_transcript[None-ogg-transcribe-1-pro]
+  - tests/test_stt.py::test_model_header_fields_and_clean_transcript[None-ogg-transcribe-2-pro]
   - tests/test_stt.py::test_model_header_fields_and_clean_transcript[transcribe-1-mp3-transcribe-1]
+  - tests/test_transcribe_tool.py::test_asr_fields_exact_model_timeout_and_raw_markers[transcribe-1-pro-synthetic.ogg-transcribe-1-pro]
+  - tests/test_transcribe_tool.py::test_asr_fields_exact_model_timeout_and_raw_markers[transcribe-2-pro-synthetic.ogg-transcribe-2-pro]
   spec:
     type: string
     enum:
@@ -733,7 +735,7 @@ entries:
   surface: STT provider / fish_transcribe language
   status: verified
   tests:
-  - tests/test_stt.py::test_model_header_fields_and_clean_transcript[None-ogg-transcribe-1-pro]
+  - tests/test_stt.py::test_model_header_fields_and_clean_transcript[None-ogg-transcribe-2-pro]
   - tests/test_stt.py::test_model_header_fields_and_clean_transcript[transcribe-1-mp3-transcribe-1]
   spec:
     type:
@@ -6610,7 +6612,8 @@ entries:
     on 2026-11-30 without documentation.'
 doc_only:
 - field: asr_realtime
-  surface: 'Live dictation: native realtime STT (transcribe-stream-1), MessagePack, manual turns, drafts'
+  surface: 'Live dictation: native realtime STT (realtime_model: transcribe-stream-2 by default, or transcribe-stream-1),
+    MessagePack, manual turns, drafts'
   status: verified
   tests:
   - 'tests/test_live_realtime.py::test_happy_path[Hello-world-Hello world]'
@@ -6620,6 +6623,21 @@ doc_only:
   - tests/test_live_realtime.py::test_incomplete[error-unavailable]
   - tests/integration/test_hermes_live_stt_path.py::test_core_realtime_stt
   url: https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime
+- field: asr_realtime_language_hints
+  surface: 'Live dictation: the Hermes language as language_hints, on transcribe-stream-2 only (stream-1 refuses it)'
+  status: verified
+  tests:
+  - tests/test_live_realtime.py::test_realtime_model_setting_and_language_hints[None-transcribe-stream-2-pt-BR-hints0]
+  - tests/test_live_realtime.py::test_realtime_model_setting_and_language_hints[ Transcribe-Stream-1 -transcribe-stream-1-en-None]
+  url: https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime
+- field: asr_keyterms
+  surface: 'STT provider and fish_transcribe: dictation_terms as repeated keyterms fields, on transcribe-2-pro only'
+  status: verified
+  tests:
+  - tests/test_stt.py::test_dictation_terms_become_keyterms_on_transcribe_2_pro[transcribe-2-pro-True]
+  - tests/test_stt.py::test_dictation_terms_become_keyterms_on_transcribe_2_pro[transcribe-1-pro-False]
+  - tests/test_transcribe_tool.py::test_dictation_terms_sent_as_keyterms[transcribe-2-pro-True]
+  url: https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text
 - field: input_audio_chunk
   surface: 'Live dictation: live_transcription: compat, 16 kHz PCM with non-empty manual commits'
   status: verified
@@ -6700,21 +6718,21 @@ doc_only:
   surface: fish_transcribe / pro ASR
   status: verified
   tests:
-  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints0]
+  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints0-transcribe-2-pro]
   live: 2026-10-11 probe; probe4-plugin-transcribe-tool.json
   url: https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text#request-fields
 - field: min_speakers
   surface: fish_transcribe / pro ASR
   status: verified
   tests:
-  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints1]
+  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints1-transcribe-2-pro]
   live: 2026-10-11 probe; probe4-plugin-transcribe-tool.json
   url: https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text#request-fields
 - field: max_speakers
   surface: fish_transcribe / pro ASR
   status: verified
   tests:
-  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints1]
+  - tests/test_transcribe_tool.py::test_valid_speaker_hints_sent[hints1-transcribe-2-pro]
   live: 2026-10-11 probe; probe4-plugin-transcribe-tool.json
   url: https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text#request-fields
 - field: tag_audio_events
