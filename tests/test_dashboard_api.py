@@ -132,6 +132,24 @@ def test_available_reports_version_and_key_state(env, monkeypatch):
     assert env.get("/available")["key"] is False
 
 
+@pytest.mark.parametrize("package", ["httpx", "websockets"])
+def test_available_reports_missing_dependency(monkeypatch, package):
+    api = load_api()
+    app = FastAPI()
+    app.dependency_overrides[api._request_scope] = lambda: None
+    app.include_router(api.router, prefix=PREFIX)
+    find_spec = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None if name == package else find_spec(name))
+
+    with TestClient(app) as client:
+        response = client.get(PREFIX + "/available")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": (
+        f"fish-audio needs {package} (normally shipped with Hermes core); it is missing from this Hermes environment"
+    )}
+
+
 def test_versions_agree(env):
     manifest = json.loads((ROOT / "dashboard" / "manifest.json").read_text())
     package = json.loads((ROOT / "devtools/package.json").read_text())

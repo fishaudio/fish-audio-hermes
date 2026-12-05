@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- If Hermes's environment lacks `httpx` or `websockets`, the plugin now says so by name when it loads.
+
 ## 1.17.1 — 2026-12-05
 
 - The plugin no longer needs the `msgpack` package. It encodes Fish's binary messages itself and declares no Python packages (it uses only libraries Hermes already ships, such as `httpx` and `websockets`), so installing or updating it adds nothing to Hermes's Python environment.
