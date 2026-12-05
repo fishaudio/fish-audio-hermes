@@ -12,7 +12,7 @@ import httpx
 
 from .errors import FishAudioError, response_error
 from .media import atomic_write
-from . import models
+from . import models, msgpack_codec
 from .models import MODEL_IDS
 
 PLUGIN_VERSION = "1.17.0"
@@ -181,9 +181,8 @@ def tts_to_file(params, key, base_url, out_path, *, sleep=None, events=None):
     headers = request_headers(key, model)
     endpoint = "/v1/tts" if events is None else "/v1/tts/stream/with-timestamp"
     if _has_bytes(body.get("references")):
-        import msgpack
         headers["Content-Type"] = "application/msgpack"
-        payload = {"content": msgpack.packb(body, use_bin_type=True)}
+        payload = {"content": msgpack_codec.packb(body)}
     else:
         payload = {"json": body}
     for attempt in range(3):
@@ -261,7 +260,6 @@ def tts_pcm(params, key, base_url, *, sleep=None):
 
 def tts_live(params, key, base_url, *, timeout=30):
     """One /v1/tts/live WebSocket session per sentence (start, text, flush, stop); yields each audio event."""
-    import msgpack
     from websockets.exceptions import InvalidStatus, WebSocketException
     from websockets.sync.client import connect
 
@@ -278,9 +276,9 @@ def tts_live(params, key, base_url, *, timeout=30):
                          close_timeout=1, max_size=16 * 1024 * 1024)
         for event in ({"event": "start", "request": request}, {"event": "text", "text": text},
                       {"event": "flush"}, {"event": "stop"}):
-            socket.send(msgpack.packb(event, use_bin_type=True))
+            socket.send(msgpack_codec.packb(event))
         while True:
-            message = msgpack.unpackb(socket.recv(timeout=timeout), raw=False)
+            message = msgpack_codec.unpackb(socket.recv(timeout=timeout))
             kind = message.get("event")
             if kind == "audio" and isinstance(message.get("audio"), bytes):
                 yield message["audio"]
