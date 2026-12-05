@@ -14,7 +14,7 @@ from test_cli import config  # noqa: F401 — reuse isolated CLI config
 def retirement(request, monkeypatch):
     today = date.fromisoformat(request.param)
     monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime.combine(today, time(), tz)))
-    return ("s1", "Hello (happy) there.") if today < date(2026, 12, 31) else ("s2.1-pro", "Hello [happy] there.")
+    return ("s1", "Hello (happy) there.") if today < date(2026, 12, 31) else ("s3-pro", "Hello [happy] there.")
 
 
 @pytest.mark.parametrize("path", ["synthesize", "stream", "speak", "speak_ts", "chat", "direct", "direct_pcm"])
@@ -92,11 +92,18 @@ def test_retirement_warnings(retirement, config, monkeypatch, capsys):
     monkeypatch.setattr(commands, "write_config", lambda change: change(cfg))
     monkeypatch.setattr(commands.account, "cached_wallet", lambda *a: None)
     monkeypatch.setattr(commands.account, "get_package", lambda *a: None)
-    warning = ("S1 is deprecated: Fish retires it on 2026-12-31 and then serves it as S2.1 Pro. Choose s2.1-pro."
-               if retirement[0] == "s1" else "S1 has retired; requests use S2.1 Pro.")
+    warning = ("S1 is deprecated: Fish retires it on 2026-12-31 and then serves and bills it as S3 Pro. Choose s3-pro."
+               if retirement[0] == "s1" else "S1 has retired; requests use S3 Pro.")
     assert commands.handle("model s1") == "Saved.\n" + warning
     cli._handle(SimpleNamespace(fish_command="status"))
     assert "warn: " + warning in capsys.readouterr().out
     cli._doctor(SimpleNamespace(no_synth=True))
     assert "warn: " + warning in capsys.readouterr().out
     assert cfg["tts"]["fish-audio"]["model"] == "s1"
+
+
+@pytest.mark.parametrize("include_prices,note", [(True, "From 2026-12-31 served and billed as s3-pro."),
+                                                 (False, "Deprecated; from 2026-12-31 use s3-pro.")])
+def test_retirement_pricing_note(include_prices, note):
+    row = next(r for r in models.pricing(include_prices=include_prices) if r["id"] == "s1")
+    assert row["notes"] == note and row["retires"] == "2026-12-31"

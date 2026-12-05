@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed:** the S1 retirement follows Fish's current target. From 2026-12-31 Fish serves and bills `s1` requests as `s3-pro` (it had announced `s2.1-pro`), so the plugin now sends `s1` requests as `s3-pro` from that date, and the `s1` warnings, `fish_account` notes and the expressive-speech skill say S3 Pro. The default paid model is unchanged.
+
 ## 1.17.0 — 2026-12-04
 
 Adds Fish Audio's Transcribe 2 speech-to-text models (`transcribe-2-pro` and `transcribe-stream-2`) as the new defaults.

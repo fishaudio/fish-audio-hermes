@@ -66,12 +66,12 @@ def free_model_warning(today=None):
 def effective_model(model_id, today=None):
     model_id = canonical_model(model_id)
     today = today if today is not None else datetime.now(timezone.utc).date()
-    return "s2.1-pro" if model_id == "s1" and today.isoformat() >= "2026-12-31" else model_id
+    return "s3-pro" if model_id == "s1" and today.isoformat() >= "2026-12-31" else model_id
 
 
 def s1_warning():
-    return ("S1 has retired; requests use S2.1 Pro." if effective_model("s1") != "s1" else
-            "S1 is deprecated: Fish retires it on 2026-12-31 and then serves it as S2.1 Pro. Choose s2.1-pro.")
+    return ("S1 has retired; requests use S3 Pro." if effective_model("s1") != "s1" else
+            "S1 is deprecated: Fish retires it on 2026-12-31 and then serves and bills it as S3 Pro. Choose s3-pro.")
 
 
 def effective_stt_model(model_id, today=None):
@@ -91,13 +91,13 @@ def pricing(now=None, *, include_prices=True):
         ident = row["id"]
         notes = ("List price $50; launch price $10 until 2026-12-01T08:00:00Z." if ident == "drama-3" else
                  "Free announced through 2026-11-30; requests may improve Fish's models." if ident == "s2.1-pro-free" else
-                 "From 2026-12-31 served and billed as s2.1-pro." if ident == "s1" else
+                 "From 2026-12-31 served and billed as s3-pro." if ident == "s1" else
                  "From 2026-12-31 served and billed as transcribe-2-pro." if ident == "transcribe-1" else
                  f"List price ${row['usd']}; launch price ${STT2_LAUNCH_USD[ident]} until 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else
                  "Preview." if row["kind"] == "realtime_stt" else "")
         result = {k: row[k] for k in ("id", "kind", "use", "retires", "ends") if k in row}
         result["notes"] = notes if include_prices else (
-            "Deprecated; from 2026-12-31 use s2.1-pro." if ident == "s1" else
+            "Deprecated; from 2026-12-31 use s3-pro." if ident == "s1" else
             "Free period announced through 2026-11-30; requests may improve Fish's models." if ident == "s2.1-pro-free" else
             "Launch period ends 2026-12-01T08:00:00Z." if ident == "drama-3" else
             "Launch period ends 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else notes)
