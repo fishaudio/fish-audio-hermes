@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.17.2 — 2026-12-05
+
 - If Hermes's environment lacks `httpx` or `websockets`, the plugin now says so by name when it loads.
 
 ## 1.17.1 — 2026-12-05
