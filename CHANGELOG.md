@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.17.1 — 2026-12-05
+
 - The plugin no longer needs the `msgpack` package. It encodes Fish's binary messages itself, so installing or updating it adds no Python packages to Hermes.
 
 ## 1.17.0 — 2026-12-05

@@ -15,7 +15,7 @@ from .media import atomic_write
 from . import models, msgpack_codec
 from .models import MODEL_IDS
 
-PLUGIN_VERSION = "1.17.0"
+PLUGIN_VERSION = "1.17.1"
 MODEL_HEADER = "model"
 _client = None
 _lock = threading.Lock()
