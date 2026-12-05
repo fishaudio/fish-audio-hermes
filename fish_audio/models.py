@@ -1,12 +1,13 @@
 """Fish model capabilities in picker order."""
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
-DEFAULT_MODEL = "s2.1-pro"
+DEFAULT_MODEL = "s3-pro"
+FREE_MODEL = "s3-pro-free"
 
 MODEL_CATALOG = [
-    {"id": "s2.1-pro", "display": "S2.1 Pro", "family": "S2", "tag_style": "bracket", "multi_speaker": True, "free": False, "preview": False, "kind": "tts", "use": "Expressive speech", "usd": 15, "unit": "1,000,000 UTF-8 bytes"},
     {"id": "s3-pro", "display": "S3 Pro", "family": "S3", "tag_style": "bracket", "multi_speaker": True, "free": False, "preview": False, "kind": "tts", "use": "Expressive speech", "usd": 15, "unit": "1,000,000 UTF-8 bytes"},
-    {"id": "s2.1-pro-free", "display": "S2.1 Pro Free", "family": "S2", "tag_style": "bracket", "multi_speaker": True, "free": True, "preview": False, "ends": "2026-11-30", "kind": "tts", "use": "Expressive speech", "usd": 0, "unit": "1,000,000 UTF-8 bytes"},
+    {"id": "s2.1-pro", "display": "S2.1 Pro", "family": "S2", "tag_style": "bracket", "multi_speaker": True, "free": False, "preview": False, "kind": "tts", "use": "Expressive speech", "usd": 15, "unit": "1,000,000 UTF-8 bytes"},
+    {"id": FREE_MODEL, "display": "S3 Pro Free", "family": "S3", "tag_style": "bracket", "multi_speaker": True, "free": True, "preview": False, "kind": "tts", "use": "Expressive speech (free tier, fair-use limits)", "usd": 0, "unit": "1,000,000 UTF-8 bytes"},
     {"id": "s2-pro", "display": "S2 Pro", "family": "S2", "tag_style": "bracket", "multi_speaker": True, "free": False, "preview": False, "kind": "tts", "use": "Expressive speech", "usd": 15, "unit": "1,000,000 UTF-8 bytes"},
     {"id": "s1", "display": "S1 (deprecated)", "family": "S1", "tag_style": "paren", "multi_speaker": False, "free": False, "preview": False, "deprecated": True, "retires": "2026-12-31", "kind": "tts", "use": "Expressive speech", "usd": 15, "unit": "1,000,000 UTF-8 bytes"},
     {"id": "drama-3", "display": "Drama 3", "family": "Drama", "tag_style": "bracket", "multi_speaker": True, "free": False, "preview": False, "kind": "tts", "use": "Expressive speech", "usd": 50, "unit": "1,000,000 UTF-8 bytes"},
@@ -19,15 +20,14 @@ MODEL_CATALOG = [
 ]
 # TTS picker view of the single catalog; other model kinds never enter synthesis.
 MODELS = [row for row in MODEL_CATALOG if row["kind"] == "tts"]
-PRICE_AS_OF = "2026-12-03"
+PRICE_AS_OF = "2026-12-05"
 # Fish's launch prices for the transcribe-2 models run "through December 31, 2026"; Fish dates the realtime list price
 # from 2027-01-01 08:00 UTC, and the batch model uses the same instant here.
 STT2_LAUNCH_ENDS = datetime(2027, 1, 1, 8, 0, tzinfo=timezone.utc)
 STT2_LAUNCH_USD = {"transcribe-2-pro": 0.06, "transcribe-stream-2": 0.12}
-DRAMA3_LAUNCH_ENDS = datetime(2026, 12, 1, 8, 0, tzinfo=timezone.utc)
-FREE_PERIOD_ENDS = datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc)
+DRAMA3_LAUNCH_ENDS = datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc)
 PRICE_SOURCE = "https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits"
-MODEL_ALIASES = {"drama-3-preview": "drama-3"}
+MODEL_ALIASES = {"drama-3-preview": "drama-3", "s2.1-pro-free": FREE_MODEL}
 
 
 def canonical_model(model_id):
@@ -43,24 +43,9 @@ STT_DEFAULT, REALTIME_DEFAULT = ASR_MODEL_IDS[0], REALTIME_MODEL_IDS[0]
 PRO_ASR_MODELS = frozenset({"transcribe-2-pro", "transcribe-1-pro"})
 
 
-def free_model_phase(today=None):
-    today = today if today is not None else datetime.now(timezone.utc).date()
-    ends = date.fromisoformat(next(row["ends"] for row in MODELS if row["id"] == "s2.1-pro-free"))
-    return "ended" if today > ends else "ending" if today >= ends.replace(day=1) else "active"
-
-
-def display(row, today=None):
-    """The picker name; after the free period it says so, so the name alone does not advertise a free model."""
-    if row["id"] == "s2.1-pro-free" and free_model_phase(today) == "ended":
-        return row["display"] + " (free period ended)"
-    return row["display"]
-
-
-def free_model_warning(today=None):
-    if free_model_phase(today) == "ended":
-        return ("s2.1-pro-free: Fish announced its free period would end on 30 November 2026, so Fish may refuse these requests or "
-                f"serve and bill them as S2.1 Pro. Choose {DEFAULT_MODEL}.")
-    return None
+def is_free_model(model_id):
+    model_id = canonical_model(model_id) if isinstance(model_id, str) else None
+    return any(row["id"] == model_id and row.get("free") is True for row in MODEL_CATALOG)
 
 
 def effective_model(model_id, today=None):
@@ -89,25 +74,21 @@ def pricing(now=None, *, include_prices=True):
     rows = []
     for row in MODEL_CATALOG:
         ident = row["id"]
-        notes = ("List price $50; launch price $10 until 2026-12-01T08:00:00Z." if ident == "drama-3" else
-                 "Free announced through 2026-11-30; requests may improve Fish's models." if ident == "s2.1-pro-free" else
+        notes = ("List price $50; launch price $10 until 2026-12-15T08:00:00Z." if ident == "drama-3" else
+                 "Free under fair-use limits; requests may improve Fish's models." if is_free_model(ident) else
                  "From 2026-12-31 served and billed as s3-pro." if ident == "s1" else
                  "From 2026-12-31 served and billed as transcribe-2-pro." if ident == "transcribe-1" else
                  f"List price ${row['usd']}; launch price ${STT2_LAUNCH_USD[ident]} until 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else
                  "Preview." if row["kind"] == "realtime_stt" else "")
-        result = {k: row[k] for k in ("id", "kind", "use", "retires", "ends") if k in row}
+        result = {k: row[k] for k in ("id", "kind", "use", "retires") if k in row}
         result["notes"] = notes if include_prices else (
             "Deprecated; from 2026-12-31 use s3-pro." if ident == "s1" else
-            "Free period announced through 2026-11-30; requests may improve Fish's models." if ident == "s2.1-pro-free" else
-            "Launch period ends 2026-12-01T08:00:00Z." if ident == "drama-3" else
+            "Launch period ends 2026-12-15T08:00:00Z." if ident == "drama-3" else
             "Launch period ends 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else notes)
         if include_prices:
             usd = 10 if ident == "drama-3" and now < DRAMA3_LAUNCH_ENDS else row["usd"]
             if ident in STT2_LAUNCH_USD and now < STT2_LAUNCH_ENDS:
                 usd = STT2_LAUNCH_USD[ident]
-            if ident == "s2.1-pro-free" and now >= FREE_PERIOD_ENDS:
-                usd = 15  # Fish may serve and bill these requests as S2.1 Pro after the announced free period.
-                result["notes"] = "Free period announced through 2026-11-30 has passed; Fish may refuse these requests or bill them as S2.1 Pro."
             result.update(price={"usd": usd, "unit": row["unit"]}, price_as_of=PRICE_AS_OF, source=PRICE_SOURCE)
         rows.append(result)
     return rows

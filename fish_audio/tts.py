@@ -44,11 +44,11 @@ class FishAudioTTSProvider(TTSProvider):
             return False
 
     def get_setup_schema(self):
-        return {"name": "Fish Audio", "badge": "free model" if models.free_model_phase() != "ended" else "", "tag": "Expressive voices, voice cloning, 80+ languages",
+        return {"name": "Fish Audio", "badge": "free model", "tag": "Expressive voices, voice cloning, 80+ languages",
                 "env_vars": [{"key": "FISH_API_KEY", "prompt": "Fish Audio API key", "url": "https://fish.audio/app/api-keys"}]}
 
     def list_models(self):  # The provider list stays the model picker view; prices live in fish_account.
-        return [dict({k: v for k, v in row.items() if k not in PRICE_KEYS}, display=models.display(row)) for row in MODELS]
+        return [{k: v for k, v in row.items() if k not in PRICE_KEYS} for row in MODELS]
 
     def default_model(self):
         return models.DEFAULT_MODEL
@@ -86,7 +86,7 @@ class FishAudioTTSProvider(TTSProvider):
         family = next(row["family"] for row in MODELS if row["id"] == params["model"])
         params["text"] = adapt_tags(text, family)
         metadata = extra.get("result_metadata")
-        if isinstance(metadata, dict) and params["model_defaulted"] and params["model"] == "s2.1-pro-free" and not settings.operator_account():
+        if isinstance(metadata, dict) and params["model_defaulted"] and models.is_free_model(params["model"]) and not settings.operator_account():
             metadata["fish_audio_notice"] = free_model_notice()
         try:
             client.tts_to_file(params, key, base_url, final_path)

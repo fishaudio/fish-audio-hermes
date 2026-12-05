@@ -17,8 +17,8 @@ hermes plugins install fishaudio/fish-audio-hermes --enable --yes-deps
 hermes fish login        # paste your key from https://fish.audio/app/api-keys
 ```
 
-You need a Fish Audio API key (new accounts can start on Fish's free `s2.1-pro-free` model, free through 30 November
-2026). `--yes-deps` installs the plugin's Python dependencies. Then run `/fish setup` in any chat to see what is left.
+You need a Fish Audio API key (new accounts can start on Fish's free `s3-pro-free` model within fair-use limits).
+`--yes-deps` installs the plugin's Python dependencies. Then run `/fish setup` in any chat to see what is left.
 This line installs the latest release from this repository; `main` only ever holds a tagged, tested release.
 
 The catalog name works too:
@@ -73,8 +73,7 @@ read-aloud and voice notes go through it.
 
 Run `/fish setup` from chat, follow its next step until Ready, then hear a short billed sample with `/fish preview`.
 
-1. **Get a key** at <https://fish.audio/app/api-keys>. New accounts can start on Fish's free `s2.1-pro-free` model, free through 30 November 2026;
-   after that, add API credit.
+1. **Get a key** at <https://fish.audio/app/api-keys>. New accounts can start on Fish's free `s3-pro-free` model.
 2. **Add it** with `hermes fish login` on the machine running Hermes, or in Desktop: **Voices ▸ Enter API key** opens
    the key field in Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings (on older Desktop, open it with the gear on the
    fish-audio row in Capabilities ▸ Plugins). Or use
@@ -105,7 +104,7 @@ Never paste API keys into a chat. `/fish` refuses them and tells you to rotate t
 | `/fish status` | Key, providers, voice, model and why it was chosen, credit, last error |
 | `/fish voices [query]` | Search the voice library |
 | `/fish use <voice-id, name or own title>` | Use a voice for this profile; a unique title of your own voice works too |
-| `/fish model <id>` | Pick a model (`s2.1-pro`, `s3-pro`, `s2.1-pro-free`, `s2-pro`, `s1`, `drama-3`) |
+| `/fish model <id>` | Pick a model (`s3-pro`, `s2.1-pro`, `s3-pro-free`, `s2-pro`, `s1`, `drama-3`) |
 | `/fish preview [voice-id, name or own title] [text]` | Hear the current voice or a chosen voice (a billed synthesis); use a single-word title for previews |
 | `/fish alias` | List your saved voice names |
 | `/fish alias add <name> <voice-id>` | Save a name for a voice: 1–32 letters (any script), digits, marks, `-` or `_`, starting with a letter |
@@ -245,13 +244,13 @@ All settings are per profile.
 | Setting | Where | What it does |
 |---|---|---|
 | Voice | `tts.fish-audio.voice`; `/fish use`, the Voices page, the settings page, `fish_settings` | A Fish voice id. `/fish use`, the pages and `fish_settings` also take a saved name or one of your own voice titles and save its id. Unset: Fish's default voice. |
-| Model | `tts.fish-audio.model`; `/fish model`, the settings page | `s2.1-pro`, `s3-pro`, `s2-pro`, `drama-3`, `s1` (deprecated) or `s2.1-pro-free`. Unset: chosen from your wallet (see "Which model?"). |
+| Model | `tts.fish-audio.model`; `/fish model`, the settings page | `s3-pro`, `s2.1-pro`, `s2-pro`, `drama-3`, `s1` (deprecated) or `s3-pro-free`. Unset: chosen from your wallet (see "Which model?"). |
 | Reading speed | `tts.fish-audio.speed`; the settings page, `fish_settings set_speed` | 0.5–2.0, default 1.0. A per-call speed wins. |
 | Pronunciation dictionaries | `tts.fish-audio.pronunciation_dictionary`; `fish_pronunciations use` | Up to three pinned dictionaries for ordinary voice replies. |
 | Streaming | `plugins.entries.fish-audio.settings.streaming` | `auto` streams sentence by sentence on Hermes 0.21.6+; `"off"` uses whole-file speech. |
 | Live dictation | `stt.streaming: true`; `live_transcription` | `realtime` (Preview, word by word) or `compat` (phrase captions). |
 | Dictation vocabulary | `dictation_terms` | Names, products and jargon for live dictation to recognize, separated by commas (or a YAML list): up to 100 terms of up to 32 characters each; longer or extra terms are skipped. Realtime endpoint only. |
-| Free-model policy | `allow_free_model` | `false` never uses `s2.1-pro-free`, even when named. |
+| Free-model policy | `allow_free_model` | `false` substitutes `s3-pro` for any free model, even when named. |
 | API endpoint | `base_url` | Fish's API by default; any https URL, or http on loopback, for a self-hosted endpoint. |
 | Operator mode | `operator_account` | The operator manages the key and billing; the agent hides amounts and account links. |
 
@@ -262,7 +261,7 @@ tts:
   provider: fish-audio
   fish-audio:
     voice: 933563129e564b19a115bedd57b7406a   # any Fish voice id (this one: "Sarah", a conversational narrator)
-    model: s2.1-pro                           # optional; see "Which model?"
+    model: s3-pro                             # optional; see "Which model?"
     latency: balanced                         # normal | balanced | low
     temperature: 0.7
 stt:
@@ -277,7 +276,7 @@ plugins:
         streaming: auto        # auto | "off"
         live_transcription: realtime # realtime (Preview) | compat
         dictation_terms: "Fish Audio, Hermes, Kubernetes" # live dictation vocabulary (realtime)
-        allow_free_model: true # false = never use s2.1-pro-free
+        allow_free_model: true # false = use the paid default instead of any free model
 ```
 
 The `plugins.entries.fish-audio.settings` keys (`base_url`, `streaming`, `transport`, `allow_free_model`,
@@ -287,13 +286,11 @@ older Desktop, the gear on the fish-audio row in Capabilities ▸ Plugins). Set 
 operator sets the voice, model or names, the plugin says so instead of saving.
 
 **Which model?** A valid `tts.fish-audio.model` is used as set (for `fish_speak`, a model named in the call comes
-first); invalid ids are ignored. Otherwise the plugin uses `s2.1-pro`, and picks `s2.1-pro-free` only when Fish
+first); invalid ids are ignored. Otherwise the plugin uses Fish’s recommended `s3-pro`, and picks `s3-pro-free` only when Fish
 reports a wallet with no API credit and no past top-ups that doesn't carry Fish's free-credit flag. If the wallet can't be read, it uses
-`s2.1-pro`. Before 1 November 2026, its free-model notice says the model is free until 30 November 2026 and that
-Fish Audio may use free-tier requests to improve its models; during November it adds a reminder to add API credit to keep speaking.
-After 30 November it describes the announced end and suggests adding credit if speech fails, without changing the model sent.
-`allow_free_model: false` replaces `s2.1-pro-free`
-with `s2.1-pro` everywhere, even when you name the free model yourself.
+`s3-pro`. The `s2.1-pro-free` alias resolves to `s3-pro-free` and stays free within fair-use limits.
+On the free tier, the plugin sends `balanced` when you choose `low` latency. Fish may use free-tier requests
+to improve its models. `allow_free_model: false` uses `s3-pro` in place of either free-model name.
 
 **Streaming voice.** With `tts.provider: fish-audio` on Hermes 0.21.6 or later, which has the plugin streaming hook,
 the plugin streams 24 kHz PCM from `POST /v1/tts` to CLI and TUI voice playback, Desktop read-aloud and gateway
@@ -380,7 +377,7 @@ the wallet that users can't see.
 ## Disclosure
 
 - Synthesis, transcription, cloning and voice design are paid Fish Audio requests billed to your Fish account (except
-  `s2.1-pro-free` while Fish offers it free, announced through 30 November 2026).
+  `s3-pro-free` within fair-use limits).
 - `fish_account balance` reads the wallet and plan like `/fish balance`; `models` and `estimate` work offline.
   `fish_settings` and `fish_account` have no Fish charge. Before a long or Drama 3 job, ask for `fish_account estimate`.
 - `fish_pronunciations` management calls are free. They send dictionary names, descriptions, rules and IDs to Fish.

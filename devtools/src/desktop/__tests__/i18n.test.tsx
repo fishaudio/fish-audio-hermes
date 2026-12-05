@@ -82,14 +82,10 @@ describe('localized rendering', () => {
     t.ctx.i18n.register(locales)
     bindContext(t.ctx as any)
     setLocale(locale as keyof typeof locales)
-    expect(messages.onboardBody('default')).not.toContain('s2.1-pro-free')
-    expect(messages.onboardFreeModel).toContain('s2.1-pro-free')
-    const date: Record<string, string> = { en: '30 November 2026', de: '30. November 2026', es: '30 de noviembre de 2026',
-      fr: '30 novembre 2026', ru: '30 ноября 2026', ar: '30 نوفمبر 2026', ja: '2026年11月30日', zh: '2026年11月30日', 'zh-hant': '2026年11月30日' }
-    // The end date is written the local way, in both the onboarding sentence and the ended-billing sentence.
-    expect(messages.onboardFreeModel).toContain(date[locale])
-    expect(messages.errors.freeEnded).toContain(date[locale])
-    if (locale !== 'en') expect(messages.onboardFreeModel + messages.errors.freeEnded).not.toContain('30 November 2026')
+    expect(messages.onboardBody('default')).not.toContain('s3-pro-free')
+    expect(messages.onboardFreeModel).toContain('s3-pro-free')
+    expect(messages.errors.freeEnded).toContain('s3-pro-free')
+    expect(messages.onboardFreeModel + messages.errors.freeEnded).not.toContain('2026')
     for (const free_model of ['active', 'ending', 'ended', undefined] as const) {
       $available.set({ key: false, account: true, version: '1.6.0', free_model })
       render(<VoicesPage />)
@@ -269,31 +265,27 @@ it.each((['en', 'ja'] as const).flatMap(locale => Array.from({ length: 16 }, (_,
     const detail = { text: 'credential', code: mask & 1 ? 'custom_code' : null, hint: mask & 2 ? 'paid_model' : null,
       request_id: mask & 4 ? 'req-1' : null, trace_id: mask & 8 ? 'trace-1' : null }
     const base = locale === 'en' ? `Set a valid Fish Audio API key: ${LINKS.keys}` : `有効な Fish Audio API キーを設定してください：${LINKS.keys}`
-    const suffixes = locale === 'en' ? [' Code: custom_code.', ` Switch to s2.1-pro and top up: ${LINKS.account}`, ' (request id req-1)', ' (Fish trace trace-1)']
-      : ['コード：custom_code。', `s2.1-pro に切り替えてチャージしてください：${LINKS.account}`, '（リクエスト ID：req-1）', '（Fish トレース：trace-1）']
+    const suffixes = locale === 'en' ? [' Code: custom_code.', ` Switch to s3-pro and top up: ${LINKS.account}`, ' (request id req-1)', ' (Fish trace trace-1)']
+      : ['コード：custom_code。', `s3-pro に切り替えてチャージしてください：${LINKS.account}`, '（リクエスト ID：req-1）', '（Fish トレース：trace-1）']
     // A space separates a suffix only from text ending in a URL; never after 。 or ）.
     const join = (text: string, suffix: string) => text + (/[!-~]$/.test(text) && !suffix.startsWith(' ') ? ' ' : '') + suffix
     expect(errorText(new ApiError('credential', 'Do not parse this message', detail)))
       .toBe(suffixes.filter((_, i) => mask & (1 << i)).reduce(join, base))
   })
-it.each(['en', 'ja'] as const)('%s says the free period ended before the paid-model hint, only once it has', locale => {
+it.each(['en', 'ja'] as const)('%s shows the free model when the gateway sends the zero-balance hint', locale => {
   errorLocale(locale)
-  const detail = { text: 'credential', code: null, hint: 'paid_model', request_id: null, trace_id: null }
-  const hinted = errorText(new ApiError('credential', 'x', detail))
-  expect(hinted).not.toContain(locales[locale].errors.freeEnded.trim())
-  $available.set({ key: true, version: '1.7.0', account: true, free_model: 'ending' })
-  expect(errorText(new ApiError('credential', 'x', detail))).toBe(hinted)
-  $available.set({ key: true, version: '1.7.0', account: true, free_model: 'ended' })
-  const ended = errorText(new ApiError('credential', 'x', detail))
-  expect(ended).toContain(locales[locale].errors.freeEnded.trim())
-  expect(ended.indexOf(locales[locale].errors.freeEnded.trim())).toBeLessThan(ended.lastIndexOf(LINKS.account))
-  expect(errorText(new ApiError('credential', 'x', { ...detail, hint: null }))).not.toContain(locales[locale].errors.freeEnded.trim())
+  const detail = { text: 'quota', code: null, hint: 'free_model', request_id: null, trace_id: null }
+  const hint = locales[locale].errors.freeEnded.trim()
+  const hinted = errorText(new ApiError('quota', 'x', detail))
+  expect(hinted).toContain(hint)
+  expect(hinted.indexOf(hint)).toBeGreaterThan(hinted.lastIndexOf(LINKS.account))
+  expect(errorText(new ApiError('quota', 'x', { ...detail, hint: null }))).not.toContain(hint)
 })
 it('joins CJK suffixes without a stray space, keeping URLs separate', () => {
   errorLocale('ja')
   const all = { code: 'c1', hint: 'paid_model', request_id: 'r1', trace_id: null, text: 'quota' }
   expect(errorText(new ApiError('quota', 'x', all)))
-    .toBe(`Fish Audio API クレジットをチャージしてください：${LINKS.account}。アプリのプランと API のクレジットは別です。コード：c1。s2.1-pro に切り替えてチャージしてください：${LINKS.account} （リクエスト ID：r1）`)
+    .toBe(`Fish Audio API クレジットをチャージしてください：${LINKS.account}。アプリのプランと API のクレジットは別です。コード：c1。s3-pro に切り替えてチャージしてください：${LINKS.account} （リクエスト ID：r1）`)
   expect(errorText(new ApiError('credential', 'x', { ...all, hint: null, request_id: null, text: 'credential' })))
     .toBe(`有効な Fish Audio API キーを設定してください：${LINKS.keys} コード：c1。`)
   errorLocale('zh')

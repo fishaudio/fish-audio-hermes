@@ -127,7 +127,7 @@ def upload(env, data, chunk=None):
 
 def test_available_reports_version_and_key_state(env, monkeypatch):
     assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION, "key": True, "account": True,
-                                    "free_model": env.api._fa("models").free_model_phase()}
+                                    "free_model": "active"}
     monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
     assert env.get("/available")["key"] is False
 
@@ -913,8 +913,8 @@ def test_operator_available_and_account_never_read_wallet(env, monkeypatch):
 def test_operator_preview_names_no_wallet_chosen_model(env, monkeypatch):
     settings = env.active().config["plugins"]["entries"]["fish-audio"]["settings"]
     nested = env.active().config["tts"]["fish-audio"]
-    monkeypatch.setattr(env.api._fa("settings"), "cached_wallet", lambda *args: None)  # unknown wallet: s2.1-pro
-    # Only an unpinned default follows the wallet; a pinned model or a policy-fixed s2.1-pro stays visible.
+    monkeypatch.setattr(env.api._fa("settings"), "cached_wallet", lambda *args: None)  # unknown wallet: s3-pro
+    # Only an unpinned default follows the wallet; a pinned model or a policy-fixed s3-pro stays visible.
     for pinned, operator, allow_free, named in ((None, False, True, True), (None, True, True, False),
                                                 ("s1", True, True, True), (None, True, False, True)):
         nested.pop("model", None) if pinned is None else nested.__setitem__("model", pinned)

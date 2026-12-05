@@ -266,7 +266,7 @@ def test_missing_otel_no_header_and_defaulted_flag_not_sent(tmp_path, monkeypatc
     monkeypatch.setitem(sys.modules, "opentelemetry.trace", None)
     with respx.mock(assert_all_called=True) as mock:
         route = mock.post(URL).respond(content=b"audio")
-        call(tmp_path / "out.mp3", {**PARAMS, "model_defaulted": True})
+        call(tmp_path / "out.mp3", {**PARAMS, "model": "s3-pro", "model_defaulted": True})
         r = route.calls.last.request
         assert "traceparent" not in r.headers and "model_defaulted" not in json.loads(r.content)
 
@@ -275,8 +275,8 @@ def test_defaulted_paid_402_carries_hint_and_trace(tmp_path):
     with respx.mock(assert_all_called=True) as mock:
         mock.post(URL).respond(402, headers={"x-fish-trace-id": "fish-trace"})
         with pytest.raises(FishAudioError) as exc:
-            call(tmp_path / "out.mp3", {**PARAMS, "model_defaulted": True})
-        assert "Switch to s2.1-pro" not in str(exc.value)
+            call(tmp_path / "out.mp3", {**PARAMS, "model": "s3-pro", "model_defaulted": True})
+        assert "Switch to s3-pro" not in str(exc.value)
         assert "https://fish.audio/app/developers/billing" in str(exc.value)
         assert exc.value.trace_id == "fish-trace"
 

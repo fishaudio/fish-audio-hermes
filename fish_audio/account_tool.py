@@ -22,7 +22,8 @@ def estimate(args, *, operator=False, now=None):
         result, units = {"model": model, "audio_seconds": value}, value / 3600
     else:
         requested = args.get("model")
-        require(requested is None or requested in models.MODEL_IDS, "Choose a supported Fish model.")
+        require(requested is None or isinstance(requested, str) and models.canonical_model(requested) in models.MODEL_IDS,
+                "Choose a supported Fish model.")
         # A blank key makes the shared resolver strictly offline, even for an unconfigured wallet default.
         model, source = settings.resolve_model_source(requested, key="", base_url="", prefer_call=True)
         model = models.effective_model(model, now.date() if now else None)
@@ -43,7 +44,7 @@ def estimate(args, *, operator=False, now=None):
         price = next(row for row in models.pricing(now) if row["id"] == model)
         result.update(usd_estimate=units * price["price"]["usd"], unit_price=price["price"],
                       price_as_of=price["price_as_of"], source=price["source"])
-        if model == "s2.1-pro-free":
+        if models.is_free_model(model):
             notes.append(price["notes"])
         result["note"] = " ".join([NOTE, *notes])
     else:

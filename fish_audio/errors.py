@@ -3,7 +3,7 @@ import json
 import re
 
 from .secrets import redact
-from .models import ASR_MODEL_IDS, DEFAULT_MODEL, STT_DEFAULT, free_model_phase
+from .models import ASR_MODEL_IDS, DEFAULT_MODEL, FREE_MODEL, MODEL_IDS, STT_DEFAULT, is_free_model
 
 KEY_URL = "https://fish.audio/app/api-keys"
 BILLING_URL = "https://fish.audio/app/developers/billing"
@@ -86,11 +86,12 @@ def response_error(status, headers=None, body=b"", model=None, key="", *, defaul
     if code:
         message += f" Code: {code}."
     hint = None
-    if not operator and ((model == "s2.1-pro-free" and status in {402, 403, 429}) or (defaulted and status == 402 and model != DEFAULT_MODEL)):
+    if not operator and ((is_free_model(model) and status in {402, 403, 429}) or (defaulted and status == 402 and model != DEFAULT_MODEL)):
         hint = "paid_model"
-        if model == "s2.1-pro-free" and free_model_phase() == "ended":
-            message += " Fish announced the end of the free s2.1-pro-free period on 30 November 2026."
         message += f" Switch to {DEFAULT_MODEL} and top up: {BILLING_URL}"
+    elif not operator and status == 402 and kind == "quota" and model in MODEL_IDS:  # speech only: the free tier is a TTS model
+        hint = "free_model"
+        message += f" On a $0 balance, use {FREE_MODEL}."
     request_id = headers.get("x-request-id") or data.get("request_id")
     if not isinstance(request_id, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,128}", request_id):
         request_id = None

@@ -126,5 +126,5 @@ def test_free_model_notice_carried(monkeypatch):
     with respx.mock as mock:
         mock.post(BASE + "/v1/tts").respond(content=b"OggSsynthetic")
         result = audition(voices=VOICES[:2])
-    assert result["success"] and result["model"] == "s2.1-pro-free"
+    assert result["success"] and result["model"] == "s3-pro-free"
     assert result["notice"] == settings.free_model_notice()

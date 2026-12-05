@@ -302,7 +302,7 @@ def test_login_key_stdin_pipe_never_uses_getpass(config, monkeypatch):
     assert config[1] == [("FISH_API_KEY", "test-key")]
 
 
-@pytest.mark.parametrize("allowed,expected", [(False, "s2.1-pro"), (True, "s2.1-pro-free")])
+@pytest.mark.parametrize("allowed,expected", [(False, "s3-pro"), (True, "s3-pro-free")])
 def test_cli_status_and_login_name_effective_model(config, monkeypatch, capsys, allowed, expected):
     data = config[0]
     data["tts"]["fish-audio"] = {"model": "s2.1-pro-free"}
@@ -318,7 +318,7 @@ def test_cli_status_and_login_name_effective_model(config, monkeypatch, capsys, 
         output = capsys.readouterr().out
         assert f"Key saved for this profile. Model: {expected}\n" in output
         if not allowed:
-            assert "s2.1-pro-free" not in output and settings.free_model_notice() not in output
+            assert "s3-pro-free" not in output and settings.free_model_notice() not in output
         assert cli.RESTART_HINT in output and "test-key" not in output
 
 

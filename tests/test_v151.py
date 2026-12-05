@@ -32,12 +32,14 @@ def test_error_bytes_and_metadata(monkeypatch, status, code, free):
     expected = BASES[status] + (" Code: custom_failure." if code == "custom_failure" else "")
     hint = free and status in {402, 403, 429}
     if hint:
-        expected += f" Switch to s2.1-pro and top up: {BILLING_URL}"
+        expected += f" Switch to s3-pro and top up: {BILLING_URL}"
+    elif status == 402:
+        expected += " On a $0 balance, use s3-pro-free."
     assert error.message == expected
     assert str(error) == expected + " (request id req-1) (Fish trace trace-1)"
     assert error.standard is True
     assert error.code == (code if code == "custom_failure" else None)
-    assert error.hint == ("paid_model" if hint else None)
+    assert error.hint == ("paid_model" if hint else "free_model" if status == 402 else None)
 
 
 def test_metadata_redaction_and_defaulted_hint(monkeypatch):
@@ -45,7 +47,9 @@ def test_metadata_redaction_and_defaulted_hint(monkeypatch):
     error = response_error(402, body=b'{"code":"synthetic_key"}', key="synthetic_key")
     assert error.code == "[redacted]" and "synthetic_key" not in error.message
     assert response_error(402, model="s1", defaulted=True).hint == "paid_model"
-    assert response_error(402, model="s2.1-pro", defaulted=True).hint is None
+    assert response_error(402, model="s3-pro", defaulted=True).hint == "free_model"
+    for other in (None, "transcribe-2-pro", "transcribe-stream-2", "voice-design-1"):
+        assert response_error(402, model=other).hint is None  # the free tier is speech only
     monkeypatch.setattr(settings, "operator_account", lambda: True)
     assert response_error(402, model="s2.1-pro-free").hint is None
 
@@ -105,7 +109,9 @@ def test_named_sentence_is_the_gateway_sentence(monkeypatch, operator, status, b
     if error.code:
         base = base.replace(f" Code: {error.code}.", "", 1)
     if error.hint == "paid_model":
-        base = base.replace(f" Switch to s2.1-pro and top up: {BILLING_URL}", "", 1)
+        base = base.replace(f" Switch to s3-pro and top up: {BILLING_URL}", "", 1)
+    if error.hint == "free_model":
+        base = base.removesuffix(" On a $0 balance, use s3-pro-free.")
     assert _english_errors()[error.text].replace("${url}", url) == base
 
 

@@ -1104,8 +1104,8 @@ def test_free_policy(paid, request):
         set_config(paid, altered)
         result = command(paid, 'model s2.1-pro-free')
         evidence(request, paid, result)
-        assert 'paid s2.1-pro' in result or 'refus' in result.lower()
-        assert paid.request('/api/plugins/fish-audio/settings')['model'] == 's2.1-pro'
+        assert 'paid s3-pro' in result or 'refus' in result.lower()
+        assert paid.request('/api/plugins/fish-audio/settings')['model'] == 's3-pro'
     finally:
         set_config(paid, saved)
 

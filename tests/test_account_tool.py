@@ -46,9 +46,9 @@ def test_operator_hides_billing(config, monkeypatch, action):
         assert result["billable_bytes"] == 9 and not {"usd_estimate", "unit_price", "price_as_of", "source"} & result.keys()
 
 
-@pytest.mark.parametrize("when,usd", [("2026-12-01T07:59:59.999999+00:00", 10),
-                                       ("2026-12-01T08:00:00+00:00", 50),
-                                       ("2026-12-01T17:00:00+09:00", 50)])
+@pytest.mark.parametrize("when,usd", [("2026-12-15T07:59:00+00:00", 10),
+                                       ("2026-12-15T08:00:00+00:00", 50),
+                                       ("2026-12-15T17:00:00+09:00", 50)])
 def test_drama_price_cutoff(config, when, usd):
     now = datetime.fromisoformat(when)
     row = next(r for r in models.pricing(now) if r["id"] == "drama-3")
@@ -62,11 +62,11 @@ def test_catalog_is_single_source(config):
     assert set(rows) == models.MODEL_IDS | {"transcribe-2-pro", "transcribe-1-pro", "transcribe-1", "transcribe-stream-2",
                                             "transcribe-stream-1", "voice-design-1"}
     assert all(any(row is item for item in models.MODEL_CATALOG) for row in models.MODELS)
-    assert all(r["price_as_of"] == "2026-12-03" and r["source"] == models.PRICE_SOURCE for r in rows.values())
+    assert all(r["price_as_of"] == "2026-12-05" and r["source"] == models.PRICE_SOURCE for r in rows.values())
     assert rows["s3-pro"]["price"] == {"usd": 15, "unit": "1,000,000 UTF-8 bytes"}
     assert rows["transcribe-1-pro"]["price"]["usd"] == .36
     assert rows["transcribe-stream-1"]["kind"] == rows["transcribe-stream-2"]["kind"] == "realtime_stt" and rows["voice-design-1"]["price"]["usd"] == .01
-    assert rows["s2.1-pro-free"]["ends"] == "2026-11-30"
+    assert "ends" not in rows["s3-pro-free"]
 
 
 def test_utf8_and_normalized_estimate(config):
@@ -86,12 +86,12 @@ def test_offline_default_uses_shared_resolver(config, monkeypatch):
         pytest.fail("estimate must not read a wallet")
     monkeypatch.setattr(settings, "cached_wallet", forbidden)
     result = call("estimate", bytes=1_000_000)
-    assert result["model"] == "s2.1-pro" and "Wallet default was not read" in result["note"]
+    assert result["model"] == "s3-pro" and "Wallet default was not read" in result["note"]
     config[0]["tts"]["fish-audio"] = {"model": "drama-3"}
     assert call("estimate", bytes=1)["model"] == "drama-3"
     assert call("estimate", bytes=1, model="s2-pro")["model"] == "s2-pro"
     config[0]["plugins"] = {"entries": {"fish-audio": {"settings": {"allow_free_model": False}}}}
-    assert call("estimate", bytes=1, model="s2.1-pro-free")["model"] == "s2.1-pro"
+    assert call("estimate", bytes=1, model="s2.1-pro-free")["model"] == "s3-pro"
 
 
 def test_units_and_asr_estimates(config):
@@ -128,11 +128,11 @@ def test_invalid_estimates(config, args):
 
 
 @pytest.mark.parametrize("when, usd", [(datetime(2026, 11, 30, 23, 59, tzinfo=timezone.utc), 0),
-                                       (datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc), 15)])
-def test_free_model_price_after_announced_end(config, when, usd):
-    row = next(r for r in models.pricing(when) if r["id"] == "s2.1-pro-free")
+                                       (datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc), 0)])
+def test_free_model_price_has_no_cutoff(config, when, usd):
+    row = next(r for r in models.pricing(when) if r["id"] == "s3-pro-free")
     assert row["price"]["usd"] == usd
-    assert ("has passed" in row["notes"]) == (usd == 15)
+    assert "fair-use limits" in row["notes"]
 
 
 def test_provider_model_list_stays_price_free(config):

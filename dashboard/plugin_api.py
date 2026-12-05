@@ -200,7 +200,7 @@ def available() -> dict:
     except Exception:
         key = False
     return {"ok": True, "plugin": PLUGIN_NAME, "version": VERSION, "key": key, "account": not _fa("settings").operator_account(),
-            "free_model": _fa("models").free_model_phase()}
+            "free_model": "active"}  # Kept for older Desktop clients.
 
 
 @router.get("/voices")
@@ -292,17 +292,17 @@ def get_settings():
     nested = settings._mapping(settings._mapping(settings._config().get("tts")).get("fish-audio"))
     allow_free = settings.transport_settings().get("allow_free_model") is not False
     # Report what synthesis uses: the resolvers ignore a malformed voice and an unknown model (Fish default applies),
-    # and allow_free_model: false sends s2.1-pro in place of s2.1-pro-free.
+    # and allow_free_model: false sends the paid default in place of a free choice.
     voice, model = nested.get("voice"), nested.get("model")
     speed = nested.get("speed", 1.0)
     model = _fa("models").canonical_model(model) if isinstance(model, str) else None
     model = model if model in _fa("models").MODEL_IDS else None
-    if model == "s2.1-pro-free" and not allow_free:
+    if not allow_free and _fa("models").is_free_model(model):
         model = _fa("models").DEFAULT_MODEL
     return {"ok": True, "voice": voice if _fa("tool_support").voice_id(voice) else None, "model": model,
             "speed": max(0.5, min(2.0, speed)) if settings._number(speed) else 1.0,
-            "models": [{"id": row["id"], "display": _fa("models").display(row), "deprecated": row.get("deprecated", False)}
-                       for row in _fa("models").MODELS if row["id"] != "s2.1-pro-free" or allow_free],
+            "models": [{"id": row["id"], "display": row["display"], "deprecated": row.get("deprecated", False)}
+                       for row in _fa("models").MODELS if allow_free or not _fa("models").is_free_model(row["id"])],
             "aliases": _alias_rows(settings.aliases()),
             "managed": [leaf for leaf in ("voice", "model", "speed", "aliases") if settings.managed_leaf("tts", "fish-audio", leaf)]}
 

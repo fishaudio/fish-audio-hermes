@@ -7,8 +7,8 @@ Live CI runs weekly on Wednesday at 06:41 UTC, or by manual dispatch. The owner 
 Realtime live dictation bills open-session time, so the live call reserves a worst-case session (audio, the 4 s
 caption wait, the 15 s finalize limit and 2 s to close) before it opens, then records the measured time, so a stalled
 network is still recorded at its real cost.
-TTS prices per million UTF-8 bytes: s2.1-pro $15, Drama 3 **estimated** $15 (no listed
-price), s2.1-pro-free $0; both transcribe-1 models cost $0.36/ASR hour.
+TTS prices per million UTF-8 bytes for the cap are $15 for s2.1-pro, $50 list price for
+Drama 3, and $0 for s3-pro-free. Both transcribe-1 models cost $0.36/ASR hour.
 New gates: Drama first audio (3-call median; warn >1200 ms, fail >2500 ms), spoken tag
 words (max of 2 runs; warn >0, fail >1), non-empty free-model audio, transcribe-1 MP3
 roundtrip (warn >.03, fail >.06 error rate), and paced live caption lag (20 ms frames,

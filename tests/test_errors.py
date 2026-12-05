@@ -27,7 +27,7 @@ def test_status_messages(status, kind, monkeypatch):
 
 @pytest.mark.parametrize("status", [402, 403, 429])
 def test_free_hint(status):
-    assert "Switch to s2.1-pro and top up" in str(response_error(status, model="s2.1-pro-free"))
+    assert "Switch to s3-pro and top up" in str(response_error(status, model="s2.1-pro-free"))
     assert "Switch" not in str(response_error(status, model="s2.1-pro"))
 
 
@@ -83,7 +83,7 @@ def test_known_voice_failure(status, message):
 
 
 def test_defaulted_paid_quota_hint_and_safe_trace(monkeypatch):
-    assert "Switch to s2.1-pro" not in str(response_error(402, model="s2.1-pro", defaulted=True))
+    assert "Switch to s3-pro" not in str(response_error(402, model="s3-pro", defaulted=True))
     key = "sk-" + "a" * 48
     monkeypatch.setenv("FISH_API_KEY", key)
     assert key not in str(response_error(400, {"x-fish-trace-id": key}, key=key))
@@ -98,9 +98,9 @@ def test_asr_decode_wording_is_specific(model, hint):
 
 
 def test_paid_quota_keeps_link_without_redundant_switch():
-    message = str(response_error(402, model="s2.1-pro", defaulted=True))
-    assert "Switch to s2.1-pro" not in message and "https://fish.audio/app/developers/billing" in message
-    assert "Switch to s2.1-pro" in str(response_error(402, model="s2.1-pro-free"))
+    message = str(response_error(402, model="s3-pro", defaulted=True))
+    assert "Switch to s3-pro" not in message and "https://fish.audio/app/developers/billing" in message
+    assert "Switch to s3-pro" in str(response_error(402, model="s2.1-pro-free"))
 
 
 @pytest.mark.parametrize("status,code", [(401, None), (402, None), (403, None), (429, None),

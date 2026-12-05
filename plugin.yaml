@@ -57,8 +57,8 @@ config_schema:
   allow_free_model:
     type: bool
     default: true
-    label: "Allow s2.1-pro-free"
-    description: "Off: always use s2.1-pro, never s2.1-pro-free, even when it is asked for by name. Fish announced s2.1-pro-free as free through 30 November 2026 and may use its requests to improve its models."
+    label: "Allow s3-pro-free"
+    description: "Off: use s3-pro in place of any free model, even when requested by name. Fish may use free-tier requests to improve its models."
   operator_account:
     type: bool
     default: false

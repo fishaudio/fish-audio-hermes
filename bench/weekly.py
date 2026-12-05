@@ -17,8 +17,10 @@ from unittest.mock import patch
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
+from fish_audio.models import FREE_MODEL, canonical_model, is_free_model
+
 TEXTS = json.loads((HERE / "texts.json").read_text())
-TTS_PRICES = {"s2.1-pro": 15, "drama-3": 50, "s2.1-pro-free": 0}  # USD per 1M UTF-8 bytes; drama-3 at list price (its $10 launch price ends 2026-12-01), so the cost cap stays conservative
+TTS_PRICES = {"s2.1-pro": 15, "drama-3": 50, FREE_MODEL: 0}  # USD per 1M UTF-8 bytes; Drama 3 at list price for a conservative cap
 USD_CAP = .10
 TAG_TEXT = '<slow>Please</slow> <stress>listen</stress> to me. This is <emphasis>really</emphasis> <fast>quite urgent</fast> and <soft>very</soft> <forceful>important</forceful>, my <whisper>friend</whisper>.'
 TAG_WORDS = re.compile(r"\b(slow|stress|emphasis|fast|soft|forceful|forstful|whisper)\b", re.I)
@@ -57,6 +59,7 @@ class Ledger:
             raise ValueError("USD cap refused")
 
     def tts(self, text, model="s2.1-pro"):
+        model = canonical_model(model)
         if model not in TTS_PRICES or self.chars + len(text) > 5000:
             raise ValueError("TTS model or cap refused")
         size = len(text.encode("utf-8"))
@@ -143,7 +146,7 @@ class Plugin:
         elapsed = time.perf_counter() - start
         if not Path(final).stat().st_size:
             raise ValueError("empty audio")
-        if model == "s2.1-pro-free":
+        if is_free_model(model):
             return Path(final), 0, 0
         seconds = duration(final)
         if not math.isfinite(seconds) or seconds <= 0:
@@ -251,7 +254,7 @@ def run(out, *, dry_run=False, backend=None, tag_model="drama-3", history=None):
         if rows[-1]["level"] == "pass" and len(baseline) >= 2 and 0 < statistics.median(baseline) < value / 1.5:  # a zero median (live-lag) has no ratio
             rows[-1].update(level="warn", note=f"1.5x the median of the last {len(baseline)} runs")
         if gate == "free" and rows[-1]["level"] != "pass":
-            rows[-1]["note"] = "Free model s2.1-pro-free was refused"
+            rows[-1]["note"] = f"Free model {FREE_MODEL} was refused"
     def call(gate, fn):
         if rejected:
             return None
@@ -283,7 +286,7 @@ def run(out, *, dry_run=False, backend=None, tag_model="drama-3", history=None):
                 samples = [call("drama-stream", lambda: api.stream(short, voice("en"), "drama-3")) for _ in range(3)]
                 if all(v is not None for v in samples):
                     record("drama-stream", statistics.median(samples))
-                if call("free", lambda: api.synth(short, voice("en"), Path(scratch) / "free.mp3", "s2.1-pro-free")):
+                if call("free", lambda: api.synth(short, voice("en"), Path(scratch) / "free.mp3", FREE_MODEL)):
                     record("free")
                 def score(gate, lang, text, result):
                     if result is None:

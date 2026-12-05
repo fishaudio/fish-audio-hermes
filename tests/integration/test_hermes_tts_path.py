@@ -50,7 +50,7 @@ def test_ordinary_tts_delivers_mocked_fish_audio(installed, monkeypatch):
         assert route.call_count == 1
         request = route.calls.last.request
         assert request.headers["authorization"] == "Bearer test-key"
-        assert dict(request.headers)["model"] == "s2.1-pro-free"
+        assert dict(request.headers)["model"] == "s3-pro-free"
         assert request.headers["user-agent"] == f"fish-audio-hermes/{PLUGIN_VERSION} (hermes-agent/{__version__})"
         payload = json.loads(request.content)
         assert payload["reference_id"] == VOICE and payload["text"] == "hello"

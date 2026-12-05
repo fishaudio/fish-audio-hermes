@@ -79,10 +79,10 @@ Worked examples (replace the voice ids with voices the user selected):
    `fish_speak({"text":"[happy][soft tone] Welcome back. It's good to hear from you.","format":"ogg"})`.
    Return its `media_tag` alongside the reply.
 2. A short exchange:
-   `fish_speak({"text":"<|speaker:0|>[curious] Ready? <|speaker:1|>[confident] Let's begin.","model":"s2.1-pro","speakers":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]})`.
+   `fish_speak({"text":"<|speaker:0|>[curious] Ready? <|speaker:1|>[confident] Let's begin.","model":"s3-pro","speakers":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]})`.
    Each marker refers to that index in the voice list.
 3. A pronunciation-aware narration:
-   `fish_speak({"text":"[calm] Codex is ready.","model":"s2.1-pro","pronunciations":{"Codex":"K OW1 D EH0 K S"},"format":"wav"})`.
+   `fish_speak({"text":"[calm] Codex is ready.","model":"s3-pro","pronunciations":{"Codex":"K OW1 D EH0 K S"},"format":"wav"})`.
    The plugin keeps `[calm]` in bracket syntax and returns a plain audio-file media tag.
    For a plain-text variant: `fish_speak({"text":"Codex is ready.","spoken_as":{"Codex":"code ex"}})`.
 4. A Drama 3 aside:

@@ -106,9 +106,9 @@ def test_model_policy_matches_command(config):
     data["plugins"] = {"entries": {"fish-audio": {"settings": {"allow_free_model": False}}}}
     with respx.mock:
         result = call("set_model", model="s2.1-pro-free")
-        assert result["success"] and result["model"] == "s2.1-pro"
-        assert result["model_message"] == "This profile's policy uses paid s2.1-pro instead of s2.1-pro-free."
-        assert commands.handle("model s2.1-pro-free") == "Saved. This profile's policy uses paid s2.1-pro instead of s2.1-pro-free."
+        assert result["success"] and result["model"] == "s3-pro"
+        assert result["model_message"] == "This profile's policy uses paid s3-pro instead of s3-pro-free."
+        assert commands.handle("model s2.1-pro-free") == "Saved. This profile's policy uses paid s3-pro instead of s3-pro-free."
         s3 = call("set_model", model="s3-pro")
         assert s3["success"] and s3["changed"] and s3["model"] == "s3-pro" and "model_message" not in s3
 

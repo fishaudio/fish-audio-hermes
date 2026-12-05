@@ -50,7 +50,7 @@ def test_s3_events_merge_last_alignment_and_write_audio(tmp_path):
     chunks = [bytes([i]) * event["audio_bytes"] for i, event in enumerate(FIXTURE)]
     result, request = speak(sse(FIXTURE, chunks, extra=": keepalive\n\n"), format="mp3", pronunciations={"Fish": "fish"})
     assert result["success"], result
-    assert request.headers["model"] == "s2.1-pro" and request.headers["authorization"] == "Bearer test-key"
+    assert request.headers["model"] == "s3-pro" and request.headers["authorization"] == "Bearer test-key"
     assert json.loads(request.content) == {"text": "One. Two words. Three more words here.", "reference_id": VOICE,
         "format": "mp3", "prosody": {"speed": 1.0},
         "pronunciation_dictionary": [{"items": [{"key": "Fish", "value": "fish"}]}]}

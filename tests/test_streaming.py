@@ -51,9 +51,10 @@ def test_pcm_alignment_with_odd_chunks():
     assert b"".join(out) == bytes(range(1, 11))  # the dangling 11th byte is not half a sample
 
 
-def test_http_stream_yields_aligned_pcm_with_resolved_settings(monkeypatch):
+@pytest.mark.parametrize("model,latency", [("s2.1-pro", "low"), ("s2.1-pro-free", "balanced")])
+def test_http_stream_yields_aligned_pcm_with_resolved_settings(monkeypatch, model, latency):
     cfg = config()
-    cfg["tts"]["fish-audio"].update(speed=1.35, temperature=0.5, sample_rate=44100, opus_bitrate=32000, latency="low")
+    cfg["tts"]["fish-audio"].update(model=model, speed=1.35, temperature=0.5, sample_rate=44100, opus_bitrate=32000, latency="low")
     monkeypatch.setattr(settings, "_config", lambda: cfg)
     with respx.mock(assert_all_called=True) as mock:
         route = mock.post("https://api.fish.audio/v1/tts").mock(return_value=httpx.Response(
@@ -61,14 +62,24 @@ def test_http_stream_yields_aligned_pcm_with_resolved_settings(monkeypatch):
         chunks = speak("[excited] Hello there.")
         request = route.calls.last.request
     assert chunks == [b"\x01\x02", b"\x03\x04\x05\x06"]
-    assert request.headers["authorization"] == f"Bearer {KEY}" and request.headers["model"] == "s2.1-pro"
+    assert request.headers["authorization"] == f"Bearer {KEY}"
     body = json.loads(request.content)
     assert body == {"text": "[excited] Hello there.", "reference_id": VOICE, "format": "pcm", "sample_rate": 24000,
-                    "latency": "low", "temperature": 0.5, "prosody": {"speed": 1.35}}
+                    "latency": latency, "temperature": 0.5, "prosody": {"speed": 1.35}}
+    assert request.headers["model"] == ("s3-pro-free" if latency == "balanced" else model)
     assert streaming.SAMPLE_RATE == tts.FishAudioTTSProvider.stream_sample_rate == 24000
 
 
-@pytest.mark.parametrize("model,expected", [("s2.1-pro-free", "s2.1-pro"), (None, "s2.1-pro")])
+@pytest.mark.parametrize("model,latency", [("s2.1-pro", "low"), ("s2.1-pro-free", "balanced")])
+def test_batch_request_latency(tmp_path, model, latency):
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post("https://api.fish.audio/v1/tts").respond(content=b"audio")
+        client.tts_to_file({"model": model, "text": "Hi", "latency": "low"}, KEY,
+                           "https://api.fish.audio", tmp_path / "out.mp3")
+    assert json.loads(route.calls.last.request.content)["latency"] == latency
+
+
+@pytest.mark.parametrize("model,expected", [("s2.1-pro-free", "s3-pro"), (None, "s3-pro")])
 def test_stream_uses_the_one_resolver_and_allow_free_model_false(monkeypatch, model, expected):
     cfg = config(allow_free_model=False)
     cfg["tts"]["fish-audio"]["model"] = model
