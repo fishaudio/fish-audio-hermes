@@ -85,15 +85,43 @@ def test_decode_float32():
     assert value == msgpack.unpackb(wire, raw=False) == 1.25
 
 
-@pytest.mark.parametrize("size", [1, 2, 4, 8, 16, 3, 256, 65536])
-def test_reject_extension_tags(size):
-    with pytest.raises(ValueError):
-        codec.unpackb(_golden(msgpack.ExtType(1, bytes(size))))
+@pytest.mark.parametrize("size", [0, 1, 2, 4, 8, 16, 3, 256, 65536])
+def test_decode_extension_values(size):
+    # msgpack returns ExtType(code, data) for these too; metadata the plugin ignores must not drop the event.
+    value = msgpack.ExtType(5, bytes(range(256)) * (size // 256) + bytes(size % 256))
+    assert codec.unpackb(_golden(value)) == value
+
+
+def test_extension_metadata_keeps_event_readable():
+    event = {**TTS_EVENTS[0], "meta": msgpack.Timestamp(1, 2), "extra": msgpack.ExtType(7, b"x")}
+    decoded = codec.unpackb(_golden(event))
+    assert decoded["audio"] == TTS_EVENTS[0]["audio"] and decoded["event"] == TTS_EVENTS[0]["event"]
+    assert decoded["meta"] == codec.ExtType(-1, msgpack.Timestamp(1, 2).to_bytes())
+    assert decoded["extra"] == (7, b"x")
+
+
+def test_recursion_limit_becomes_value_error():
+    wire = b"\x91" * 300 + b"\xc0"
+    limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(150)
+    try:
+        with pytest.raises(ValueError, match="nesting"):
+            codec.unpackb(wire)
+    finally:
+        sys.setrecursionlimit(limit)
+
+
+def test_binary_size_comes_from_the_buffer():
+    class Lying(bytes):
+        def __len__(self):
+            return 2
+
+    assert codec.packb(Lying(b"x")) == _golden(b"x")
 
 
 @pytest.mark.parametrize("wire", [
     b"\xc1", b"", b"\xcd\x01", b"\xc4\x02a", b"\x92\xc0", b"\x81\xa1k",
-    b"\xc0\xc0", b"\xa1\xff", _golden({1: None}), _golden(msgpack.Timestamp(1, 2)),
+    b"\xc0\xc0", b"\xa1\xff", _golden({1: None}),
 ])
 def test_reject_invalid_wire(wire):
     with pytest.raises(ValueError):
@@ -208,3 +236,56 @@ def test_realtime_without_msgpack(without_msgpack, monkeypatch, model, terms, hi
          "turn_detection": {"mode": "manual"}, "results": {"drafts": True, "diarize": False}, **extra_config},
         {"type": "audio", "data": bytes(3200)}, {"type": "audio", "data": bytes(17)}, {"type": "audio_done"},
     ]))
+
+
+FULL_BODY = {
+    "text": "Hello [laughs] Asuka", "temperature": 0.4, "top_p": 0.8, "normalize": True, "format": "opus",
+    "references": [{"audio": b"RIFFsynthetic", "text": "Reference"}, {"audio": bytearray(b"RIFF\x00\x01"), "text": ""}],
+    "reference_id": ["voice-a", "voice-b"], "prosody": {"speed": 1, "volume": -3.5, "normalize_loudness": False},
+    "chunk_length": 200, "sample_rate": 48000, "mp3_bitrate": 192, "opus_bitrate": -1000, "latency": "balanced",
+    "max_new_tokens": 1024, "repetition_penalty": 1.2, "min_chunk_length": 50, "condition_on_previous_chunks": False,
+    "early_stop_threshold": 0.3, "features": ["synthetic"], "language": "ja",
+    "pronunciation_dictionary": [{"items": [{"key": "Asuka", "value": "a s u k a"},
+                                            {"key": "evaOS", "value": "eva O S", "type": "alias"}]}],
+}
+BODY_VARIANTS = {
+    "full": FULL_BODY,
+    "managed-dictionary": {**FULL_BODY, "pronunciation_dictionary": [{"id": "dict_1", "version": "v2"}]},
+    "minimal": {"text": "Hi", "references": [{"audio": b"\x00" * 70000, "text": "long sample"}]},
+    "free-low-latency": {**FULL_BODY, "latency": "low"},
+}
+
+
+@pytest.mark.parametrize("model", ["s3-pro", "s3-pro-free", "s1"])
+@pytest.mark.parametrize("variant", BODY_VARIANTS)
+@pytest.mark.parametrize("timestamps", [False, True])
+def test_real_tts_bodies_are_byte_identical(without_msgpack, monkeypatch, tmp_path, variant, model, timestamps):
+    fresh = _fresh(client)
+    base = "https://fish.invalid"
+    params = {**BODY_VARIANTS[variant], "model": model}
+    endpoint = "/v1/tts/stream/with-timestamp" if timestamps else "/v1/tts"
+    with httpx.Client() as http, respx.mock(assert_all_called=True) as mock:
+        monkeypatch.setattr(fresh, "_client", http)
+        route = mock.post(base + endpoint).respond(content=b"ID3synthetic")
+        try:
+            fresh.tts_to_file(params, "synthetic", base, tmp_path / "out.mp3", sleep=lambda _: None,
+                              events=[] if timestamps else None)
+        except Exception:
+            pass  # Only the request bytes matter here; the mocked response is not a valid SSE stream.
+        request = route.calls.last.request
+    assert request.headers["Content-Type"] == "application/msgpack"
+    assert request.content == _golden(fresh._tts_body(params))
+
+
+@pytest.mark.parametrize("variant", ["full", "no-references"])
+def test_live_start_bodies_are_byte_identical(without_msgpack, monkeypatch, variant):
+    fresh = _fresh(client)
+    body = {k: v for k, v in FULL_BODY.items() if variant == "full" or k != "references"}
+    params = {**body, "model": "s3-pro"}
+    socket = _Socket(TTS_EVENTS[:2])
+    monkeypatch.setattr("websockets.sync.client.connect", lambda *args, **kwargs: socket)
+    assert list(fresh.tts_live(params, "synthetic", "https://fish.invalid")) == [TTS_EVENTS[0]["audio"]]
+    request = fresh._tts_body(params)
+    text, request["text"] = request["text"], ""
+    assert socket.sent == list(map(_golden, [{"event": "start", "request": request}, {"event": "text", "text": text},
+                                             {"event": "flush"}, {"event": "stop"}]))

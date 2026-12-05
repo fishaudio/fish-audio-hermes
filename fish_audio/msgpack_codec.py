@@ -1,6 +1,11 @@
 """Fish's MessagePack wire types, using the default msgpack-python encodings."""
 import struct
+from collections import namedtuple
 from itertools import chain
+
+# Extension values (including msgpack timestamps, code -1) decode to (code, data); Fish's events never use them,
+# but metadata the plugin ignores must not make a whole event unreadable.
+ExtType = namedtuple("ExtType", "code data")
 
 _MAX_PACK_DEPTH = 1024
 _MAX_UNPACK_DEPTH = 512
@@ -57,10 +62,11 @@ def packb(obj):
             out.extend(_header(len(encoded), 0xa0, 32, _STR, (1, 2, 4)))
             out.extend(encoded)
         elif isinstance(value, (bytes, bytearray, memoryview)):
-            if isinstance(value, memoryview):
-                if not value.c_contiguous:
-                    raise BufferError("MessagePack requires a contiguous binary value")
-                value = value.cast("B")
+            # The buffer, not len(), gives the size, so a bytes subclass cannot misreport it.
+            value = memoryview(value)
+            if not value.c_contiguous:
+                raise BufferError("MessagePack requires a contiguous binary value")
+            value = value.cast("B")
             out.extend(_header(len(value), 0, 0, _BIN, (1, 2, 4)))
             out.extend(value)
         elif isinstance(value, (list, tuple)):
@@ -77,6 +83,8 @@ def packb(obj):
 
 _INT_TAGS = dict(zip(_UNSIGNED + _SIGNED, _INT_WIDTHS * 2))
 _SIZED_TAGS = dict(zip(_STR + _BIN + _ARRAY + _MAP, (1, 2, 4) * 2 + (2, 4) * 2))
+_FIXEXT = {0xd4: 1, 0xd5: 2, 0xd6: 4, 0xd7: 8, 0xd8: 16}
+_EXT = {0xc7: 1, 0xc8: 2, 0xc9: 4}
 
 
 def unpackb(data):
@@ -114,6 +122,10 @@ def unpackb(data):
             return struct.unpack(fmt, take(struct.calcsize(fmt)))[0]
         if tag in _INT_TAGS:
             return int.from_bytes(take(_INT_TAGS[tag]), "big", signed=tag in _SIGNED)
+        if tag in _FIXEXT or tag in _EXT:
+            size = _FIXEXT.get(tag) or int.from_bytes(take(_EXT[tag]), "big")
+            code = int.from_bytes(take(1), "big", signed=True)
+            return ExtType(code, bytes(take(size)))
 
         if tag < 0xa0:
             size = tag & 0x0f
@@ -141,7 +153,11 @@ def unpackb(data):
             items[key] = read(depth + 1)
         return items
 
-    result = read(0)
+    try:
+        result = read(0)
+    except RecursionError:
+        # A deep frame can exhaust Python's stack before the depth limit when the caller is already deep.
+        raise ValueError("MessagePack nesting too deep") from None
     if pos != len(data):
         raise ValueError("Extra data after MessagePack value")
     return result
