@@ -9,7 +9,7 @@ use Hermes's `text_to_speech`. Calls are billed to the Fish Audio account behind
 can leave a stray "MEDIA" message in streaming chats such as Telegram. The output hook can append missing audio tags.
 Use one speech tool per request (`text_to_speech`, `fish_speak`, or a speech tool from Fish's MCP server), never two for the same words.
 
-S1 is deprecated; from 2026-12-31 requests use S2.1 Pro.
+S1 is deprecated; from 2026-12-31 requests use S3 Pro.
 Fish retired the preview id `drama-3-preview`; it now resolves to `drama-3`.
 For `drama-3`, put plain-language directions in square brackets
 before the words they apply to, in any language. Put sounds and pauses such as `[sigh]` and `[pause]` where they happen.
