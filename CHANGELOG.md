@@ -2,19 +2,17 @@
 
 ## Unreleased
 
-- **Changed** The paid default is now Fish’s recommended model, `s3-pro`, at the same $15 per million UTF-8 bytes.
+## 1.17.0 — 2026-12-05
+
+Follows Fish's December model changes: Transcribe 2 for speech-to-text, `s3-pro-free` as the free model, `s3-pro` as the default, and S1 retiring into S3 Pro.
+
+- **Changed:** the default model is now Fish's recommended model, `s3-pro`, at the same $15 per million UTF-8 bytes. A configured `s2.1-pro` is kept.
 - **Changed:** `s3-pro-free` is the free model. `s2.1-pro-free` still works as a free alias, and requests for low latency on the free model use balanced latency.
-- **Fixed:** Drama 3 estimates use the $10 per million UTF-8 bytes launch price through 14 December Pacific time, ending at 08:00 UTC on 15 December.
-
-- **Fixed:** the S1 retirement follows Fish's current target. From 2026-12-31 Fish serves and bills `s1` requests as `s3-pro` (it had announced `s2.1-pro`), so the plugin now sends `s1` requests as `s3-pro` from that date, and the `s1` warnings, `fish_account` notes and the expressive-speech skill say S3 Pro.
-
-## 1.17.0 — 2026-12-04
-
-Adds Fish Audio's Transcribe 2 speech-to-text models (`transcribe-2-pro` and `transcribe-stream-2`) as the new defaults.
-
 - **Transcribe 2 (`transcribe-2-pro`, `transcribe-stream-2`):** Fish's new speech-to-text models are now the defaults. Voice notes, `fish_transcribe`, `hermes fish transcribe` and `fish_account` estimates use `transcribe-2-pro` ($0.06 per audio hour until 2027-01-01 08:00 UTC, then $0.16); `transcribe-1-pro` stays selectable. Live dictation uses `transcribe-stream-2` ($0.12 per session hour until then, $0.26 after), chosen by the new `realtime_model` setting (Settings ▸ Plugins ▸ Fish Audio ▸ Live dictation model), which can switch back to `transcribe-stream-1`. A configured `stt.fish-audio.model` is never rewritten. New acceptance rows A-STT-2PRO and A-STT-STREAM1.
 - `dictation_terms` now also goes to `transcribe-2-pro` as Fish's `keyterms`, and live dictation on `transcribe-stream-2` sends the Hermes language as `language_hints`.
 - **Fixed:** the `transcribe-1` retirement notice now says Fish serves and bills it as `transcribe-2-pro` from 2026-12-31 (Fish changed the target from `transcribe-1-pro`), and requests follow.
+- **Fixed:** Drama 3 estimates use the $10 per million UTF-8 bytes launch price through 14 December Pacific time, ending at 08:00 UTC on 15 December.
+- **Fixed:** the S1 retirement follows Fish's current target. From 2026-12-31 Fish serves and bills `s1` requests as `s3-pro` (it had announced `s2.1-pro`), so the plugin now sends `s1` requests as `s3-pro` from that date, and the `s1` warnings, `fish_account` notes and the expressive-speech skill say S3 Pro.
 
 ## 1.16.0 — 2026-11-29
 
