@@ -22,7 +22,7 @@ Fish Audio is a standalone Hermes Agent plugin for expressive speech, transcript
 
 CI is `.github/workflows/ci.yml`. Run the same suites locally.
 
-Python unit suite (CI runs Python 3.11, 3.13 and 3.14):
+Python unit suite (CI runs Python 3.11, 3.13 and 3.14). The `msgpack` package is a test-only dependency:
 
 ```bash
 python -m pip install "httpx>=0.27,<1" "websockets>=15,<16" "msgpack>=1.0,<2" "pyyaml>=6,<7" "pytest==9.0.3" "respx==0.22.0" "fastapi==0.133.1" "starlette==1.3.1"

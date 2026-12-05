@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The plugin no longer needs the `msgpack` package. It encodes Fish's binary messages itself, so installing or updating it adds no Python packages to Hermes.
+
 ## 1.17.0 — 2026-12-05
 
 Follows Fish's December model changes: Transcribe 2 for speech-to-text, `s3-pro-free` as the free model, `s3-pro` as the default, and S1 retiring into S3 Pro.

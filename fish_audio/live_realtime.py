@@ -3,9 +3,9 @@ import re
 import time
 import unicodedata
 
-import msgpack
 from websockets.exceptions import ConnectionClosed
 
+from . import msgpack_codec
 from .models import REALTIME_DEFAULT
 from .live_stt import _CJK, FINALIZE_TIMEOUT, _LiveSession, join_text
 
@@ -39,7 +39,7 @@ class FishRealtimeSession(_LiveSession):
         self._noise = 0
 
     def _send(self, event):
-        self._socket.send(msgpack.packb(event, use_bin_type=True))
+        self._socket.send(msgpack_codec.packb(event))
 
     def _connect(self):
         from websockets.sync.client import connect
@@ -87,7 +87,7 @@ class FishRealtimeSession(_LiveSession):
     def _receive(self, timeout):
         message = self._socket.recv(timeout=timeout)
         try:
-            event = msgpack.unpackb(message, raw=False) if isinstance(message, bytes) else None
+            event = msgpack_codec.unpackb(message) if isinstance(message, bytes) else None
         except Exception:
             event = None
         if not isinstance(event, dict):

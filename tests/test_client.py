@@ -288,17 +288,6 @@ def test_atomic_audio_permissions(tmp_path):
     assert stat.S_IMODE(path.stat().st_mode) == 0o644
 
 
-def test_client_import_without_msgpack(monkeypatch):
-    import importlib.util
-    import sys
-    from pathlib import Path
-    monkeypatch.setitem(sys.modules, "msgpack", None)
-    spec = importlib.util.spec_from_file_location("fish_audio._client_without_msgpack", Path(client.__file__))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    assert callable(module.tts_to_file) and module._client is None
-
-
 @pytest.mark.parametrize("endpoint", ["tts", "asr", "model", "voice-design"])
 def test_read_timeout_after_upload_never_retries(tmp_path, endpoint):
     def uploaded(request):
