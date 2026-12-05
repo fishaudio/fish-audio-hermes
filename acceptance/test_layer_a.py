@@ -257,7 +257,8 @@ def test_scripting_cli(paid, request, command):
             'transcribe': [str(CORPUS)], 'voices': ['narrator'], 'balance': []}[command]
     result = json.loads(paid.cli('fish', command, *args, '--json').splitlines()[-1])
     # Diarization defaults to auto, so the text can carry <|speaker:N|> markers; score the words only.
-    spoken = re.sub(r'<\|speaker:\d+\|>', ' ', result.get('text') or '') if command == 'transcribe' else ''
+    # transcribe-2-pro puts speaker markers and, with tag_audio_events on (the CLI default), [sound cues] in the text.
+    spoken = re.sub(r'<\|speaker:\d+\|>|\[[^\]]*\]', ' ', result.get('text') or '') if command == 'transcribe' else ''
     evidence(request, paid, result)  # recorded first, so a failed check still shows the command's output
     if command == 'transcribe':
         request.node.user_properties.append(('metrics', {'wer': wer(spoken)}))
