@@ -26,7 +26,7 @@ import threading
 import time
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 PLUGIN_NAME = "fish-audio"
@@ -195,6 +195,8 @@ def _text(value: Any, name: str, limit: int, *, required: bool = True) -> Option
 @router.get("/available")
 def available() -> dict:
     """Desktop feature detection: 200 here means the routes are installed, enabled and mounted."""
+    if message := _fa("_dependencies").dependency_error():
+        raise HTTPException(status_code=503, detail=message)
     try:
         key = bool(_fa("secrets").fish_api_key())
     except Exception:
