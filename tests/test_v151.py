@@ -48,6 +48,8 @@ def test_metadata_redaction_and_defaulted_hint(monkeypatch):
     assert error.code == "[redacted]" and "synthetic_key" not in error.message
     assert response_error(402, model="s1", defaulted=True).hint == "paid_model"
     assert response_error(402, model="s3-pro", defaulted=True).hint == "free_model"
+    for other in (None, "transcribe-2-pro", "transcribe-stream-2", "voice-design-1"):
+        assert response_error(402, model=other).hint is None  # the free tier is speech only
     monkeypatch.setattr(settings, "operator_account", lambda: True)
     assert response_error(402, model="s2.1-pro-free").hint is None
 
