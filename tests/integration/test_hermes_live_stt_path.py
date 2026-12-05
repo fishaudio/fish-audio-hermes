@@ -5,10 +5,18 @@ import pytest
 from fish_audio._compat import HAS_STT_STREAM_SEAM
 from test_live_stt import LiveServer, REAL_CONNECT, REAL_CREATE, SPEECH, SILENCE
 
+
+def open_streaming_session(*args, **kwargs):
+    """Hermes 0.23.6 moved the module from tools/ to speech/ without a shim; older releases keep the old path."""
+    try:
+        from speech.transcription.streaming import open_streaming_session as core
+    except ModuleNotFoundError:
+        from tools.transcription_streaming import open_streaming_session as core
+    return core(*args, **kwargs)
+
 @pytest.mark.skipif(not HAS_STT_STREAM_SEAM, reason="requires Hermes 0.21.6 STT seam")
 def test_core_live_stt(installed_fish_home, monkeypatch):
     _, _, provider = installed_fish_home
-    from tools.transcription_streaming import open_streaming_session
     module = __import__(type(provider).__module__, fromlist=["transport_settings"])
     server = LiveServer()
     def loopback(sock, address):
@@ -37,7 +45,6 @@ def test_core_live_stt(installed_fish_home, monkeypatch):
 def test_core_realtime_stt(installed_fish_home, monkeypatch):
     from test_live_realtime import RealtimeServer
     _, _, provider = installed_fish_home
-    from tools.transcription_streaming import open_streaming_session
     module = __import__(type(provider).__module__, fromlist=["transport_settings"])
     server = RealtimeServer(audio_events=[[{"type": "draft", "turn_index": 0, "text": "Hello"}]])
     def loopback(sock, address):
