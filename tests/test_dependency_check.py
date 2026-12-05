@@ -53,3 +53,27 @@ def test_present_dependencies_allow_registration(plugin, fake_ctx):
     assert [provider.name for provider in fake_ctx.stt_providers] == ["fish-audio"]
     assert fake_ctx.tools and fake_ctx.hooks and fake_ctx.skills
     assert set(fake_ctx.commands) == set(fake_ctx.cli_commands) == {"fish"}
+
+
+@pytest.mark.parametrize("missing", [("httpx",), ("websockets",), ("httpx", "websockets")])
+def test_really_hidden_packages_fail_on_a_fresh_load(fake_ctx, monkeypatch, missing):
+    """Block the imports themselves and load a fresh copy, so a top-level import or a moved check would fail."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    for name in missing:
+        monkeypatch.setitem(sys.modules, name, None)
+    name = "hermes_plugins_fresh_" + "_".join(missing) + ".fish_audio"
+    monkeypatch.setitem(sys.modules, name.split(".")[0], type(sys)(name.split(".")[0]))
+    spec = importlib.util.spec_from_file_location(name, root / "__init__.py", submodule_search_locations=[str(root)])
+    module = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, name, module)
+    spec.loader.exec_module(module)
+    with pytest.raises(RuntimeError, match="fish-audio needs " + " and ".join(missing)):
+        module.register(fake_ctx)
+    assert not any(vars(fake_ctx).values())
+
+
+def test_module_without_spec_counts_as_present(monkeypatch):
+    from fish_audio._dependencies import dependency_error
+    monkeypatch.setitem(sys.modules, "httpx", type(sys)("httpx"))
+    assert dependency_error() is None
