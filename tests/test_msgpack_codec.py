@@ -266,14 +266,10 @@ def test_real_tts_bodies_are_byte_identical(without_msgpack, monkeypatch, tmp_pa
     endpoint = "/v1/tts/stream/with-timestamp" if timestamps else "/v1/tts"
     with httpx.Client() as http, respx.mock(assert_all_called=True) as mock:
         monkeypatch.setattr(fresh, "_client", http)
-        route = mock.post(base + endpoint).respond(content=b"ID3synthetic")
-        call = lambda: fresh.tts_to_file(params, "synthetic", base, tmp_path / "out.mp3", sleep=lambda _: None,
-                                         events=[] if timestamps else None)
-        if timestamps:
-            with pytest.raises(Exception):  # The mocked body is not an SSE stream; only the request bytes matter.
-                call()
-        else:
-            call()
+        route = mock.post(base + endpoint).respond(
+            content=b'data: {"audio_base64":"SUQz"}\n\n' if timestamps else b"ID3synthetic")
+        fresh.tts_to_file(params, "synthetic", base, tmp_path / "out.mp3", sleep=lambda _: None,
+                          events=[] if timestamps else None)
         requests = [c.request for c in route.calls]
     # Every request sent (a retry included) must carry exactly msgpack's bytes.
     assert requests and all(r.headers["Content-Type"] == "application/msgpack" for r in requests)
