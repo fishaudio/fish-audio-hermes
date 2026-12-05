@@ -18,7 +18,7 @@ hermes fish login        # paste your key from https://fish.audio/app/api-keys
 ```
 
 You need a Fish Audio API key (new accounts can start on Fish's free `s3-pro-free` model within fair-use limits).
-`--yes-deps` installs the plugin's Python dependencies. Then run `/fish setup` in any chat to see what is left.
+Since 1.17.1 the plugin declares no Python packages (it uses only libraries Hermes already ships), so `--yes-deps` has nothing to install; it is kept so the line also works for older plugin versions. Then run `/fish setup` in any chat to see what is left.
 This line installs the latest release from this repository; `main` only ever holds a tagged, tested release.
 
 The catalog name works too:
@@ -46,10 +46,10 @@ remove it first (`hermes plugins remove fish-audio`), then run the first line. I
 [Roadmap (#104)](https://github.com/fishaudio/fish-audio-hermes/issues/104) · [Vision](VISION.md) ·
 [CHANGELOG](CHANGELOG.md) · [CONTRIBUTING](CONTRIBUTING.md) · [License](LICENSE)
 
-`--yes-deps` installs the plugin's Python dependencies without asking. Without it, Hermes 0.21.6 and newer asks
-first, and an install with no terminal (a script, or an agent installing the plugin for you) leaves Fish Audio
-installed but disabled. Hermes 0.21.5 installs them without asking and has no `--yes-deps` flag, so leave it out there. On either version,
-`hermes plugins enable fish-audio` afterwards also installs them.
+From 1.17.1 the plugin declares no Python packages, so Hermes asks no dependency question at install and
+adds nothing to its Python environment. For plugin versions before 1.17.1, `--yes-deps` installs their Python
+dependencies without asking; without it, Hermes 0.21.6 and newer asks first, and an install with no terminal leaves
+Fish Audio installed but disabled. Hermes 0.21.5 has no `--yes-deps` flag, so leave it out there.
 
 `hermes fish login` checks the key against your Fish account and saves it to the active profile. It makes Fish
 Audio the speech and transcription provider where none is set, and replaces another provider only if you confirm
