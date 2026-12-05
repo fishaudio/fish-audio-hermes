@@ -170,10 +170,8 @@ def _login(args):
     commands.write_config(change)
     model, defaulted = settings.resolve_model(None, key=key, base_url=base)
     print(f"Key saved for this profile. Model: {model}")
-    if defaulted and model == "s2.1-pro-free":
+    if defaulted and models.is_free_model(model):
         print(settings.free_model_notice())
-    elif model == "s2.1-pro-free" and (warning := models.free_model_warning()):
-        print("warn: " + warning)
     print(RESTART_HINT)
     return 0
 
@@ -214,11 +212,6 @@ def _doctor(args):
         line("warn", models.s1_warning())
     if settings._mapping(settings._mapping(cfg.get("stt")).get("fish-audio")).get("model") == "transcribe-1":
         line("warn", models.transcribe_1_warning())
-    if (settings._mapping(settings._mapping(cfg.get("tts")).get("fish-audio")).get("model") == "s2.1-pro-free"
-            and settings.transport_settings().get("allow_free_model", True) is not False):
-        warning = models.free_model_warning()
-        if warning:
-            line("warn", warning)
     line("ok" if key else "fail", "Key present" if key else "Key absent; run hermes fish login")
     if key:
         started = time.monotonic()

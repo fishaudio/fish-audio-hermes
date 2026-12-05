@@ -33,7 +33,7 @@ Issues in Fish Audio's API or services belong with Fish Audio; issues in Hermes 
   and wallet and plan reads for balance and model choice. Headers name the plugin and its version, and pass on an
   OpenTelemetry trace context when one is active.
 - **Billing.** Synthesis, transcription, cloning and voice design are paid Fish Audio requests billed to your Fish
-  account, except requests on `s2.1-pro-free` while Fish offers it free (announced through 30 November 2026). Fish
+  account, except `s3-pro-free` requests within fair-use limits. Fish
   Audio may use free-model requests to improve its models.
 - **Settings and account tools.** `fish_settings` writes the active profile's Fish voice, model and saved names
   in `config.yaml` through the same functions as `/fish`, preserving managed settings and other speech providers.

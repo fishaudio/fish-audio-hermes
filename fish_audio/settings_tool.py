@@ -41,7 +41,8 @@ def execute(args, key, base, session):
         require(isinstance(voice, str), "voice is required.")
         commands.use_result(commands.resolve_title(voice.strip(), key, base), key, base)
     elif action == "set_model":
-        require(args.get("model") in models.MODEL_IDS, "Choose a supported Fish model.")
+        require(isinstance(args.get("model"), str) and models.canonical_model(args["model"]) in models.MODEL_IDS,
+                "Choose a supported Fish model.")
         message = commands.set_model(args["model"], key, base)["message"]
     elif action == "set_speed":
         speed = args.get("speed")

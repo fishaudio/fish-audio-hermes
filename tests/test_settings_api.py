@@ -9,9 +9,9 @@ from test_dashboard_api import env, VOICE, OTHER, MP3
 
 def expected(env, **overrides):
     return {"ok": True, "voice": None, "model": "s2.1-pro", "models": [
-        {"id": "s2.1-pro", "display": "S2.1 Pro", "deprecated": False},
         {"id": "s3-pro", "display": "S3 Pro", "deprecated": False},
-        {"id": "s2.1-pro-free", "display": "S2.1 Pro Free", "deprecated": False},
+        {"id": "s2.1-pro", "display": "S2.1 Pro", "deprecated": False},
+        {"id": "s3-pro-free", "display": "S3 Pro Free", "deprecated": False},
         {"id": "s2-pro", "display": "S2 Pro", "deprecated": False},
         {"id": "s1", "display": "S1 (deprecated)", "deprecated": True},
         {"id": "drama-3", "display": "Drama 3", "deprecated": False}],
@@ -35,8 +35,8 @@ def test_settings_exact_offline_operator_and_profile(env):
     (VOICE, "drama-3-preview", True, (VOICE, "drama-3")),
     (123, ["s1"], True, (None, None)),
     ("named_voice_123", "speech-9", True, ("named_voice_123", None)),
-    ("abc", "s2.1-pro-free", True, (None, "s2.1-pro-free")),
-    (VOICE, "s2.1-pro-free", False, (VOICE, "s2.1-pro")),
+    ("abc", "s2.1-pro-free", True, (None, "s3-pro-free")),
+    (VOICE, "s2.1-pro-free", False, (VOICE, "s3-pro")),
 ])
 def test_settings_report_what_synthesis_uses(env, voice, model, allow_free, shown):
     env.active().config["tts"]["fish-audio"].update(voice=voice, model=model)

@@ -64,12 +64,12 @@ def test_configured_s3_pro_model_keeps_exact_id(config):
 
 def test_default_and_free_policy(config):
     _, nested, transport = config
-    assert resolve()[0]["model"] == "s2.1-pro"
+    assert resolve()[0]["model"] == "s3-pro"
     transport["allow_free_model"] = False
-    assert resolve()[0]["model"] == "s2.1-pro"
+    assert resolve()[0]["model"] == "s3-pro"
     nested["model"] = "s2.1-pro-free"
     # Stage 2's ordered resolver gives explicit valid settings priority.
-    assert resolve(model="s2.1-pro-free")[0]["model"] == "s2.1-pro"
+    assert resolve(model="s2.1-pro-free")[0]["model"] == "s3-pro"
 
 
 @pytest.mark.parametrize("suffix,call_format,fmt,final", [
@@ -182,7 +182,7 @@ def test_load_failure_defaults(config, monkeypatch):
     def fail():
         raise RuntimeError("synthetic config failure")
     monkeypatch.setattr(sys.modules["hermes_cli.config"], "load_config", fail)
-    assert resolve()[0]["model"] == "s2.1-pro"
+    assert resolve()[0]["model"] == "s3-pro"
 
 
 @pytest.mark.parametrize("value,expected", [(True, True), (False, False), (None, False), (1, False), ("true", False)])

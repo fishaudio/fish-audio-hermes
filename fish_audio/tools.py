@@ -131,7 +131,7 @@ def _speak(args, key, base, session, *, record_media=True):
                        "of text: a reply that is only media_tag can leave a stray \"MEDIA\" message in streaming chats.")}
     if source == "wallet" and settings.operator_account():
         del result["model"]  # A wallet-chosen default follows the operator's wallet, which the agent's users don't see.
-    elif defaulted and model == "s2.1-pro-free":
+    elif defaulted and models.is_free_model(model):
         result["notice"] = settings.free_model_notice()
     try:
         usage = account_tool.estimate({"text": params["text"], "model": model}, operator=settings.operator_account())
@@ -209,8 +209,9 @@ VOICE_REF = _field("string", minLength=1, maxLength=128, description="voice id o
 DICTIONARY_ID = _field("string", minLength=1, maxLength=128, pattern="^[A-Za-z0-9_-]+$")
 DICTIONARY_REFS = _field("array", maxItems=3, items=_field("object",
     properties={"id": DICTIONARY_ID, "version": DICTIONARY_ID}, required=["id", "version"], additionalProperties=False))
+TTS_MODEL_OPTIONS = [row["id"] for row in MODELS] + list(models.MODEL_ALIASES)
 SCHEMAS = {
-    "fish_speak": {"text": S, "voice": VOICE_REF, "model": _field("string", enum=[r["id"] for r in MODELS], description="s1 is deprecated; from 2026-12-31 requests use s2.1-pro."),
+    "fish_speak": {"text": S, "voice": VOICE_REF, "model": _field("string", enum=TTS_MODEL_OPTIONS, description="s1 is deprecated; from 2026-12-31 requests use s3-pro."),
         "format": _field("string", enum=["ogg", "mp3", "wav"], default="ogg"),
         "output_path": _field("string", description="Optional file to also save the audio to (.ogg, .mp3 or .wav). Never overwrites an existing file. Voice delivery still sends the cached copy."),
         "delivery": _field("string", enum=["voice", "file"], description="voice: a voice note (ogg/mp3); file: an audio file, not a voice note; omitted keeps format-based delivery. Use one delivery per reply."),
@@ -259,10 +260,10 @@ SCHEMAS = {
     "fish_settings": {"action": _field("string", enum=["get", "use", "set_model", "set_speed", "add_name", "remove_name"], description="Results include setup: what is missing and the next step, plus setup_ready."),
         "voice": _field("string", description="Voice id, saved name or unique own-voice title (use); id or saved name (add_name)."),
         "speed": _field(["number", "null"], minimum=0.5, maximum=2.0, description="Reading speed (set_speed); null resets to 1.0."),
-        "model": _field("string", enum=[r["id"] for r in MODELS]), "name": S},
+        "model": _field("string", enum=TTS_MODEL_OPTIONS), "name": S},
     "fish_account": {"action": _field("string", enum=["balance", "models", "estimate"]),
         "text": S, "characters": _field("integer", minimum=0), "bytes": _field("integer", minimum=0),
-        "model": _field("string", enum=[r["id"] for r in MODELS]),
+        "model": _field("string", enum=TTS_MODEL_OPTIONS),
         "audio_seconds": _field("number", minimum=0),
         "asr_model": _field("string", enum=list(models.ASR_MODEL_IDS))},
 }

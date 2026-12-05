@@ -27,9 +27,9 @@ def test_drift_ignores_raw_hash_and_detects_each_canary():
 def test_drift_reports_removed_canaries():
     spec = parity.load_spec(parity.ROOT / "parity/fish-openapi.pruned.json")
     mapping = {"entries": __import__("yaml").safe_load((parity.ROOT / "parity.yaml").read_text())["entries"], "doc_only": []}
-    lock = drift.canaries(b"skill", '`s1` `s2.1-pro-free` <Update label="old"> <Update label="kept">')
+    lock = drift.canaries(b"skill", '`s1` `s3-pro-free` <Update label="old"> <Update label="kept">')
     report = drift.compare(spec, spec, lock, b"skill", '`s1` <Update label="kept">', mapping, lambda u: None)
-    assert "Removed known_model_ids: ['s2.1-pro-free']" in report
+    assert "Removed known_model_ids: ['s3-pro-free']" in report
     assert "Removed changelog_labels_seen: ['old']" in report
     assert not any(item.startswith("New ") for item in report)
 
@@ -77,8 +77,8 @@ def test_inconclusive_fetch_only_reaches_summary(monkeypatch, tmp_path, capsys):
 
 @pytest.fixture
 def extras():
-    return {"compat_model_prices": {"s2.1-pro": ["0.000015", "0"], "s2.1-pro-free": ["0", "0"]},
-            "doc_prices": {"s2.1-pro": r"\$15.00 / M UTF-8 bytes", "s2.1-pro-free": r"\$0.00 / M UTF-8 bytes", "transcribe-1": r"\$0.36 / audio hour"},
+    return {"compat_model_prices": {"s2.1-pro": ["0.000015", "0"], "s3-pro-free": ["0", "0"]},
+            "doc_prices": {"s2.1-pro": r"\$15.00 / M UTF-8 bytes", "s3-pro-free": r"\$0.00 / M UTF-8 bytes", "transcribe-1": r"\$0.36 / audio hour"},
             "fish_agent_plugin_version": "0.1.4", "fish_mcp_config_sha256": "old-sha"}
 
 
@@ -86,12 +86,12 @@ def test_new_canary_fetch_and_price_parser(monkeypatch):
     import hashlib
     sources = {
         "https://api.fish.audio/compat/openai/v1/models": json.dumps({"data": [
-            {"id": "fish-audio/s2.1-pro-free", "pricing": {"prompt": "0", "completion": "0"}},
+            {"id": "fish-audio/s3-pro-free", "pricing": {"prompt": "0", "completion": "0"}},
             {"id": "fish-audio/transcribe-1", "pricing": {"prompt": "0", "completion": "0", "audio": "0.0001"}}]}).encode(),
         "https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits.md": b"""### Text-to-Speech (TTS) Models
 | Model Name | Price (USD) |
 | - | - |
-| `s2.1-pro-free` | \\$0.00 / M UTF-8 bytes |
+| `s3-pro-free` | \\$0.00 / M UTF-8 bytes |
 | `s1` (deprecated) | \\$15.00 / M UTF-8 bytes |
 ### Automatic Speech Recognition (ASR) Models
 | `transcribe-1-pro` (recommended) | \\$0.36 / audio hour |
@@ -109,8 +109,8 @@ def test_new_canary_fetch_and_price_parser(monkeypatch):
     monkeypatch.setattr(drift, "request", request)
     result = drift.extra_canaries()
     assert set(calls) == set(sources)
-    assert result["compat_model_prices"] == {"s2.1-pro-free": ["0", "0"], "transcribe-1": ["0", "0", "0.0001"]}
-    assert result["doc_prices"] == {"s2.1-pro-free": r"\$0.00 / M UTF-8 bytes", "s1": r"\$15.00 / M UTF-8 bytes",
+    assert result["compat_model_prices"] == {"s3-pro-free": ["0", "0"], "transcribe-1": ["0", "0", "0.0001"]}
+    assert result["doc_prices"] == {"s3-pro-free": r"\$0.00 / M UTF-8 bytes", "s1": r"\$15.00 / M UTF-8 bytes",
                                     "transcribe-1-pro": r"\$0.36 / audio hour", "transcribe-1": r"\$0.36 / audio hour"}
     assert result["fish_agent_plugin_version"] == "0.1.4"
     assert result["fish_mcp_config_sha256"] == hashlib.sha256(sources[calls[-1]]).hexdigest()
@@ -135,16 +135,16 @@ def test_price_entry_drift_and_free_notice(extras, field, change):
     elif change == "added":
         values["new-model"] = ["0", "0"] if field == "compat_model_prices" else "$0.00"
     elif change == "free-price":
-        values["s2.1-pro-free"] = ["0", "0.1"] if field == "compat_model_prices" else r"\$15.00 / M UTF-8 bytes"
+        values["s3-pro-free"] = ["0", "0.1"] if field == "compat_model_prices" else r"\$15.00 / M UTF-8 bytes"
     else:
-        del values["s2.1-pro-free"]
+        del values["s3-pro-free"]
     report = compare_extras(extras, updated)
     kind = "Removed" if "removed" in change else "Added" if change == "added" else "Changed"
     assert any(item.startswith(f"{kind} {field}") for item in report)
-    notices = [item for item in report if item.startswith("Free model s2.1-pro-free:")]
+    notices = [item for item in report if item.startswith("Free model s3-pro-free:")]
     if change.startswith("free"):
-        assert len(notices) == 1 and field in notices[0]
-        assert "free period ends 30 November 2026; see the plugin's free-model notices" in notices[0]
+        detail = "missing" if change == "free-removed" else f"price is not zero: {values['s3-pro-free']!r}"
+        assert notices == [f"Free model s3-pro-free: {field} {detail}."]
     else:
         assert notices == []
 
@@ -188,8 +188,8 @@ def test_new_fetch_network_failure_is_inconclusive(monkeypatch, tmp_path, capsys
 
 def test_lock_contains_price_plugin_and_mcp_canaries():
     lock = json.loads((parity.ROOT / "parity/fish-upstream.lock.json").read_text())
-    assert lock["compat_model_prices"]["s2.1-pro-free"] == ["0", "0"]
-    assert lock["doc_prices"]["s2.1-pro-free"] == r"\$0.00 / M UTF-8 bytes"
+    assert lock["compat_model_prices"]["s3-pro-free"] == ["0", "0"]
+    assert lock["doc_prices"]["s3-pro-free"] == r"\$0.00 / M UTF-8 bytes"
     assert lock["fish_agent_plugin_version"]
     assert len(lock["fish_mcp_config_sha256"]) == 64
 

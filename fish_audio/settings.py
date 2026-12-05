@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from .models import DEFAULT_MODEL, MODEL_IDS, REALTIME_DEFAULT, REALTIME_MODEL_IDS, canonical_model, free_model_phase
+from .models import DEFAULT_MODEL, FREE_MODEL, MODEL_IDS, REALTIME_DEFAULT, REALTIME_MODEL_IDS, canonical_model, is_free_model
 from .account import cached_wallet
 from .errors import BILLING_URL
 
@@ -18,19 +18,9 @@ logger = logging.getLogger(__name__)
 _warned = set()
 
 
-def free_model_notice(today=None):
-    phase = free_model_phase(today)
-    if phase == "active":
-        return ("Using Fish Audio's free s2.1-pro-free model (free until 30 November 2026; "
-                "Fish may use free-tier requests to improve its models). Top up at "
-                f"{BILLING_URL} to use {DEFAULT_MODEL}.")
-    if phase == "ending":
-        return ("Using Fish Audio's free s2.1-pro-free model, free until 30 November 2026 (Fish may use free-tier requests "
-                f"to improve its models). To keep speaking after that, add API credit at {BILLING_URL}; "
-                f"with credit the plugin uses {DEFAULT_MODEL}.")
-    return ("This Fish account has no API credit, so the plugin is using s2.1-pro-free, whose free period Fish announced "
-            f"would end on 30 November 2026. If speech fails, add API credit at {BILLING_URL}; "
-            f"with credit the plugin uses {DEFAULT_MODEL}.")
+def free_model_notice():
+    return (f"Using Fish Audio's free {FREE_MODEL} model (fair-use limits; Fish may use free-tier requests to improve its models). "
+            f"Top up at {BILLING_URL} to use {DEFAULT_MODEL}.")
 
 
 # Hermes loads distinct plugin modules per profile; a named logger is shared by
@@ -310,10 +300,10 @@ def resolve_model_source(call_model, *, key, base_url, prefer_call: bool = False
     for model in candidates:
         model = canonical_model(model) if isinstance(model, str) else None
         if model in MODEL_IDS:
-            if model == "s2.1-pro-free" and not allow_free:
+            if not allow_free and is_free_model(model):
                 if not getattr(_notice_logger, "_fish_policy_logged", False):
                     _notice_logger._fish_policy_logged = True
-                    logger.warning("allow_free_model is false; using %s instead of s2.1-pro-free", DEFAULT_MODEL)
+                    logger.warning("allow_free_model is false; using %s instead of %s", DEFAULT_MODEL, model)
                 return DEFAULT_MODEL, "configured"
             return model, "configured"
     if not allow_free:
@@ -322,11 +312,10 @@ def resolve_model_source(call_model, *, key, base_url, prefer_call: bool = False
     wallet = cached_wallet(key, base_url) if key else None
     if wallet is None or wallet.credit > 0 or wallet.cumulative_top_up > 0 or wallet.has_free_credit is True:
         return DEFAULT_MODEL, "wallet"
-    phase = free_model_phase()
-    if getattr(_notice_logger, "_fish_notice_logged", False) != phase:  # once per process per phase
-        _notice_logger._fish_notice_logged = phase
+    if not getattr(_notice_logger, "_fish_notice_logged", False):
+        _notice_logger._fish_notice_logged = True
         logger.warning(free_model_notice())
-    return "s2.1-pro-free", "wallet"
+    return FREE_MODEL, "wallet"
 
 
 def apply_knobs(params, nested):

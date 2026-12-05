@@ -45,9 +45,9 @@ def status(key=None):
     package = account.get_package(key, base) if key and not operator else None
     model, defaulted = settings.resolve_model(None, key="" if operator else key, base_url=base)
     managed = settings.transport_settings().get("allow_free_model", True) is False
-    reason = ("managed pin" if managed and (defaulted or nested.get("model") == "s2.1-pro-free") else
+    reason = ("managed pin" if managed and (defaulted or models.is_free_model(nested.get("model"))) else
               "nested" if not defaulted else "unknown wallet" if wallet is None else
-              ("no API credit" if models.free_model_phase() == "ended" else "free tier") if model == "s2.1-pro-free" else
+              "free tier" if models.is_free_model(model) else
               "paid account")
     if operator:
         reason = "operator managed"
@@ -57,7 +57,6 @@ def status(key=None):
     failure = state.last_failure()
     if operator and failure:
         failure = failure[:2]  # Stored pre-toggle messages can contain account links.
-    free_warning = models.free_model_warning() if nested.get("model") == "s2.1-pro-free" and not managed else None
     from .setup_check import checklist, first_missing
     missing = first_missing(checklist(key, base))
     return "\n".join((f"Key set: {'yes' if key else 'no'}", f"TTS: {tts.get('provider') or 'unset'} (Fish: {tts.get('provider') == 'fish-audio'})",
@@ -65,7 +64,6 @@ def status(key=None):
         f"Voice: {nested.get('voice') or tts.get('voice') or 'Fish default'}", f"Model: {model} ({reason})",
         *(("warn: " + models.s1_warning(),) if nested.get("model") == "s1" else ()),
         *(("warn: " + models.transcribe_1_warning(),) if settings._mapping(stt.get("fish-audio")).get("model") == "transcribe-1" else ()),
-        *(("warn: " + free_warning,) if free_warning else ()),
         *(("Account: managed by the operator",) if operator else
           (f"API credit: {wallet.credit if wallet else 'unknown'}", f"Plan: {package.get('type', 'unknown') if package else 'unknown'}")),
         f"Last failure: {' · '.join(failure) if failure else 'none'}", f"Plugin: {client.PLUGIN_VERSION}",
@@ -207,15 +205,14 @@ def set_model(requested, key, base):
     require_unmanaged("model")
     write_config(lambda cfg: cfg.setdefault("tts", {}).setdefault("fish-audio", {}).__setitem__("model", rest))
     model, _ = settings.resolve_model(rest, key=key, base_url=base)
-    if rest == "s2.1-pro-free" and model != rest:
-        return {"model": model, "message": f"Saved. This profile's policy uses paid {model} instead of s2.1-pro-free."}
-    if requested != rest:
+    if models.is_free_model(rest) and model != rest:
+        return {"model": model, "message": f"Saved. This profile's policy uses paid {model} instead of {rest}."}
+    if requested == "drama-3-preview":
         return {"model": model, "message": "drama-3-preview was Fish's preview id; using drama-3."}
     if rest == "s1":
         return {"model": model, "message": "Saved.\n" + models.s1_warning()}
-    warning = models.free_model_warning() if model == "s2.1-pro-free" else None
-    return {"model": model, "message": "Saved." + ("\n" + warning if warning else "")
-            + ("\n" + settings.free_model_notice() if model == "s2.1-pro-free" and not warning and not settings.operator_account() else "")}
+    return {"model": model, "message": "Saved."
+            + ("\n" + settings.free_model_notice() if models.is_free_model(model) and not settings.operator_account() else "")}
 
 
 def balance_result(key, base):

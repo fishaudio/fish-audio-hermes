@@ -2,7 +2,11 @@
 
 ## Unreleased
 
-- **Fixed:** the S1 retirement follows Fish's current target. From 2026-12-31 Fish serves and bills `s1` requests as `s3-pro` (it had announced `s2.1-pro`), so the plugin now sends `s1` requests as `s3-pro` from that date, and the `s1` warnings, `fish_account` notes and the expressive-speech skill say S3 Pro. The default paid model is unchanged.
+- **Changed** The paid default is now Fish’s recommended model, `s3-pro`, at the same $15 per million UTF-8 bytes.
+- **Changed:** `s3-pro-free` is the free model. `s2.1-pro-free` still works as a free alias, and requests for low latency on the free model use balanced latency.
+- **Fixed:** Drama 3 estimates use the $10 per million UTF-8 bytes launch price through 14 December Pacific time, ending at 08:00 UTC on 15 December.
+
+- **Fixed:** the S1 retirement follows Fish's current target. From 2026-12-31 Fish serves and bills `s1` requests as `s3-pro` (it had announced `s2.1-pro`), so the plugin now sends `s1` requests as `s3-pro` from that date, and the `s1` warnings, `fish_account` notes and the expressive-speech skill say S3 Pro.
 
 ## 1.17.0 — 2026-12-04
 

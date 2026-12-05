@@ -981,7 +981,7 @@ entries:
   - tests/test_client.py::test_json_headers_ua_and_output
   - tests/test_tools.py::test_speak_explicit_model_overrides_nested[s2.1-pro-True-s2.1-pro-None]
   - tests/test_tools.py::test_speak_explicit_model_overrides_nested[s2-pro-True-s2-pro-speakers1]
-  - tests/test_tools.py::test_speak_explicit_model_overrides_nested[s2.1-pro-free-False-s2.1-pro-None]
+  - tests/test_tools.py::test_speak_explicit_model_overrides_nested[s2.1-pro-free-False-s3-pro-None]
   - tests/test_tools.py::test_speak_s3_pro_model_header_and_tags[speakers1]
   - tests/integration/test_multiprofile_isolation.py::test_two_profile_scope_isolation_and_unscoped_fail_closed
   spec:

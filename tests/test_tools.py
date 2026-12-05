@@ -151,7 +151,7 @@ def test_speak_voice_precedence_and_free_notice(monkeypatch):
 @pytest.mark.parametrize("model,allow,expected,speakers", [
     ("s2.1-pro", True, "s2.1-pro", None),
     ("s2-pro", True, "s2-pro", [VOICE, "b" * 32]),
-    ("s2.1-pro-free", False, "s2.1-pro", None),
+    ("s2.1-pro-free", False, "s3-pro", None),
 ])
 def test_speak_explicit_model_overrides_nested(monkeypatch, model, allow, expected, speakers):
     monkeypatch.setattr(settings, "_config", lambda: {"tts": {"fish-audio": {"model": "s1"}},
@@ -395,11 +395,11 @@ def test_operator_tool_notice_and_missing_key(monkeypatch):
     with respx.mock(assert_all_called=True) as mock:
         mock.post(BASE + "/v1/tts").respond(content=b"audio")
         assert call(tools.fish_speak, text="hello", model="s1")["model"] == "s1"
-    # allow_free_model: false fixes s2.1-pro by configuration without reading the wallet, so it stays visible.
+    # allow_free_model: false fixes s3-pro by configuration without reading the wallet, so it stays visible.
     monkeypatch.setattr(settings, "_config", lambda: {"plugins": {"entries": {"fish-audio": {"settings": {"allow_free_model": False}}}}})
     with respx.mock(assert_all_called=True) as mock:
         mock.post(BASE + "/v1/tts").respond(content=b"audio")
-        assert call(tools.fish_speak, text="hello")["model"] == "s2.1-pro"
+        assert call(tools.fish_speak, text="hello")["model"] == "s3-pro"
     monkeypatch.setattr("fish_audio.tool_support.fish_api_key", lambda: "")
     result = call(tools.fish_speak, text="hello")
     assert result["error"] == "Ask the operator of this agent to finish the Fish Audio setup."
@@ -420,7 +420,7 @@ def test_operator_model_visibility_follows_how_the_model_was_chosen_not_a_later_
         mock.post(BASE + "/v1/tts").mock(side_effect=flip)
         result = call(tools.fish_speak, text="hello")
     assert result["success"] and "notice" not in result
-    assert ("model" in result) is named and result.get("model", "s2.1-pro") == "s2.1-pro"
+    assert ("model" in result) is named and result.get("model", "s3-pro") == "s3-pro"
 
 
 @pytest.mark.parametrize("operator,fail", [(False, False), (True, False), (False, True)])

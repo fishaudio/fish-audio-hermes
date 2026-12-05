@@ -62,10 +62,10 @@ def compare(pinned, fresh, lock, skill, prose, mapping, head, inconclusive=None,
                 if before.get(model) != value.get(model):
                     kind = "Added" if model not in before else "Removed" if model not in value else "Changed"
                     report.append(f"{kind} {field} {model}: {before.get(model)!r} -> {value.get(model)!r}")
-            free = value.get("s2.1-pro-free")
+            free = value.get("s3-pro-free")
             amounts = free if isinstance(free, list) else re.findall(r"\$([\d.]+)", free or "")
             if free is None or not amounts or any(float(n) != 0 for n in amounts):
-                report.append(f"Free model s2.1-pro-free: {field} {'missing' if free is None else 'price is not zero: ' + repr(free)} (the free period ends 30 November 2026; see the plugin's free-model notices).")
+                report.append(f"Free model s3-pro-free: {field} {'missing' if free is None else 'price is not zero: ' + repr(free)}.")
         elif before != value:
             report.append(f"Changed {field}: {before!r} -> {value!r}")
     urls = {row["url"].split("#")[0] for row in mapping.get("doc_only", [])}

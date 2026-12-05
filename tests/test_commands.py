@@ -263,18 +263,18 @@ def test_model_selection_and_unknown_rejected(config):
     data, saves, _ = config
     assert "Unknown" in commands.handle("model unknown") and not saves
     assert commands.handle("model s2.1-pro-free") == "Saved.\n" + settings.free_model_notice()
-    assert data["tts"]["fish-audio"]["model"] == "s2.1-pro-free"
+    assert data["tts"]["fish-audio"]["model"] == "s3-pro-free"
 
 
-def test_explicit_free_choice_after_end_gets_warning_without_wallet_notice(config, monkeypatch):
+def test_explicit_free_choice_stays_free_after_old_cutoff(config, monkeypatch):
     from datetime import datetime
     from types import SimpleNamespace
     from fish_audio import models
     monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime(2026, 12, 1, tzinfo=tz)))
     data, saves, _ = config
     reply = commands.handle("model s2.1-pro-free")
-    assert reply == "Saved.\n" + models.free_model_warning()
-    assert "no API credit" not in reply and data["tts"]["fish-audio"]["model"] == "s2.1-pro-free"
+    assert models.canonical_model("s2.1-pro-free") == "s3-pro-free"
+    assert reply == "Saved.\n" + settings.free_model_notice() and data["tts"]["fish-audio"]["model"] == "s3-pro-free"
 
 
 def test_model_s3_pro_selection_is_written(config):
@@ -300,13 +300,13 @@ def test_model_free_selection_under_paid_policy_is_honest(config):
     data["plugins"] = {"entries": {"fish-audio": {"settings": {"allow_free_model": False}}}}
     with respx.mock(assert_all_called=True) as mock:
         reply = commands.handle("model s2.1-pro-free")
-        assert reply == "Saved. This profile's policy uses paid s2.1-pro instead of s2.1-pro-free."
+        assert reply == "Saved. This profile's policy uses paid s3-pro instead of s3-pro-free."
         assert settings.free_model_notice() not in reply and not mock.calls
-    assert data["tts"]["fish-audio"]["model"] == "s2.1-pro-free"
-    assert settings.resolve_model(None, key="test-key", base_url=BASE) == ("s2.1-pro", False)
+    assert data["tts"]["fish-audio"]["model"] == "s3-pro-free"
+    assert settings.resolve_model(None, key="test-key", base_url=BASE) == ("s3-pro", False)
 
 
-@pytest.mark.parametrize("allowed,expected", [(False, "s2.1-pro"), (True, "s2.1-pro-free")])
+@pytest.mark.parametrize("allowed,expected", [(False, "s3-pro"), (True, "s3-pro-free")])
 def test_chat_status_names_effective_model(config, allowed, expected):
     data = config[0]
     data["tts"]["fish-audio"] = {"model": "s2.1-pro-free"}

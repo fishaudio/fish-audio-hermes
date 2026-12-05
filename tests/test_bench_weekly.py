@@ -214,7 +214,7 @@ def test_new_model_calls_and_drama_median(tmp_path):
 def test_free_refusal_report(tmp_path, status, level):
     class Refused(w.Fake):
         def synth(self, text, voice, path, model="s2.1-pro"):
-            if model == "s2.1-pro-free":
+            if model == "s3-pro-free":
                 error = RuntimeError("private upstream body must not be persisted")
                 error.status = status
                 raise error
@@ -222,7 +222,7 @@ def test_free_refusal_report(tmp_path, status, level):
     assert w.run(tmp_path, dry_run=True, backend=Refused) == int(level == "fail")
     row = next(r for r in result_at(tmp_path)["gates"] if r["gate"] == "free")
     assert row["level"] == level
-    assert "Free model s2.1-pro-free was refused" in (tmp_path / "report.md").read_text()
+    assert "Free model s3-pro-free was refused" in (tmp_path / "report.md").read_text()
 
 
 @pytest.mark.parametrize("factor,level", [(1.6, "warn"), (1.4, "pass")])

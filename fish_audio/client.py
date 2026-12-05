@@ -112,7 +112,10 @@ def _transport_retry(exc, progress):
 def _tts_body(params):
     from .tags import adapt_tags
     body = {k: v for k, v in params.items() if k not in {"model", "model_defaulted", "base_url", "streaming"}}
-    family = next(row["family"] for row in models.MODELS if row["id"] == models.effective_model(params["model"]))
+    model = models.effective_model(params["model"])
+    family = next(row["family"] for row in models.MODELS if row["id"] == model)
+    if body.get("latency") == "low" and models.is_free_model(model):
+        body["latency"] = "balanced"
     body["text"] = adapt_tags(body["text"], family)
     return body
 
