@@ -257,7 +257,8 @@ def test_scripting_cli(paid, request, command):
             'transcribe': [str(CORPUS)], 'voices': ['narrator'], 'balance': []}[command]
     result = json.loads(paid.cli('fish', command, *args, '--json').splitlines()[-1])
     # Diarization defaults to auto, so the text can carry <|speaker:N|> markers; score the words only.
-    spoken = re.sub(r'<\|speaker:\d+\|>', ' ', result.get('text') or '') if command == 'transcribe' else ''
+    # transcribe-2-pro puts speaker markers and, with tag_audio_events on (the CLI default), [sound cues] in the text.
+    spoken = re.sub(r'<\|speaker:\d+\|>|\[[^\]]*\]', ' ', result.get('text') or '') if command == 'transcribe' else ''
     evidence(request, paid, result)  # recorded first, so a failed check still shows the command's output
     if command == 'transcribe':
         request.node.user_properties.append(('metrics', {'wer': wer(spoken)}))
@@ -411,7 +412,7 @@ def test_s3_pro(paid, voice, request):
 
 @pytest.mark.row('A-STT-1')
 def test_core_stt(paid, request):
-    result = core(paid, f'import json; from tools.transcription_tools import transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
+    result = core(paid, f'import importlib, importlib.util, json; transcribe_audio = importlib.import_module("speech.transcription.transcriber" if importlib.util.find_spec("speech") else "tools.transcription_tools").transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
     assert result.get('success'), scrub(result)
     evidence(request, paid, result, {'wer': wer(result['transcript'])})
 
@@ -691,7 +692,7 @@ def test_spoken_as(paid, request):
     assert path.is_file() and path.stat().st_size > 0, 'spoken_as produced no audio'
     # Transcription is evidence only; its wording or failure cannot fail the alias row.
     try:
-        result['transcription_info'] = core(paid, 'import json; from tools.transcription_tools import transcribe_audio; '
+        result['transcription_info'] = core(paid, 'import importlib, importlib.util, json; transcribe_audio = importlib.import_module("speech.transcription.transcriber" if importlib.util.find_spec("speech") else "tools.transcription_tools").transcribe_audio; '
                                            f'print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(path)!r})))')
     except Exception as exc:
         result['transcription_info'] = {'error': type(exc).__name__}
@@ -975,7 +976,7 @@ def test_core_stt_transcribe_2_pro(paid, request):
             if model:
                 stt_cfg['model'] = model
             set_config(paid, altered)
-            result = core(paid, f'import json; from tools.transcription_tools import transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
+            result = core(paid, f'import importlib, importlib.util, json; transcribe_audio = importlib.import_module("speech.transcription.transcriber" if importlib.util.find_spec("speech") else "tools.transcription_tools").transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
             assert result.get('success'), scrub(result)
             results[label] = result
     finally:
