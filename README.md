@@ -506,7 +506,11 @@ The auto-append fallback is per session. Mid-turn context compression can drop t
 the model normally includes the returned `media_tag` itself.
 To send audio and a photo in separate bubbles, include each `MEDIA:` tag only in its own bubble.
 The final bubble's explicit tags prevent the hook from reattaching audio already sent in an interim bubble.
-This is attachment selection, not delivery tracking: a final reply with no tags still invokes the fallback.
+When Hermes supplies `delivered_interim_texts` to the output hook, the fallback also skips clips
+already emitted in an earlier bubble of the current turn, including before a plain-text final reply.
+It still appends unsent clips when interim output is disabled, held or its callback fails.
+Older hosts without that hook field retain the tag-free fallback; the explicit final attachment
+selection above works on those hosts too. An explicitly repeated final audio tag remains intentional.
 
 Core gives plugins a `.mp3` path for plain `text_to_speech` and re-encodes it to Opus for voice bubbles
 ([upstream #133133](https://github.com/NousResearch/hermes-agent/issues/133133)). Core's text normaliser

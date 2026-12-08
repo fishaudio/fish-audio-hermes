@@ -83,6 +83,32 @@ def test_explicit_media_selection_does_not_consume_another_session(tmp_path):
     assert hooks.on_transform_llm_output("Listen.", "a") == f"Listen.\n[[audio_as_voice]]\nMEDIA:{path}"
 
 
+@pytest.mark.parametrize("final", ["Text after voice.", "MEDIA:/example/photo.png"])
+def test_delivered_interim_audio_not_automatically_repeated(tmp_path, final):
+    path = audio(tmp_path)
+    hooks.record("a", path, "voice")
+    assert hooks.on_transform_llm_output(final, "a", delivered_interim_texts=(f"MEDIA:{path}",)) is None
+    assert hooks.on_transform_llm_output("Later", "a") is None
+
+
+def test_interim_only_consumes_matching_clip_and_not_filename_prefix(tmp_path):
+    first, second = audio(tmp_path), audio(tmp_path, "second.ogg")
+    hooks.record("a", first, "voice")
+    hooks.record("a", second, "voice")
+    assert hooks.on_transform_llm_output("More.", "a", delivered_interim_texts=(f"MEDIA:{first}",)) == (
+        f"More.\n[[audio_as_voice]]\nMEDIA:{second}")
+    hooks.record("a", first, "voice")
+    assert hooks.on_transform_llm_output("More.", "a", delivered_interim_texts=(f"MEDIA:{first}.bak",)) == (
+        f"More.\n[[audio_as_voice]]\nMEDIA:{first}")
+
+
+def test_explicit_final_audio_still_controls_intentional_repeat(tmp_path):
+    path = audio(tmp_path)
+    tag = f"MEDIA:{path}"
+    hooks.record("a", path, "voice")
+    assert hooks.on_transform_llm_output(tag, "a", delivered_interim_texts=(tag,)) == tag + "\n[[audio_as_voice]]"
+
+
 @pytest.mark.parametrize("delivery,marker", [(True, "[[audio_as_voice]]\n"), ("file", "")])
 def test_existing_media_gets_missing_voice_marker_without_append(tmp_path, delivery, marker):
     path = audio(tmp_path)
