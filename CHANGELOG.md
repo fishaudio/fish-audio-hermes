@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- On hosts exposing `delivered_interim_texts`, do not automatically repeat an earlier voice bubble in a plain-text final reply. Use the host's synchronous per-turn snapshot, not the asynchronous interim observer; retain fallback for audio that was not emitted.
+
+- Keep explicit final-reply attachments unchanged instead of adding unlisted audio, which could repeat a voice clip already sent before a photo. Replies without `MEDIA:` tags still receive pending audio automatically; voice/file markers follow only the clips included in the final reply.
+
 ## 1.17.2 — 2026-12-05
 
 - If Hermes's environment lacks `httpx` or `websockets`, the plugin now says so by name when it loads.

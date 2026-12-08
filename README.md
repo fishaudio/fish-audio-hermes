@@ -138,7 +138,8 @@ Fish speech-to-text has no custom-vocabulary option; choose another STT provider
 
 Plain read-aloud uses Hermes's own `text_to_speech` tool, with Fish Audio as the provider. Include the
 `media_tag` that `fish_speak` returns in the reply to deliver its audio; the plugin also appends missing audio tags
-through its output hook. Plugin skills: `fish-audio:fish-audio-setup`, `fish-audio:fish-audio-expressive-speech`,
+through its output hook when the final reply has no `MEDIA:` tags. An explicit attachment list is kept as-is;
+include every clip intended for that bubble. Plugin skills: `fish-audio:fish-audio-setup`, `fish-audio:fish-audio-expressive-speech`,
 `fish-audio:fish-audio-voice-studio`, `fish-audio:fish-audio-long-form`, `fish-audio:fish-audio-translate-voice` (transcribe a clip,
 translate it and voice it again with one voice per speaker, as a voice-over with new subtitles) and
 `fish-audio:fish-audio-report-problem` (drafts a bug report and files it with `gh` only after you approve the draft).
@@ -503,6 +504,13 @@ self-hosted endpoints, Hermes 0.21.5 and plugin-host isolation also keep file tr
 
 The auto-append fallback is per session. Mid-turn context compression can drop that fallback;
 the model normally includes the returned `media_tag` itself.
+To send audio and a photo in separate bubbles, include each `MEDIA:` tag only in its own bubble.
+The final bubble's explicit tags prevent the hook from reattaching audio already sent in an interim bubble.
+When Hermes supplies `delivered_interim_texts` to the output hook, the fallback also skips clips
+already emitted in an earlier bubble of the current turn, including before a plain-text final reply.
+It still appends unsent clips when interim output is disabled, held or its callback fails.
+Older hosts without that hook field retain the tag-free fallback; the explicit final attachment
+selection above works on those hosts too. An explicitly repeated final audio tag remains intentional.
 
 Core gives plugins a `.mp3` path for plain `text_to_speech` and re-encodes it to Opus for voice bubbles
 ([upstream #133133](https://github.com/NousResearch/hermes-agent/issues/133133)). Core's text normaliser
