@@ -31,15 +31,56 @@ def test_missing_media_appended_once_and_consumed(tmp_path, delivery, marker):
 
 
 @pytest.mark.parametrize("delivery,marker", [(True, "[[audio_as_voice]]\n"), ("file", "")])
-def test_existing_media_dedup_and_voice_once(tmp_path, delivery, marker):
+def test_explicit_media_selects_clips_and_voice_once(tmp_path, delivery, marker):
     first, second = audio(tmp_path), audio(tmp_path, "second.ogg")
     hooks.record("a", first, delivery)
     hooks.record("a", second, delivery)
     text = f"{marker}MEDIA:{first}"
     result = hooks.on_transform_llm_output(text, "a")
-    assert result == text + f"\nMEDIA:{second}" and result.count("[[audio_as_voice]]") == (1 if marker else 0)
+    assert result is None  # An explicit attachment list must not acquire unlisted clips.
     hooks.record("a", first, delivery)
     assert hooks.on_transform_llm_output(text, "a") is None
+
+
+@pytest.mark.parametrize("platform", ["gui", "desktop", "telegram", ""])
+def test_final_photo_does_not_reappend_interim_audio(tmp_path, platform):
+    path = audio(tmp_path)
+    hooks.record("a", path, "voice")
+    # The model has already put MEDIA:<audio> in an interim bubble and ends with a photo.
+    final = f"MEDIA:{tmp_path / 'photo.png'}"
+    assert hooks.on_transform_llm_output(final, "a", platform=platform) is None
+    assert hooks.on_transform_llm_output("Next reply", "a", platform=platform) is None
+
+
+def test_explicit_voice_not_changed_by_unlisted_file(tmp_path):
+    voice, file = audio(tmp_path), audio(tmp_path, "download.wav")
+    hooks.record("a", voice, "voice")
+    hooks.record("a", file, "file")
+    final = f"MEDIA:{voice}"
+    assert hooks.on_transform_llm_output(final, "a") == final + "\n[[audio_as_voice]]"
+
+
+def test_no_explicit_media_still_delivers_all_pending_clips(tmp_path):
+    first, second = audio(tmp_path), audio(tmp_path, "second.ogg")
+    hooks.record("a", first, "voice")
+    hooks.record("a", second, "voice")
+    assert hooks.on_transform_llm_output("Listen.", "a") == (
+        f"Listen.\n[[audio_as_voice]]\nMEDIA:{first}\nMEDIA:{second}")
+
+
+def test_photo_then_voice_and_intentional_combined_reply(tmp_path):
+    path = audio(tmp_path)
+    photo = f"MEDIA:{tmp_path / 'photo.png'}"
+    for final in (f"MEDIA:{path}", f"{photo}\nMEDIA:{path}"):
+        hooks.record("a", path, "voice")
+        assert hooks.on_transform_llm_output(final, "a") == final + "\n[[audio_as_voice]]"
+
+
+def test_explicit_media_selection_does_not_consume_another_session(tmp_path):
+    path = audio(tmp_path)
+    hooks.record("a", path, "voice")
+    assert hooks.on_transform_llm_output("MEDIA:/photo.png", "b") is None
+    assert hooks.on_transform_llm_output("Listen.", "a") == f"Listen.\n[[audio_as_voice]]\nMEDIA:{path}"
 
 
 @pytest.mark.parametrize("delivery,marker", [(True, "[[audio_as_voice]]\n"), ("file", "")])

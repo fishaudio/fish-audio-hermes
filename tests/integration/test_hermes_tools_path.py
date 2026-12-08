@@ -39,6 +39,28 @@ def test_real_clone_delete_gate_fails_closed_without_human(installed_fish_home, 
     assert message and "approval" in message.lower() and modified is None
 
 
+@pytest.mark.parametrize("final_kind", ["photo", "audio", "combined"])
+def test_real_tool_respects_final_bubble_attachments(installed_fish_home, final_kind):
+    home, _, _ = installed_fish_home
+    from tools.registry import registry
+    from hermes_cli.plugins import invoke_hook
+    with respx.mock(assert_all_called=True) as mock:
+        mock.post(BASE + "/v1/tts").respond(content=b"OggSsynthetic-audio")
+        result = json.loads(registry.dispatch("fish_speak", {
+            "text": "Separate bubbles", "model": "s2.1-pro", "delivery": "voice"}, session_id="bubbles"))
+    assert result["success"], result
+    audio = f"MEDIA:{result['file_path']}"
+    photo = f"MEDIA:{home / 'photo.png'}"
+    final = {"photo": photo, "audio": audio, "combined": photo + "\n" + audio}[final_kind]
+    rewrites = invoke_hook("transform_llm_output", response_text=final, session_id="bubbles",
+                          platform="gui", turn_id="bubble-turn")
+    delivered = next((text for text in rewrites if isinstance(text, str) and text), final)
+    assert delivered == (photo if final_kind == "photo" else final + "\n[[audio_as_voice]]")
+    # Pending audio was consumed even when the final photo selected no audio.
+    assert all(text is None for text in invoke_hook(
+        "transform_llm_output", response_text="Next turn", session_id="bubbles", turn_id="next"))
+
+
 def test_real_pronunciation_delete_gates_fail_closed(installed_fish_home, monkeypatch):
     from hermes_cli.plugins import _dispatch_pre_tool_call_hooks
     monkeypatch.setattr("sys.stdin.isatty", lambda: False)
