@@ -16,6 +16,10 @@ Thanks for helping improve Fish Audio, a plugin for [Hermes Agent](https://githu
 - Keep each PR to one change, and include the commands you ran and their output.
 - Please don't change version numbers, create tags, or add a release heading to `CHANGELOG.md`. Maintainers cut releases. Notes under `## Unreleased` are welcome.
 - Desktop source changes must regenerate committed `desktop/plugin.js` with `npm --prefix devtools run build`; CI checks it with `npm --prefix devtools run check:bundle`.
+- For an offline v1 renderer check, run `node devtools/scripts/check-renderer.mjs /path/to/hermes/apps/desktop`
+  against a built Hermes Desktop tree with its Playwright dependencies and Chrome installed. An optional second
+  Desktop path supplies `node_modules` and `dist` when the first tree has only source. This loads the real route and
+  plugin bundle in headless Chrome with synthetic gateway responses and simulated audio.
 - Development setup, tests and repository rules are in [AGENTS.md](AGENTS.md).
 
 ## AI-assisted contributions

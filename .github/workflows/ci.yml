@@ -15,6 +15,8 @@ env:
   HERMES_CATALOG_SHA: 818c13be1dc4fd28987e1e881a9408224afd4535    # v0.21.6 = catalog requires_hermes floor; first release with the plugin streaming hook (#133723)
   HERMES_RELEASE_SHA: 71d34bad1045610252eda02ee79549436896e784    # v0.21.7, a fixed release target; weekly hermes-latest.yml tests the newest release and main
   HERMES_MAIN_SHA: 53bc70c5ee8544040cd9f0708d25c0f55276a44b       # fixed main snapshot, 2026-10-12; weekly hermes-latest.yml tests current main
+  HERMES_DESKTOP_V1_FLOOR_SHA: 750c82d8c6ea29fe0d431cd71d4baef86692eb64    # v1.0.0
+  HERMES_DESKTOP_V1_RELEASE_SHA: 2e0157dd930767521e3f9ed1a7f61a7b59a0576d  # v1.0.2
   HERMES_FORK_REPO: electricsheephq/evaOS-hermes-desktop-app-adapter
   HERMES_FORK_SHA: 8cfaaa8e91c18e6f21b25ff8b4e7f8e83ad92b8c        # evaos-runtime-es.12-v0.21.5-r34.15 = the managed fleet (PCS runtime manifest)
 
@@ -60,7 +62,14 @@ jobs:
         run: npm run check:bundle
       - name: Fetch the pinned Hermes Desktop SDKs and runtime loaders
         run: |
-          for pair in "floor $HERMES_UPSTREAM_REPO $HERMES_FLOOR_SHA" "catalog $HERMES_UPSTREAM_REPO $HERMES_CATALOG_SHA" "release $HERMES_UPSTREAM_REPO $HERMES_RELEASE_SHA" "main $HERMES_UPSTREAM_REPO $HERMES_MAIN_SHA" "fork $HERMES_FORK_REPO $HERMES_FORK_SHA"; do
+          for pair in \
+            "floor $HERMES_UPSTREAM_REPO $HERMES_FLOOR_SHA" \
+            "catalog $HERMES_UPSTREAM_REPO $HERMES_CATALOG_SHA" \
+            "release $HERMES_UPSTREAM_REPO $HERMES_RELEASE_SHA" \
+            "main $HERMES_UPSTREAM_REPO $HERMES_MAIN_SHA" \
+            "fork $HERMES_FORK_REPO $HERMES_FORK_SHA" \
+            "v1-floor $HERMES_UPSTREAM_REPO $HERMES_DESKTOP_V1_FLOOR_SHA" \
+            "v1-release $HERMES_UPSTREAM_REPO $HERMES_DESKTOP_V1_RELEASE_SHA"; do
             set -- $pair
             mkdir -p "pinned/$1"
             git -C "pinned/$1" init -q
