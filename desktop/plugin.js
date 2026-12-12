@@ -382,9 +382,10 @@ async function cloneVoice(files, meta, pin, deps, onProgress) {
 
 // src/desktop/create.tsx
 import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-var label = { display: "grid", fontSize: 12, gap: 6 };
+var label = { display: "grid", fontSize: 12, gap: 6, minWidth: 0 };
+var panel = { ...card, minWidth: 0, overflowWrap: "anywhere" };
 function CreateTab({ pin }) {
-  return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", padding: "0 24px" }, children: [
+  return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
     /* @__PURE__ */ jsx2(DesignCard, { pin }),
     /* @__PURE__ */ jsx2(CloneCard, { pin })
   ] });
@@ -443,7 +444,7 @@ function CloneCard({ pin }) {
     }
   };
   const ready = files.length > 0 && title.trim().length > 0 && consent && !busy;
-  return /* @__PURE__ */ jsxs2("section", { style: card, children: [
+  return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
     /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
     /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("cloneBody") }),
     /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
@@ -477,7 +478,7 @@ function CloneCard({ pin }) {
         /* @__PURE__ */ jsx2("span", { children: t("consent") })
       ] }),
       /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
-      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", gap: 10 }, children: [
+      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
         /* @__PURE__ */ jsx2(Button2, { disabled: !ready, loading: busy, onClick: () => void submit(), children: t("clone") }),
         status && /* @__PURE__ */ jsx2("span", { role: "status", style: { ...muted, fontSize: 12 }, children: typeof status === "string" ? status : t(status.key, ...status.args) })
       ] })
@@ -537,7 +538,7 @@ function DesignCard({ pin }) {
       if (samePin(currentPin(), pin)) setBusy(null);
     }
   };
-  return /* @__PURE__ */ jsxs2("section", { style: card, children: [
+  return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
     /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
     /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
     /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
@@ -1125,10 +1126,22 @@ function Frame({ children, profile, tabs }) {
       active = false;
     };
   }, [connectionId]);
-  return /* @__PURE__ */ jsxs5("div", { "data-fish-voices": "", style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0, width: "100%", overflowWrap: "anywhere" }, children: [
+  return /* @__PURE__ */ jsxs5("div", { "data-fish-voices": "", style: { containerType: "inline-size", display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0, maxWidth: 960, width: "100%", marginInline: "auto", overflowWrap: "anywhere" }, children: [
     /* @__PURE__ */ jsx5("style", { children: `
-        [data-fish-voices] > * { --fish-gutter: 24px }
-        [data-fish-voices] button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary) }
+        [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
+        [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
+        [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+        [data-fish-voices] .fish-preview:not(:focus-within) > span { display: none }
+        [data-fish-voices] .fish-actions button { min-height: 26px }
+        [data-fish-voices] .fish-actions button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary); white-space: normal; height: auto }
+        @container (max-width: 36rem) {
+          [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) }
+          [data-fish-voices] .fish-actions { grid-column: 1 / -1; justify-content: flex-end }
+        }
+        @container (max-width: 30rem) {
+          [data-fish-voices] .fish-tabs > div { width: 100%; display: flex; flex-wrap: wrap }
+          [data-fish-voices] .fish-tabs > div button { flex: 1 0 auto; min-height: 28px; line-height: 1.3; max-width: 100%; white-space: normal }
+        }
       ` }),
     /* @__PURE__ */ jsxs5("header", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: "16px var(--fish-gutter) 12px" }, children: [
       /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
@@ -1150,7 +1163,7 @@ function Frame({ children, profile, tabs }) {
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", alignItems: "center", gap: 8 }, children: [
+      /* @__PURE__ */ jsxs5("div", { className: "fish-tabs", children: [
         tabs,
         /* @__PURE__ */ jsxs5("span", { style: { ...muted, fontSize: 12, marginInlineStart: "auto", minWidth: 0, maxWidth: "100%" }, children: [
           /* @__PURE__ */ jsx5("bdi", { children: profile || "default" }),
@@ -1203,6 +1216,7 @@ function Body({ pin }) {
   const tabs = /* @__PURE__ */ jsx5(
     SegmentedControl,
     {
+      sizing: "content",
       onChange: (id) => $tab.set(id),
       options: ["library", "mine", "create", "account"].filter((id) => !operator || id !== "account" && id !== "mine").map((id) => ({ id, label: t(`tabs.${id}`) })),
       value: tab
@@ -1257,10 +1271,10 @@ function Library({ pin }) {
   });
   const list = favouritesOnly ? favourites.list : voices.data?.items;
   const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total);
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 12, padding: pad }, children: [
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
     /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsx5("div", { style: { width: 280 }, children: /* @__PURE__ */ jsx5(SearchField, { "aria-label": t("search"), onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
-      /* @__PURE__ */ jsx5("div", { style: { width: 160 }, children: /* @__PURE__ */ jsxs5(Select2, { onValueChange: setLanguage, value: language, children: [
+      /* @__PURE__ */ jsx5("div", { style: { flex: "1 1 190px", minWidth: 0 }, children: /* @__PURE__ */ jsx5(SearchField, { "aria-label": t("search"), variant: "box", escapeClears: true, onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
+      /* @__PURE__ */ jsx5("div", { style: { width: 160, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs5(Select2, { onValueChange: setLanguage, value: language, children: [
         /* @__PURE__ */ jsx5(SelectTrigger2, { "aria-label": t("language"), children: /* @__PURE__ */ jsx5(SelectValue2, {}) }),
         /* @__PURE__ */ jsxs5(SelectContent2, { children: [
           /* @__PURE__ */ jsx5(SelectItem2, { value: "any", children: t("anyLanguage") }),
@@ -1281,7 +1295,7 @@ function Library({ pin }) {
 function PreviewTextField({ pin }) {
   const t = usePluginI18n6(PLUGIN_ID);
   const text = useValue6($previewText)[agentKey(pin)] ?? "";
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 4, maxWidth: 560 }, children: [
+  return /* @__PURE__ */ jsxs5("div", { className: "fish-preview", style: { display: "grid", gap: 4 }, children: [
     /* @__PURE__ */ jsx5(
       Input3,
       {
@@ -1305,7 +1319,7 @@ var hasMore = (items, page, total) => {
 function Pager({ page, more, setPage }) {
   const t = usePluginI18n6(PLUGIN_ID);
   if (page <= 1 && !more) return null;
-  return /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", gap: 8, justifyContent: "flex-end" }, children: [
+  return /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }, children: [
     /* @__PURE__ */ jsx5(Button5, { disabled: page <= 1, onClick: () => setPage(page - 1), size: "xs", variant: "ghost", children: t("prev") }),
     /* @__PURE__ */ jsx5("span", { style: { ...muted, fontSize: 12 }, children: t("pageOf", page) }),
     /* @__PURE__ */ jsx5(Button5, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
@@ -1394,13 +1408,13 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
     return /* @__PURE__ */ jsxs5(
       "div",
       {
+        className: "fish-row",
         "data-fish-voice": voice.id,
         style: {
           alignItems: "center",
           borderTop: i ? "1px solid var(--ui-stroke-tertiary)" : 0,
           display: "grid",
           gap: 12,
-          gridTemplateColumns: "36px minmax(0, 1fr) auto",
           padding: "10px 12px"
         },
         children: [
@@ -1409,7 +1423,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
             /* @__PURE__ */ jsx5("div", { style: { fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsx5("bdi", { children: voice.title }) }),
             /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: parts })
           ] }),
-          /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", gap: 6 }, children: [
+          /* @__PURE__ */ jsxs5("div", { className: "fish-actions", style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6 }, children: [
             /* @__PURE__ */ jsxs5(
               Button5,
               {
@@ -1497,7 +1511,7 @@ function MyVoices({ pin }) {
   });
   const [target, setTarget] = useState4(null);
   const [editing, setEditing] = useState4(null);
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 12, padding: pad }, children: [
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
     /* @__PURE__ */ jsx5(PreviewTextField, { pin }),
     /* @__PURE__ */ jsx5(BilledNote, { text: billedNote }),
     voices.error ? /* @__PURE__ */ jsx5(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !voices.data ? /* @__PURE__ */ jsx5(Rows, { n: 3 }) : voices.data.items.length === 0 ? /* @__PURE__ */ jsx5(EmptyState, { description: t("mineEmptyHint"), title: t("mineEmpty") }) : /* @__PURE__ */ jsx5(VoiceList, { onDelete: setTarget, onEdit: setEditing, pin, voices: voices.data.items }),
@@ -1635,7 +1649,7 @@ function AccountTab({ pin }) {
   const data = account.data;
   if (!data) return /* @__PURE__ */ jsx5(Rows, { n: 2 });
   const plan = data.package;
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", maxWidth: 820, padding: pad }, children: [
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", maxWidth: 820, padding: pad }, children: [
     /* @__PURE__ */ jsxs5("div", { style: card, children: [
       /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12 }, children: t("apiCredit") }),
       /* @__PURE__ */ jsx5("div", { style: { color: data.low ? "var(--ui-orange)" : void 0, fontSize: 28, fontVariantNumeric: "tabular-nums", fontWeight: 600, margin: "4px 0 8px" }, children: t("usd", data.credit) }),
@@ -1644,7 +1658,7 @@ function AccountTab({ pin }) {
         /* @__PURE__ */ jsx5("div", { children: t("topUpsLine", data.cumulative_top_up) }),
         data.has_free_credit && /* @__PURE__ */ jsx5("div", { children: t("freeCredit") })
       ] }),
-      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", gap: 8, marginTop: 12 }, children: [
+      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }, children: [
         /* @__PURE__ */ jsx5(Button5, { onClick: () => open(data.links.top_up), children: t("topUp") }),
         /* @__PURE__ */ jsx5(Button5, { onClick: () => open(data.links.keys), variant: "ghost", children: t("apiKeys") })
       ] })

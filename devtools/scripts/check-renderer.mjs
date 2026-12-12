@@ -64,22 +64,55 @@ try {
   const pane = page.locator('[data-fish-voices]')
   const button = name => pane.getByRole('button', { name, exact: true })
   const click = name => button(name).first().click()
+  async function checkFit(name) {
+    for (const width of [352, 360, 480, 640, 1060]) {
+      await page.setViewportSize({ width, height: 800 })
+      const clipped = await pane.evaluate(root => {
+        const box = root.getBoundingClientRect()
+        return [root.lastElementChild, ...root.querySelectorAll('button, input, textarea')].filter(el => {
+          const rect = el.getBoundingClientRect()
+          return rect.width && (rect.left < box.left - 1 || rect.right > box.right + 1 ||
+            (!el.matches('input, textarea') && el.scrollWidth > el.clientWidth + 1))
+        }).map(el => el.innerText.slice(0, 80))
+      })
+      assert.deepEqual(clipped, [], name + ' clipped at ' + width + 'px: ' + clipped.join(', '))
+    }
+  }
   await open('missing')
   await button('Open Plugins').waitFor()
   await open('keyless')
   await button('Enter API key').waitFor()
   await open('')
+  await page.setViewportSize({ width: 352, height: 800 })
+  await button('Voice settings').focus()
+  await page.keyboard.press('Tab')
+  assert.equal(await button('Library').evaluate(el => el === document.activeElement), true)
   await click('Use')
   await button('Saved for Fish').waitFor()
   assert.equal(await button('In use').count(), 0)
+  await checkFit('Library')
+  await page.setViewportSize({ width: 360, height: 800 })
+  await button('Create').press('Enter')
+  await pane.getByRole('textbox', { name: 'Design a voice' }).waitFor()
+  await checkFit('Create')
   await click('Voice settings')
   await click('Use Fish for speech')
+  await checkFit('Settings')
   await click('Confirm')
   await button('Use Fish for speech').waitFor({ state: 'hidden' })
   await click('Library')
   await button('In use').waitFor()
+  for (const locale of ['en', 'de', 'ar']) {
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme })
+      await open('locale=' + locale)
+      await pane.locator('[data-fish-voice]').first().waitFor()
+      assert.equal(await page.locator('html').getAttribute('data-hermes-mode'), colorScheme)
+      await checkFit(locale + ' ' + colorScheme)
+    }
+  }
   assert.deepEqual(errors, [])
-  console.log('Desktop renderer passed setup and selection.')
+  console.log('Desktop renderer passed setup, selection and pane widths.')
 } finally {
   await browser.close()
 }

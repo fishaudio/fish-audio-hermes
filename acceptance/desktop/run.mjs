@@ -315,6 +315,45 @@ async function keyEntryRow(s, theme) {
   hostctl('clear-key'); await waitGateway(); await c.sleep(3000)
 }
 
+// The redesigned shell can dock Voices beside a chat. Constrain only this route, even in a wide window.
+async function splitRow(s, pane, theme) {
+  const evidence = [], metrics = {}
+  const width = await pane.evaluate(root => {
+    const previous = root.style.width
+    root.style.width = '360px'
+    return previous
+  })
+  try {
+    for (const tab of ['Library', 'Create']) {
+      await pane.getByRole('button', { name: tab, exact: true }).click({ timeout: 5000 })
+      await (tab === 'Library' ? pane.locator('[data-fish-voice]').first() : pane.getByText('Design a voice', { exact: true }))
+        .waitFor({ state: 'visible', timeout: 10000 })
+      metrics[tab] = await pane.evaluate(root => {
+        const bounds = root.getBoundingClientRect()
+        const controls = [...root.querySelectorAll('button, input, textarea')].filter(el => el.getClientRects().length)
+        const clipped = controls.filter(el => {
+          const box = el.getBoundingClientRect()
+          return box.left < bounds.left - 1 || box.right > bounds.right + 1 ||
+            (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1)
+        })
+        const tabs = [...root.querySelectorAll('header button')].filter(el => el.getClientRects().length)
+          .map(el => el.innerText.replace(/\s+/g, ' ').trim())
+        const missing = ['Library', 'My voices', 'Create', 'Account', 'Voice settings'].filter(name => !tabs.includes(name))
+        return { width: root.clientWidth, overflow: root.lastElementChild.scrollWidth - root.lastElementChild.clientWidth,
+          controls: controls.length, clipped: clipped.length, missing }
+      })
+      evidence.push(await c.shot(s, shotPath('B-SPLIT', theme, tab.toLowerCase())))
+    }
+    const fits = Object.values(metrics).every(m => m.width === 360 && m.overflow <= 1 && !m.clipped && !m.missing.length)
+    row('B-SPLIT', fits ? 'pass' : 'fail', `Library and Create at 360 px: ${JSON.stringify(metrics)}`, { theme, evidence, metrics })
+  } catch (e) {
+    row('B-SPLIT', 'fail', e.message.split('\n')[0], { theme, evidence, metrics })
+  } finally {
+    await pane.evaluate((root, previous) => { root.style.width = previous }, width)
+    await pane.getByRole('button', { name: 'Library', exact: true }).click({ timeout: 5000 })
+  }
+}
+
 async function voiceSetupRow(s, pane, theme) {
   const metrics = {}
   try {
@@ -413,9 +452,12 @@ async function libraryRows(s, theme, account) {
     const r = row('B-LIB-1', count ? 'pass' : 'fail', `Library lists ${count} voices`, { theme })
     r.metrics = { voices: count, chip }; r.evidence.push(await c.shot(s, shotPath('B-LIB-1', theme)))
   }
-  if (H === 'upstream' && want('B-VOICE-SETUP')) {
-    if (!scoped) row('B-VOICE-SETUP', 'fail', 'Voices page not found', { theme })
-    else await voiceSetupRow(s, pane, theme)
+  if (H === 'upstream') {
+    for (const [id, check] of [['B-SPLIT', splitRow], ['B-VOICE-SETUP', voiceSetupRow]]) {
+      if (!want(id)) continue
+      if (!scoped) row(id, 'fail', 'Voices page not found', { theme })
+      else await check(s, pane, theme)
+    }
   }
   // B-LIB-5 tests 1.13.0 Desktop UI; evaOS loads the older Desktop half bundled in its app, so it runs on upstream only.
   const lib5 = want('B-LIB-5') && H === 'upstream'
@@ -623,7 +665,7 @@ async function main() {
     await guard(`key entry ${theme}`, () => keyEntryRow(s, theme))
   }
   const needLibrary = ['B-LIB-1', 'B-LIB-2', 'B-LIB-3', 'B-LIB-4', 'B-LIB-5'].some(want) ||
-    (H === 'upstream' && want('B-VOICE-SETUP'))
+    (H === 'upstream' && (want('B-SPLIT') || want('B-VOICE-SETUP')))
   const needSwitch = H === 'upstream' && want('B-VOICE-SWITCH')
   const needReal = needLibrary || needSwitch || ['B-MINE-EDIT', 'B-SET-1', 'B-CONV-1', 'B-CONV-2', 'B-CONV-3', 'B-CONV-3L', 'B-CONV-4', 'B-CONV-5', 'B-DICT-1', 'B-EVAOS-CONV-1'].some(want)
   if (needReal) {
