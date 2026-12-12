@@ -86,3 +86,12 @@ Release-script consumption remains external to this public repository.
 
 Reports prove named host builds through real entry points in a throwaway profile.
 They do not prove packaged/signed apps, customers, broker/relay or Intel hardware.
+
+### Diagnosing a clipped voice reply
+
+In a synthetic Chained conversation, stream “Meet me” and finish with “Meet me at noon.”
+Repeat with a stable assistant message ID and with a different ID on the final message.
+Compare the final text, the text handed to the speech provider, and the audio played.
+If the suffix never reaches the provider after an ID change, record the host version and
+IDs against [Hermes #129305](https://github.com/NousResearch/hermes-agent/issues/129305).
+If both requests include the suffix, check the Fish stream and playback separately.

@@ -1,9 +1,10 @@
 // Fail if devtools/src/desktop imports a name from '@hermes/plugin-sdk' that a pinned Hermes Desktop SDK does not export.
 // A missing named export is an ESM link error that would stop the whole plugin from loading on that build.
 // Usage: node devtools/scripts/check-sdk-exports.mjs <path/to/apps/desktop/src/sdk/index.ts> [...more]
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { dirname, join, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
 
 const sdkFiles = process.argv.slice(2)
 if (!sdkFiles.length) {
@@ -37,23 +38,29 @@ for (const file of walk(fileURLToPath(new URL('../src/desktop', import.meta.url)
   }
 }
 
-function exportedNames(src) {
-  const names = new Set()
-  for (const m of src.matchAll(/export\s+(?:declare\s+)?(?:async\s+)?(?:const|let|var|function\*?|class)\s+([A-Za-z_$][\w$]*)/g)) names.add(m[1])
-  for (const m of src.matchAll(/export\s*\{([^}]*)\}/g)) {
-    for (const part of m[1].split(',')) {
-      const piece = part.trim().replace(/^type\s+/, '')
-      if (!piece || part.trim().startsWith('type ')) continue
-      const alias = piece.split(/\s+as\s+/)
-      names.add((alias[1] ?? alias[0]).trim())
-    }
-  }
-  return names
+// Link the SDK in memory so local export * chains, aliases, cycles and erased TypeScript
+// types follow the same rules as the plugin build. CI checks out only sdk/ and contrib/.
+async function exportedNames(file) {
+  const entry = realpathSync(file)
+  const root = dirname(entry) + sep
+  const { metafile } = await build({
+    entryPoints: [entry], bundle: true, format: 'esm', metafile: true, write: false,
+    packages: 'external', tsconfigRaw: '{}', // Don't resolve Hermes's @/ aliases into the app.
+    plugins: [{
+      name: 'sdk-only',
+      setup(builder) {
+        builder.onResolve({ filter: /^\.\.?\// }, ({ path, resolveDir }) => {
+          if (!resolve(resolveDir, path).startsWith(root)) return { external: true }
+        })
+      }
+    }]
+  })
+  return new Set(Object.values(metafile.outputs)[0].exports)
 }
 
 let failed = false
 for (const file of sdkFiles) {
-  const exported = exportedNames(readFileSync(file, 'utf8'))
+  const exported = await exportedNames(file)
   const missing = [...used].filter(name => !exported.has(name))
   if (missing.length) {
     failed = true

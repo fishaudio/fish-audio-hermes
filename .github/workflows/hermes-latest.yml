@@ -49,6 +49,15 @@ jobs:
       - name: Tests inside a real Hermes install (unit + loader integration)
         env: {HERMES_HOME: "${{ runner.temp }}/hermes-home", FISH_AUDIO_HERMES_INTEGRATION: "1"}
         run: cd plugin && ../hermes/.venv/bin/python -m pytest -q
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Check Desktop SDK and runtime loader against current Hermes
+        working-directory: plugin/devtools
+        run: |
+          npm ci
+          node scripts/check-sdk-exports.mjs ../../hermes/apps/desktop/src/sdk/index.ts
+          node scripts/check-loader-scan.mjs ../../hermes/apps/desktop/src/contrib/runtime-loader.ts
   report:
     needs: [resolve, test]
     if: ${{ always() && (needs.resolve.result == 'failure' || needs.test.result == 'failure') }}
