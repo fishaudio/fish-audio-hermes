@@ -399,13 +399,15 @@ p.write_text(yaml.safe_dump(c))`, cfg], { env: buildEnv() })
     await openVoices(s)
     await button('Library').click()
     await pane.getByText('Edge', { exact: true }).first().waitFor()
+    const switchSpeech = button('Use Fish for speech')
+    await switchSpeech.waitFor({ state: 'visible', timeout: 5000 })
     const pick = button('Use').first()
     const { id, title } = await pick.evaluate(el => {
       const entry = el.closest('[data-fish-voice]')
       return { id: entry.dataset.fishVoice, title: entry.querySelector('bdi').textContent }
     })
     await pick.click()
-    await s.page.getByText(`Saved ${title} for Fish Audio. Edge still speaks replies. Switch to Fish Audio in Voice settings.`,
+    await s.page.getByText(`Saved ${title} for Fish Audio. Edge still speaks replies.`,
       { exact: true }).first().waitFor({ timeout: 20000 })
     const saved = await read()
     const marked = name => button(name).evaluate(el => el.closest('[data-fish-voice]').dataset.fishVoice)
@@ -414,17 +416,16 @@ p.write_text(yaml.safe_dump(c))`, cfg], { env: buildEnv() })
       throw Error('The saved marker and the gateway provider disagree')
     }
     evidence.push(await c.shot(s, shotPath('B-VOICE-SWITCH', theme, 'saved')))
-    await button('Voice settings').click()
-    await button('Use Fish for speech').click()
+    await switchSpeech.click()
     await button('Confirm').click()
-    await button('Use Fish for speech').waitFor({ state: 'hidden', timeout: 15000 })
-    await button('Library').click()
+    await button('In use').waitFor({ state: 'visible', timeout: 15000 })
+    await switchSpeech.waitFor({ state: 'hidden', timeout: 5000 })
     const active = await read()
     if (await marked('In use') !== id || active.voice !== id || !active.fish_tts || active.stt !== initial.stt) {
       throw Error('Speech and dictation did not match the confirmed change')
     }
     evidence.push(await c.shot(s, shotPath('B-VOICE-SWITCH', theme, 'active')))
-    row('B-VOICE-SWITCH', 'pass', 'Toast and saved row agree with Edge. Confirmed speech switch activates only Fish speech.', { theme, evidence })
+    row('B-VOICE-SWITCH', 'pass', 'Edge remains active until confirmation in the Library. Only speech switches to Fish.', { theme, evidence })
   } catch (error) {
     row('B-VOICE-SWITCH', 'fail', error.message.split('\n')[0], { theme, evidence })
   } finally {

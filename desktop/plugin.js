@@ -1075,36 +1075,46 @@ function ProviderSummary({ pin, setup, expanded }) {
     if (provider === "gpt-live") return "GPT-Live";
     return providerName(provider);
   };
+  const providerControl = (service) => {
+    if (setup[`${service}_managed`]) {
+      return /* @__PURE__ */ jsx4("span", { style: muted, children: expanded ? t("settings.managed") : t("useProviderByOperator", display(setup.tts)) });
+    }
+    if (setup[`fish_${service}`] || setup[service] === "disabled") return null;
+    return /* @__PURE__ */ jsx4(
+      Button4,
+      {
+        disabled: !!pending,
+        size: expanded ? "xs" : "sm",
+        variant: expanded ? "secondary" : "default",
+        onClick: () => {
+          setError(null);
+          setPending({ service, previous: setup[service] });
+        },
+        children: t(service === "tts" ? "selectSpeech" : "selectDictation")
+      }
+    );
+  };
   const item = (key, title) => {
-    const managed = key !== "mode" && setup[`${key}_managed`];
     const fish = key !== "mode" && setup[`fish_${key}`];
     return /* @__PURE__ */ jsxs4("div", { style: { display: "grid", alignContent: "start", justifyItems: "start", gap: 4 }, children: [
       /* @__PURE__ */ jsx4("span", { style: muted, children: title }),
       /* @__PURE__ */ jsx4("strong", { style: { fontWeight: 550 }, children: /* @__PURE__ */ jsx4("bdi", { children: fish ? "Fish Audio" : display(setup[key]) }) }),
-      expanded && (managed ? /* @__PURE__ */ jsx4("span", { style: muted, children: t("settings.managed") }) : key === "mode" ? /* @__PURE__ */ jsx4(Button4, { size: "xs", variant: "secondary", onClick: () => openSettings(pin, "voice"), children: t("hermesVoice") }) : !fish && setup[key] !== "disabled" && /* @__PURE__ */ jsx4(
-        Button4,
-        {
-          disabled: !!pending,
-          size: "xs",
-          variant: "secondary",
-          onClick: () => {
-            setError(null);
-            setPending({ service: key, previous: setup[key] });
-          },
-          children: t(key === "tts" ? "selectSpeech" : "selectDictation")
-        }
-      ))
+      expanded && (key === "mode" ? /* @__PURE__ */ jsx4(Button4, { size: "xs", variant: "secondary", onClick: () => openSettings(pin, "voice"), children: t("hermesVoice") }) : providerControl(key))
     ] });
   };
+  const shortcut = !expanded && !pending && !setup.fish_tts && providerControl("tts");
   return /* @__PURE__ */ jsxs4("section", { "aria-label": t("voiceSettings"), style: { ...card, padding: "12px 14px", margin: "0 var(--fish-gutter) 16px", fontSize: 12 }, children: [
     /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, " + (expanded ? 196 : 92) + "px), 1fr))" }, children: [
       item("tts", t("speech")),
       item("stt", t("dictation")),
       item("mode", t("conversation"))
     ] }),
-    !expanded && !setup.fish_tts && setup.voice && /* @__PURE__ */ jsx4("p", { style: { ...muted, margin: "8px 0 0" }, children: t(setup.tts_managed ? "useProviderByOperator" : "switchSpeech", display(setup.tts)) }),
-    expanded && setup.mode === "gpt-live" && /* @__PURE__ */ jsx4("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
-    expanded && pending && /* @__PURE__ */ jsxs4("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
+    shortcut && /* @__PURE__ */ jsxs4("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 }, children: [
+      shortcut,
+      setup.voice && !setup.tts_managed && /* @__PURE__ */ jsx4("span", { style: muted, children: t("switchSpeech", display(setup.tts)) })
+    ] }),
+    (expanded || pending) && setup.mode === "gpt-live" && /* @__PURE__ */ jsx4("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
+    pending && /* @__PURE__ */ jsxs4("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
       /* @__PURE__ */ jsxs4("p", { style: { margin: "0 0 8px" }, children: [
         t(pending.service === "tts" ? "replaceSpeech" : "replaceDictation", display(pending.previous), pin.profile),
         available && available.account && /* @__PURE__ */ jsxs4(Fragment3, { children: [
@@ -1117,7 +1127,7 @@ function ProviderSummary({ pin, setup, expanded }) {
         /* @__PURE__ */ jsx4(Button4, { disabled: busy, size: "xs", variant: "ghost", onClick: () => setPending(null), children: t("cancel") })
       ] })
     ] }),
-    expanded && error != null && /* @__PURE__ */ jsx4("p", { role: "alert", children: error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error) })
+    error != null && /* @__PURE__ */ jsx4("p", { role: "alert", children: error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error) })
   ] });
 }
 
@@ -1276,7 +1286,7 @@ function Body({ pin }) {
   );
   useEffect3(() => () => releasePlayback(), [tab]);
   return /* @__PURE__ */ jsxs5(Frame, { profile: pin.profile, tabs, children: [
-    available && available.setup && (tab === "library" || tab === "setup") && /* @__PURE__ */ jsx5(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
+    available && available.setup && (tab === "library" || tab === "mine" || tab === "setup") && /* @__PURE__ */ jsx5(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
     tab === "setup" && /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx5(SettingsPage, { embedded: true }) }),
     tab === "library" && /* @__PURE__ */ jsx5(Library, { pin }),
     tab === "mine" && /* @__PURE__ */ jsx5(MyVoices, { pin }),
@@ -1785,7 +1795,7 @@ var en = {
   switchAgent: "Select the same agent and machine in the chat and the sidebar to manage voices.",
   savedForFish: "Saved for Fish",
   savedVoice: (title) => `Saved ${title} for Fish Audio.`,
-  switchSpeech: (provider) => `${provider} still speaks replies. Switch to Fish Audio in Voice settings.`,
+  switchSpeech: (provider) => `${provider} still speaks replies.`,
   replay: "Replay",
   replayVoice: (title) => `Replay ${title} from cache`,
   playbackFailed: "Couldn\u2019t play this sample. Check your audio output and try again.",
@@ -2026,7 +2036,7 @@ var zh = {
   switchAgent: "\u8981\u7BA1\u7406\u58F0\u97F3\uFF0C\u8BF7\u5728\u804A\u5929\u548C\u4FA7\u8FB9\u680F\u4E2D\u9009\u62E9\u540C\u4E00\u4E2A\u667A\u80FD\u4F53\u548C\u8BBE\u5907\u3002",
   savedForFish: "\u5DF2\u4E3A Fish \u4FDD\u5B58",
   savedVoice: (title) => `\u5DF2\u4E3A Fish Audio \u4FDD\u5B58 ${title}\u3002`,
-  switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002\u8BF7\u5728\u8BED\u97F3\u8BBE\u7F6E\u4E2D\u5207\u6362\u5230 Fish Audio\u3002`,
+  switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002`,
   replay: "\u91CD\u64AD",
   replayVoice: (title) => `\u4ECE\u7F13\u5B58\u91CD\u64AD ${title}`,
   playbackFailed: "\u65E0\u6CD5\u64AD\u653E\u8BE5\u793A\u4F8B\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u8F93\u51FA\u540E\u91CD\u8BD5\u3002",
@@ -2262,7 +2272,7 @@ var zhHant = {
   switchAgent: "\u82E5\u8981\u7BA1\u7406\u8072\u97F3\uFF0C\u8ACB\u5728\u804A\u5929\u8207\u5074\u908A\u6B04\u4E2D\u9078\u64C7\u76F8\u540C\u7684\u4EE3\u7406\u7A0B\u5F0F\u8207\u88DD\u7F6E\u3002",
   savedForFish: "\u5DF2\u70BA Fish \u5132\u5B58",
   savedVoice: (title) => `\u5DF2\u70BA Fish Audio \u5132\u5B58 ${title}\u3002`,
-  switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002\u8ACB\u5728\u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u5207\u63DB\u81F3 Fish Audio\u3002`,
+  switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002`,
   replay: "\u91CD\u64AD",
   replayVoice: (title) => `\u5F9E\u5FEB\u53D6\u91CD\u64AD ${title}`,
   playbackFailed: "\u7121\u6CD5\u64AD\u653E\u6B64\u7BC4\u4F8B\u3002\u8ACB\u6AA2\u67E5\u97F3\u8A0A\u8F38\u51FA\u4E26\u91CD\u8A66\u3002",
@@ -2498,7 +2508,7 @@ var ja = {
   switchAgent: "\u97F3\u58F0\u3092\u7BA1\u7406\u3059\u308B\u306B\u306F\u3001\u30C1\u30E3\u30C3\u30C8\u3068\u30B5\u30A4\u30C9\u30D0\u30FC\u3067\u540C\u3058\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u3068\u30DE\u30B7\u30F3\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   savedForFish: "Fish \u7528\u306B\u4FDD\u5B58\u6E08\u307F",
   savedVoice: (title) => `\u300C${title}\u300D\u3092 Fish Audio \u7528\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002`,
-  switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002\u97F3\u58F0\u8A2D\u5B9A\u3067 Fish Audio \u306B\u5207\u308A\u66FF\u3048\u3066\u304F\u3060\u3055\u3044\u3002`,
+  switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002`,
   replay: "\u518D\u751F",
   replayVoice: (title) => `\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u300C${title}\u300D\u3092\u518D\u751F`,
   playbackFailed: "\u30B5\u30F3\u30D7\u30EB\u3092\u518D\u751F\u3067\u304D\u307E\u305B\u3093\u3002\u97F3\u58F0\u51FA\u529B\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
@@ -2736,7 +2746,7 @@ var ar = {
   switchAgent: "\u0644\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0623\u0635\u0648\u0627\u062A\u060C \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0643\u064A\u0644 \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u0646\u0641\u0633\u064A\u0647\u0645\u0627 \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0648\u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u062C\u0627\u0646\u0628\u064A.",
   savedForFish: "\u0645\u062D\u0641\u0648\u0638 \u0644\u0640 Fish",
   savedVoice: (title) => `\u062D\u064F\u0641\u0638 ${isolate(title)} \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0647 \u0645\u0639 Fish Audio.`,
-  switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F. \u0627\u062E\u062A\u0631 Fish Audio \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0635\u0648\u062A.`,
+  switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F.`,
   replay: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
   replayVoice: (title) => `\u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 ${isolate(title)} \u0645\u0646 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0645\u0624\u0642\u062A\u0629`,
   playbackFailed: "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629. \u062A\u062D\u0642\u0651\u0642 \u0645\u0646 \u0645\u062E\u0631\u062C \u0627\u0644\u0635\u0648\u062A \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
@@ -2972,7 +2982,7 @@ var ru = {
   switchAgent: "\u0427\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0433\u043E\u043B\u043E\u0441\u0430\u043C\u0438, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0434\u043D\u043E\u0433\u043E \u0438 \u0442\u043E\u0433\u043E \u0436\u0435 \u0430\u0433\u0435\u043D\u0442\u0430 \u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0447\u0430\u0442\u0435 \u0438 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438.",
   savedForFish: "\u0414\u043B\u044F Fish",
   savedVoice: (title) => `\u0413\u043E\u043B\u043E\u0441 ${title} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0434\u043B\u044F Fish Audio.`,
-  switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 Fish Audio \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0433\u043E\u043B\u043E\u0441\u0430.`,
+  switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}.`,
   replay: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
   replayVoice: (title) => `\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 ${title} \u0438\u0437 \u043A\u0435\u0448\u0430`,
   playbackFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u043E\u0431\u0440\u0430\u0437\u0435\u0446. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0443\u0434\u0438\u043E\u0432\u044B\u0445\u043E\u0434 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
@@ -3208,7 +3218,7 @@ var fr = {
   switchAgent: "S\xE9lectionnez le m\xEAme agent et la m\xEAme machine dans le chat et la barre lat\xE9rale pour g\xE9rer les voix.",
   savedForFish: "Pour Fish",
   savedVoice: (title) => `Voix ${title} enregistr\xE9e pour Fish Audio.`,
-  switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses. Choisissez Fish Audio dans les r\xE9glages vocaux.`,
+  switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses.`,
   replay: "R\xE9\xE9couter",
   replayVoice: (title) => `R\xE9\xE9couter ${title} depuis le cache`,
   playbackFailed: "Lecture impossible. V\xE9rifiez votre sortie audio et r\xE9essayez.",
@@ -3444,7 +3454,7 @@ var de = {
   switchAgent: "W\xE4hle im Chat und in der Seitenleiste denselben Agenten auf demselben Ger\xE4t aus.",
   savedForFish: "F\xFCr Fish gespeichert",
   savedVoice: (title) => `${title} f\xFCr Fish Audio gespeichert.`,
-  switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten. Wechsle in den Spracheinstellungen zu Fish Audio.`,
+  switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten.`,
   replay: "Erneut abspielen",
   replayVoice: (title) => `${title} aus dem Cache abspielen`,
   playbackFailed: "Die Wiedergabe ist fehlgeschlagen. Pr\xFCfe die Audioausgabe und versuche es erneut.",
@@ -3680,7 +3690,7 @@ var es = {
   switchAgent: "Elige el mismo agente y equipo en el chat y la barra lateral para gestionar las voces.",
   savedForFish: "Guardada para Fish",
   savedVoice: (title) => `Se guard\xF3 ${title} para Fish Audio.`,
-  switchSpeech: (provider) => `${provider} sigue leyendo las respuestas. Cambia a Fish Audio en Ajustes de voz.`,
+  switchSpeech: (provider) => `${provider} sigue leyendo las respuestas.`,
   replay: "Reproducir de nuevo",
   replayVoice: (title) => `Reproducir ${title} desde la cach\xE9`,
   playbackFailed: "No se pudo reproducir la muestra. Comprueba la salida de audio y vuelve a intentarlo.",

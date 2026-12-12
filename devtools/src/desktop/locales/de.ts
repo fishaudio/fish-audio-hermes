@@ -34,7 +34,7 @@ export const de = {
   switchAgent: 'Wähle im Chat und in der Seitenleiste denselben Agenten auf demselben Gerät aus.',
   savedForFish: 'Für Fish gespeichert',
   savedVoice: (title: string) => `${title} für Fish Audio gespeichert.`,
-  switchSpeech: (provider: string) => `${provider} spricht weiterhin die Antworten. Wechsle in den Spracheinstellungen zu Fish Audio.`,
+  switchSpeech: (provider: string) => `${provider} spricht weiterhin die Antworten.`,
   replay: 'Erneut abspielen',
   replayVoice: (title: string) => `${title} aus dem Cache abspielen`,
   playbackFailed: 'Die Wiedergabe ist fehlgeschlagen. Prüfe die Audioausgabe und versuche es erneut.',

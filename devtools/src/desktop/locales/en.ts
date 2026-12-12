@@ -34,7 +34,7 @@ export const en = {
   switchAgent: 'Select the same agent and machine in the chat and the sidebar to manage voices.',
   savedForFish: 'Saved for Fish',
   savedVoice: (title: string) => `Saved ${title} for Fish Audio.`,
-  switchSpeech: (provider: string) => `${provider} still speaks replies. Switch to Fish Audio in Voice settings.`,
+  switchSpeech: (provider: string) => `${provider} still speaks replies.`,
   replay: 'Replay',
   replayVoice: (title: string) => `Replay ${title} from cache`,
   playbackFailed: 'Couldn’t play this sample. Check your audio output and try again.',

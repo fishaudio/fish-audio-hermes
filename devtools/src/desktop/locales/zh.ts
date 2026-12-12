@@ -34,7 +34,7 @@ export const zh = {
   switchAgent: '要管理声音，请在聊天和侧边栏中选择同一个智能体和设备。',
   savedForFish: '已为 Fish 保存',
   savedVoice: (title: string) => `已为 Fish Audio 保存 ${title}。`,
-  switchSpeech: (provider: string) => `回复仍由 ${provider} 朗读。请在语音设置中切换到 Fish Audio。`,
+  switchSpeech: (provider: string) => `回复仍由 ${provider} 朗读。`,
   replay: '重播',
   replayVoice: (title: string) => `从缓存重播 ${title}`,
   playbackFailed: '无法播放该示例。请检查音频输出后重试。',

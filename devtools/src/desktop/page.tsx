@@ -233,7 +233,7 @@ function Body({ pin }: { pin: AgentPin }) {
   useEffect(() => () => releasePlayback(), [tab])
   return (
     <Frame profile={pin.profile} tabs={tabs}>
-      {available && available.setup && (tab === 'library' || tab === 'setup') &&
+      {available && available.setup && (tab === 'library' || tab === 'mine' || tab === 'setup') &&
         <ProviderSummary key={tab} pin={pin} setup={available.setup} expanded={tab === 'setup'} />}
       {tab === 'setup' && <div style={{ padding: pad }}><SettingsPage embedded /></div>}
       {tab === 'library' && <Library pin={pin} />}

@@ -421,17 +421,21 @@ test('B-VOICE-SWITCH checks the toast, saved provider and active row and always 
   try {
     fs.mkdirSync(home)
     fs.writeFileSync(cfg, original)
-    for (const fault of ['none', 'toast', 'provider', 'marker', 'dictation']) {
+    for (const fault of ['none', 'missing switch', 'toast', 'provider', 'marker', 'dictation']) {
       const rows = []
       let setup = { tts: 'edge', stt: 'local', fish_tts: false }
       const locator = name => ({
         first: () => locator(name), count: async () => 0,
         click: async () => {
+          if (name === 'Voice settings') throw Error('The switch must be available directly in the Library')
           if (name === 'Use') setup = { ...setup, voice: 'a', tts: fault === 'provider' ? 'other' : 'edge' }
           if (name === 'Confirm') setup = { ...setup, tts: 'fish-audio', fish_tts: true, stt: fault === 'dictation' ? 'fish-audio' : 'local' }
         },
         evaluate: async () => name === 'Use' ? { id: 'a', title: 'Clara' } : name === 'In use' && fault === 'marker' ? 'b' : 'a',
-        waitFor: async () => { if (fault === 'toast' && name.startsWith('Saved Clara')) throw Error('toast missing') }
+        waitFor: async ({ state } = {}) => {
+          if (fault === 'toast' && name.startsWith('Saved Clara')) throw Error('toast missing')
+          if (name === 'Use Fish for speech' && state === 'visible' && fault === 'missing switch') throw Error('switch missing')
+        }
       })
       const pane = { first: () => pane, getByText: locator, getByRole: (_, {name}) => locator(name) }
       const page = { locator: () => pane, getByText: locator }

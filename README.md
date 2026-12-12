@@ -192,9 +192,10 @@ The v1 screenshots use example voices and a simulated account.
 1. Check the agent and machine in **Voices**. Choose **Use** on a voice. If no provider was explicitly
    selected, this also selects Fish for speech. An existing provider stays in place.
 2. **In use** means Fish is selected for speech and the row matches the configured voice.
-   **Saved for Fish** means another provider still speaks replies. Open **Voice settings**, select
-   **Use Fish for speech**, review the agent and provider, then choose **Confirm**.
-3. If you also want Fish to transcribe microphone input, confirm **Use Fish for dictation** separately.
+   **Saved for Fish** means another provider still speaks replies. At the top of **Library** or
+   **My voices**, choose **Use Fish for speech**, review the agent and provider, then choose **Confirm**.
+   You can also switch before picking a voice.
+3. If you also want Fish to transcribe microphone input, open **Voice settings** and confirm **Use Fish for dictation**.
    This leaves disabled dictation off. Operator-managed settings stay locked.
 4. For voice conversations, check **Hermes voice settings**. **Chained** uses the speech and transcription
    providers. GPT-Live uses its own voice. A Fish preview tests only the sample. To check ordinary playback,
@@ -436,7 +437,7 @@ the wallet that users can't see.
   after the clone, or by the next upload once idle for 15 minutes. With a key set, Desktop reads your Fish
   wallet when an agent is selected and about every five minutes, for the status-bar credit; favourites stay in
   Desktop's plugin storage on that computer, and fetched previews stay in the window's memory until it closes.
-- In **Voice settings**, each confirmed provider switch changes only speech or only dictation for that profile.
+- In **Voices**, each confirmed provider switch changes only speech or only dictation for that profile.
   Future text or audio sent to Fish may incur charges.
 
 ## Compatibility

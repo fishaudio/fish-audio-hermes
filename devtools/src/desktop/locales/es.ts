@@ -34,7 +34,7 @@ export const es = {
   switchAgent: 'Elige el mismo agente y equipo en el chat y la barra lateral para gestionar las voces.',
   savedForFish: 'Guardada para Fish',
   savedVoice: (title: string) => `Se guardó ${title} para Fish Audio.`,
-  switchSpeech: (provider: string) => `${provider} sigue leyendo las respuestas. Cambia a Fish Audio en Ajustes de voz.`,
+  switchSpeech: (provider: string) => `${provider} sigue leyendo las respuestas.`,
   replay: 'Reproducir de nuevo',
   replayVoice: (title: string) => `Reproducir ${title} desde la caché`,
   playbackFailed: 'No se pudo reproducir la muestra. Comprueba la salida de audio y vuelve a intentarlo.',

@@ -34,7 +34,7 @@ export const ru = {
   switchAgent: 'Чтобы управлять голосами, выберите одного и того же агента и устройство в чате и боковой панели.',
   savedForFish: 'Для Fish',
   savedVoice: (title: string) => `Голос ${title} сохранён для Fish Audio.`,
-  switchSpeech: (provider: string) => `Ответы всё ещё озвучивает ${provider}. Выберите Fish Audio в настройках голоса.`,
+  switchSpeech: (provider: string) => `Ответы всё ещё озвучивает ${provider}.`,
   replay: 'Повторить',
   replayVoice: (title: string) => `Воспроизвести ${title} из кеша`,
   playbackFailed: 'Не удалось воспроизвести образец. Проверьте аудиовыход и повторите попытку.',
