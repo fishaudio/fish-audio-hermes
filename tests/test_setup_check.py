@@ -56,7 +56,7 @@ def test_speech_and_optional_steps(config, provider):
     assert steps[2]["ok"] and steps[2]["optional"] and "Fish's default voice" in steps[2]["say"]
     assert "· For Fish transcription" in reply and "✓ In Hermes Desktop" in reply
     if provider == "edge":
-        assert "Use Fish for speech" in reply and "Use Fish for dictation" in reply
+        assert "Use Fish for speech in Desktop Voices ▸ Library" in reply and "Use Fish for dictation" in reply
         assert "currently speaks with edge" in reply and "hermes config set tts.provider fish-audio" in reply
     elif provider is None:
         assert "`/fish use <voice>` makes Fish the provider" in reply

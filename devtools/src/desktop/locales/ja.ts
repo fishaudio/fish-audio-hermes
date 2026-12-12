@@ -34,7 +34,7 @@ export const ja = {
   switchAgent: '音声を管理するには、チャットとサイドバーで同じエージェントとマシンを選択してください。',
   savedForFish: 'Fish 用に保存済み',
   savedVoice: (title: string) => `「${title}」を Fish Audio 用に保存しました。`,
-  switchSpeech: (provider: string) => `返信の読み上げは引き続き ${provider} です。音声設定で Fish Audio に切り替えてください。`,
+  switchSpeech: (provider: string) => `返信の読み上げは引き続き ${provider} です。`,
   replay: '再生',
   replayVoice: (title: string) => `キャッシュから「${title}」を再生`,
   playbackFailed: 'サンプルを再生できません。音声出力を確認して再試行してください。',

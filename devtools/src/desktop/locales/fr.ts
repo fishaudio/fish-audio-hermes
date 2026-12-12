@@ -34,7 +34,7 @@ export const fr = {
   switchAgent: 'Sélectionnez le même agent et la même machine dans le chat et la barre latérale pour gérer les voix.',
   savedForFish: 'Pour Fish',
   savedVoice: (title: string) => `Voix ${title} enregistrée pour Fish Audio.`,
-  switchSpeech: (provider: string) => `${provider} lit toujours les réponses. Choisissez Fish Audio dans les réglages vocaux.`,
+  switchSpeech: (provider: string) => `${provider} lit toujours les réponses.`,
   replay: 'Réécouter',
   replayVoice: (title: string) => `Réécouter ${title} depuis le cache`,
   playbackFailed: 'Lecture impossible. Vérifiez votre sortie audio et réessayez.',

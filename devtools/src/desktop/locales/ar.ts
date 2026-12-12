@@ -37,7 +37,7 @@ export const ar = {
   switchAgent: 'لإدارة الأصوات، اختر الوكيل والجهاز نفسيهما في المحادثة والشريط الجانبي.',
   savedForFish: 'محفوظ لـ Fish',
   savedVoice: (title: string) => `حُفظ ${isolate(title)} لاستخدامه مع Fish Audio.`,
-  switchSpeech: (provider: string) => `ما زال ${isolate(provider)} يقرأ الردود. اختر Fish Audio في إعدادات الصوت.`,
+  switchSpeech: (provider: string) => `ما زال ${isolate(provider)} يقرأ الردود.`,
   replay: 'إعادة التشغيل',
   replayVoice: (title: string) => `إعادة تشغيل ${isolate(title)} من الذاكرة المؤقتة`,
   playbackFailed: 'تعذر تشغيل العينة. تحقّق من مخرج الصوت وحاول مجددًا.',

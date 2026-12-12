@@ -97,6 +97,10 @@ try {
   await button('Saved for Fish').waitFor()
   assert.equal(await button('In use').count(), 0)
   await checkFit('Library')
+  await click('Use Fish for speech')
+  await checkFit('Library confirmation')
+  await click('Cancel')
+  await button('Saved for Fish').waitFor()
   await page.setViewportSize({ width: 360, height: 800 })
   await button('Create').press('Enter')
   await pane.getByRole('textbox', { name: 'Design a voice' }).fill('Warm')
@@ -109,9 +113,11 @@ try {
   await click('Voice settings')
   await click('Use Fish for speech')
   await checkFit('Settings')
+  await click('Cancel')
+  await click('Library')
+  await click('Use Fish for speech')
   await click('Confirm')
   await button('Use Fish for speech').waitFor({ state: 'hidden' })
-  await click('Library')
   await button('In use').waitFor()
   for (const locale of ['en', 'de', 'ar']) {
     for (const colorScheme of ['light', 'dark']) {
