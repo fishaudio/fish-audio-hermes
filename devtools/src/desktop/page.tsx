@@ -54,7 +54,7 @@ import {
   type VoiceSetup,
   type VoicesResponse
 } from './api'
-import { $playing, cachedPreview, play, playbackEpoch, releasePlayback, rememberPreview, stop } from './audio'
+import { $playing, $previewRevision, cachedPreview, play, playbackEpoch, releasePlayback, rememberPreview, stop } from './audio'
 import { CreateTab } from './create'
 import { $favouritesRevision, forgetFavourite, readFavourites, writeFavourites } from './favourites'
 import { hasAgentSettings, openSettings, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
@@ -230,7 +230,7 @@ function Body({ pin }: { pin: AgentPin }) {
       value={tab}
     />
   )
-  useEffect(() => () => releasePlayback(), [])
+  useEffect(() => () => releasePlayback(), [tab])
   return (
     <Frame profile={pin.profile} tabs={tabs}>
       {available && available.setup && (tab === 'library' || tab === 'setup') &&
@@ -238,7 +238,7 @@ function Body({ pin }: { pin: AgentPin }) {
       {tab === 'setup' && <div style={{ padding: pad }}><SettingsPage embedded /></div>}
       {tab === 'library' && <Library pin={pin} />}
       {tab === 'mine' && <MyVoices pin={pin} />}
-      {tab === 'create' && <CreateTab pin={pin} />}
+      <CreateTab active={tab === 'create'} pin={pin} />
       {tab === 'account' && <AccountTab pin={pin} />}
     </Frame>
   )
@@ -369,15 +369,22 @@ function Pager({ page, more, setPage }: { page: number; more: boolean; setPage: 
   )
 }
 
-const inFlightPreviews = new Set<string>()
+const inFlightPreviews = new Map<string, { key: string; epoch: number }>()
 
 /** The passage previews read, per agent, shared by the Library and My voices tabs for this window; empty plays the
  *  gateway's default line. Each distinct text is a separate billed preview and a separate cached replay. */
 export const $previewText = atom<Record<string, string>>({})
 const previewTextFor = (pin: AgentPin) => ($previewText.get()[agentKey(pin)] ?? '').trim()
 const previewBase = (pin: AgentPin, voiceId: string) => `preview:${agentKey(pin)}:${voiceId}`
+const previewKey = (base: string, text: string) => {
+  const available = $available.get()
+  const setup = available && available.setup
+  return setup ? `${base}#${JSON.stringify([setup.model, setup.speed, text])}` : text ? `${base}:${text}` : base
+}
+const previewCached = (pin: AgentPin, voiceId: string) => !!cachedPreview(previewKey(previewBase(pin, voiceId), previewTextFor(pin)))
 /** The preview of this voice that is playing, whatever text it read: its row keeps one Stop control. */
-const playingFor = (playing: null | string, base: string) => playing === base || !!playing?.startsWith(`${base}:`)
+const playingFor = (playing: null | string, base: string) =>
+  playing === base || !!playing?.startsWith(`${base}:`) || !!playing?.startsWith(`${base}#`)
 
 /** The voice whose Use is in flight, per agent. One at a time: two in flight could land in either order, on the
  *  gateway and on the page. */
@@ -385,25 +392,35 @@ const $usePending = atom<Record<string, string>>({})
 
 /** Play a billed preview of a voice, or replay one already fetched in this window. */
 export async function previewVoice(pin: AgentPin, voiceId: string) {
-  if (!samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
   const text = previewTextFor(pin)
   const base = previewBase(pin, voiceId)
-  const key = `${base}${text ? `:${text}` : ''}`
+  const key = previewKey(base, text)
   if (playingFor($playing.get(), base)) return stop()
   const cached = cachedPreview(key)
+  const owner = currentAgentEpoch()
+  const request = `${owner}:${base}`
+  const pending = inFlightPreviews.get(request)
+  if (!cached && pending && pending.key !== key) return  // one billed preview per voice at a time
+  stop()
   if (cached) return play(key, cached.audio, cached.mime)
-  if (inFlightPreviews.has(base)) return  // one billed preview per voice at a time
-  inFlightPreviews.add(base)
-  const epoch = playbackEpoch()
+  if (pending) {
+    pending.epoch = playbackEpoch()  // A → B → A while A is still loading: reuse A
+    return
+  }
+  const choice = { key, epoch: playbackEpoch() }
+  inFlightPreviews.set(request, choice)
   try {
     const res = await post<{ audio: string; mime: string }>('/preview', text ? { voice: voiceId, text } : { voice: voiceId })
-    if (!samePin(currentPin(), pin)) return
+    if (currentAgentEpoch() !== owner || ambiguousRoute() || !samePin(currentPin(), pin)) return
     rememberPreview(key, res)
-    // Returned after the page closed or the plugin was turned off: kept for a free replay, never played.
-    if (playbackEpoch() === epoch) play(key, res.audio, res.mime)
+    // A superseded preview can be replayed for free, but cannot interrupt a more recent choice.
+    if (playbackEpoch() === choice.epoch) play(key, res.audio, res.mime)
     void refreshAvailability()
+  } catch (error) {
+    if (currentAgentEpoch() === owner && playbackEpoch() === choice.epoch) throw error
   } finally {
-    inFlightPreviews.delete(base)
+    inFlightPreviews.delete(request)
   }
 }
 
@@ -417,6 +434,8 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
   const t = usePluginI18n(PLUGIN_ID)
   const billedNote = useAccountText('billedNote', 'operatorBilledNote')
   const playing = useValue($playing)
+  useValue($previewRevision)
+  useValue($previewText)
   const [busy, setBusy] = useState<null | string>(null)
   const available = useValue($available)
   const setup = available ? available.setup : undefined
@@ -466,6 +485,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
     <div style={{ border: '1px solid var(--ui-stroke-tertiary)', borderRadius: 6 }}>
       {voices.map((voice, i) => {
         const isPlaying = playingFor(playing, previewBase(pin, voice.id))
+        const replay = previewCached(pin, voice.id)
         const selected = saved === voice.id
         // Each part is its own bidi island, so Latin names, counts and descriptions keep their order in Arabic.
         const parts = [voice.author, (voice.languages ?? []).join(', '), voice.task_count ? t('uses', voice.task_count) : '', voice.description]
@@ -501,15 +521,15 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
             </div>
             <div className="fish-actions" style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <Button
-                aria-label={t(isPlaying ? 'stopVoice' : 'previewVoice', voice.title)}
+                aria-label={t(isPlaying ? 'stopVoice' : replay ? 'replayVoice' : 'previewVoice', voice.title)}
                 loading={busy === `play:${voice.id}`}
                 onClick={() => void run(`play:${voice.id}`, () => previewVoice(pin, voice.id))}
                 size="xs"
-                title={billedNote}
+                title={isPlaying ? t('stop') : replay ? t('replayVoice', voice.title) : billedNote}
                 variant="secondary"
               >
                 <Codicon name={isPlaying ? 'debug-stop' : 'play'} />
-                {isPlaying ? t('stop') : t('preview')}
+                {t(isPlaying ? 'stop' : replay ? 'replay' : 'preview')}
               </Button>
               <Button
                 disabled={selected || setup?.voice_managed || (pendingUse !== undefined && pendingUse !== voice.id)}
