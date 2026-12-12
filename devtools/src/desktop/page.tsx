@@ -145,10 +145,22 @@ function Frame({ children, profile, tabs }: { children: ReactNode; profile: stri
     return () => { active = false }
   }, [connectionId])
   return (
-    <div data-fish-voices="" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, width: '100%', overflowWrap: 'anywhere' }}>
+    <div data-fish-voices="" style={{ containerType: 'inline-size', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, maxWidth: 960, width: '100%', marginInline: 'auto', overflowWrap: 'anywhere' }}>
       <style>{`
-        [data-fish-voices] > * { --fish-gutter: 24px }
-        [data-fish-voices] button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary) }
+        [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
+        [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
+        [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+        [data-fish-voices] .fish-preview:not(:focus-within) > span { display: none }
+        [data-fish-voices] .fish-actions button { min-height: 26px }
+        [data-fish-voices] .fish-actions button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary); white-space: normal; height: auto }
+        @container (max-width: 36rem) {
+          [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) }
+          [data-fish-voices] .fish-actions { grid-column: 1 / -1; justify-content: flex-end }
+        }
+        @container (max-width: 30rem) {
+          [data-fish-voices] .fish-tabs > div { width: 100%; display: flex; flex-wrap: wrap }
+          [data-fish-voices] .fish-tabs > div button { flex: 1 0 auto; min-height: 28px; line-height: 1.3; max-width: 100%; white-space: normal }
+        }
       `}</style>
       <header style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12, padding: '16px var(--fish-gutter) 12px' }}>
         <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -160,7 +172,7 @@ function Frame({ children, profile, tabs }: { children: ReactNode; profile: stri
             <Codicon name="settings-gear" />{t('voiceSettings')}
           </Button>}
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <div className="fish-tabs">
           {tabs}
           <span style={{ ...muted, fontSize: 12, marginInlineStart: 'auto', minWidth: 0, maxWidth: '100%' }}>
             <bdi>{profile || 'default'}</bdi>
@@ -212,6 +224,7 @@ function Body({ pin }: { pin: AgentPin }) {
   useEffect(() => { if (hidden) $tab.set('library') }, [hidden])
   const tabs = (
     <SegmentedControl
+      sizing="content"
       onChange={(id: typeof tab) => $tab.set(id)}
       options={(['library', 'mine', 'create', 'account'] as const).filter(id => !operator || (id !== 'account' && id !== 'mine')).map(id => ({ id, label: t(`tabs.${id}`) }))}
       value={tab}
@@ -276,12 +289,12 @@ function Library({ pin }: { pin: AgentPin }) {
   const list = favouritesOnly ? favourites.list : voices.data?.items
   const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total)
   return (
-    <div style={{ display: 'grid', gap: 12, padding: pad }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, padding: pad }}>
       <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ width: 280 }}>
-          <SearchField aria-label={t('search')} onChange={(v: string) => setText(clamp(v, LIMITS.search))} placeholder={t('search')} value={text} />
+        <div style={{ flex: '1 1 190px', minWidth: 0 }}>
+          <SearchField aria-label={t('search')} variant="box" escapeClears onChange={(v: string) => setText(clamp(v, LIMITS.search))} placeholder={t('search')} value={text} />
         </div>
-        <div style={{ width: 160 }}>
+        <div style={{ width: 160, maxWidth: '100%' }}>
           <Select onValueChange={setLanguage} value={language}>
             <SelectTrigger aria-label={t('language')}>
               <SelectValue />
@@ -321,7 +334,7 @@ function PreviewTextField({ pin }: { pin: AgentPin }) {
   const t = usePluginI18n(PLUGIN_ID)
   const text = useValue($previewText)[agentKey(pin)] ?? ''
   return (
-    <div style={{ display: 'grid', gap: 4, maxWidth: 560 }}>
+    <div className="fish-preview" style={{ display: 'grid', gap: 4 }}>
       <Input aria-label={t('previewText')}
         onChange={(e: { target: { value: string } }) => $previewText.set({ ...$previewText.get(), [agentKey(pin)]: clamp(e.target.value, LIMITS.previewText) })}
         placeholder={t('previewTextPlaceholder')} value={text} />
@@ -344,7 +357,7 @@ function Pager({ page, more, setPage }: { page: number; more: boolean; setPage: 
   const t = usePluginI18n(PLUGIN_ID)
   if (page <= 1 && !more) return null
   return (
-    <div style={{ alignItems: 'center', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+    <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
       <Button disabled={page <= 1} onClick={() => setPage(page - 1)} size="xs" variant="ghost">
         {t('prev')}
       </Button>
@@ -466,13 +479,13 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
         return (
           <div
             key={voice.id}
+            className="fish-row"
             data-fish-voice={voice.id}
             style={{
               alignItems: 'center',
               borderTop: i ? '1px solid var(--ui-stroke-tertiary)' : 0,
               display: 'grid',
               gap: 12,
-              gridTemplateColumns: '36px minmax(0, 1fr) auto',
               padding: '10px 12px'
             }}
           >
@@ -486,7 +499,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
                 {parts}
               </div>
             </div>
-            <div style={{ alignItems: 'center', display: 'flex', gap: 6 }}>
+            <div className="fish-actions" style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <Button
                 aria-label={t(isPlaying ? 'stopVoice' : 'previewVoice', voice.title)}
                 loading={busy === `play:${voice.id}`}
@@ -577,7 +590,7 @@ function MyVoices({ pin }: { pin: AgentPin }) {
   const [target, setTarget] = useState<null | Voice>(null)
   const [editing, setEditing] = useState<null | Voice>(null)
   return (
-    <div style={{ display: 'grid', gap: 12, padding: pad }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, padding: pad }}>
       <PreviewTextField pin={pin} />
       <BilledNote text={billedNote} />
       {voices.error ? (
@@ -730,7 +743,7 @@ function AccountTab({ pin }: { pin: AgentPin }) {
   if (!data) return <Rows n={2} />
   const plan = data.package
   return (
-    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', maxWidth: 820, padding: pad }}>
+    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', maxWidth: 820, padding: pad }}>
       <div style={card}>
         <div style={{ ...muted, fontSize: 12 }}>{t('apiCredit')}</div>
         <div style={{ color: data.low ? 'var(--ui-orange)' : undefined, fontSize: 28, fontVariantNumeric: 'tabular-nums', fontWeight: 600, margin: '4px 0 8px' }}>
@@ -743,7 +756,7 @@ function AccountTab({ pin }: { pin: AgentPin }) {
           </div>
           {data.has_free_credit && <div>{t('freeCredit')}</div>}
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Button onClick={() => open(data.links.top_up)}>{t('topUp')}</Button>
           <Button onClick={() => open(data.links.keys)} variant="ghost">
             {t('apiKeys')}
