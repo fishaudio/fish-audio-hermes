@@ -182,6 +182,11 @@ Syntax and target resolution are documented in the Hermes 0.23.1 sources:
 
 ## Hermes Desktop
 
+![Voices in Desktop v1 with Edge speaking and Clara saved for Fish](docs/media/desktop-v1-library.png)
+
+The [split view](docs/media/desktop-v1-split.png) shows the same controls beside a chat.
+The v1 screenshots use example voices and a simulated account.
+
 ### Make Hermes speak with the voice you picked
 
 1. Check the agent and machine in **Voices**. Choose **Use** on a voice. If no provider was explicitly
@@ -197,8 +202,6 @@ Syntax and target resolution are documented in the Hermes 0.23.1 sources:
 
 ![Voice settings with separate speech and dictation controls, model, speed and voice names](docs/media/desktop-v1-settings.png)
 
-This v1 screenshot uses example voices and a simulated account.
-
 The Voices page follows Hermes Desktop's display language: English, Simplified Chinese (`zh`), Traditional Chinese
 (`zh-hant`), Japanese (`ja`), Arabic (`ar`), Russian (`ru`), French (`fr`), German (`de`) and Spanish (`es`).
 Changing the display language updates the page, sidebar, status bar and command palette without a reload.
@@ -210,9 +213,11 @@ are welcome as pull requests to `devtools/src/desktop/locales/`.
 The plugin adds a **Voices** page to Hermes Desktop for the selected agent:
 
 - **Library** lets you search by name and language and star favourites. **Preview** generates a billed sample.
+  **Replay** plays a cached sample for free. Changing the text, configured model or speed can require a new preview.
 - **My voices:** the voices you cloned or designed; edit a voice's title and description, or delete one by typing its name.
 - **Create:** clone a voice from 1–3 recordings (up to 10 MB each, with the speaker's permission), or describe a
-  voice and save the candidate you like.
+  voice and save the candidate you like. Switching tabs keeps the current design and candidate names in memory.
+  Save within an hour, before starting another design, changing agents or closing Voices.
 - **Account:** API credit, plan credits and top-up links. The status bar shows your API credit, in orange when it
   runs low.
 

@@ -465,7 +465,7 @@ async function libraryRows(s, theme, account) {
   if (want('B-LIB-2') && !args['no-billed'] && uses) {
     await s.page.evaluate(() => { window.__mediaLog && (window.__mediaLog.length = 0) })
     const before = await s.page.evaluate(() => (window.__audioLog || []).length)
-    await library.locator('button').filter({ hasText: /^\s*Preview\s*$/ }).first().click({ timeout: 10000 })
+    await library.locator('button').filter({ hasText: /^\s*(Preview|Replay)\s*$/ }).first().click({ timeout: 10000 })
     let played = null
     for (let i = 0; i < 60 && !played; i++) {
       await c.sleep(250)
@@ -492,7 +492,7 @@ async function libraryRows(s, theme, account) {
       await field.fill(passage)
       await s.page.evaluate(() => { window.__mediaLog && (window.__mediaLog.length = 0) })
       const before = await s.page.evaluate(() => (window.__audioLog || []).length)
-      const buttons = library.locator('button').filter({ hasText: /^\s*Preview\s*$/ })
+      const buttons = library.locator('button').filter({ hasText: /^\s*(Preview|Replay)\s*$/ })
       await buttons.nth((await buttons.count()) > 1 ? 1 : 0).click({ timeout: 10000 })
       let played = null
       for (let i = 0; i < 80 && !played; i++) {
