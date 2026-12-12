@@ -1,6 +1,7 @@
 """Session-local audio delivery and explicit approval for clone/delete."""
 from collections import OrderedDict
 import json
+import re
 from pathlib import Path
 import threading
 import time
@@ -64,7 +65,8 @@ def _without_marker(text, markers=STRIPPED_MARKERS):
     return "\n".join(lines)
 
 
-def on_transform_llm_output(response_text="", session_id="", turn_id="", platform="", **kwargs):
+def on_transform_llm_output(response_text="", session_id="", turn_id="", platform="",
+                            delivered_interim_texts=(), **kwargs):
     items = take(session_id)
     if not items:
         return None
@@ -74,15 +76,27 @@ def on_transform_llm_output(response_text="", session_id="", turn_id="", platfor
         response_text = _without_marker(response_text)
     root = audio_output_dir().resolve()
     additions, deliveries = [], set()
+    # An explicit attachment list belongs to this final bubble. Unlisted clips may already
+    # have gone out in interim messages; the transform hook has no delivery receipt for them.
+    # Match Hermes's auto-media fallback: only fill in attachments when none were specified.
+    explicit_media = "MEDIA:" in response_text
     for name, delivery, _ in items:
         path = Path(name)
         if not path.is_file() or not path.resolve().is_relative_to(root):
             continue
         tag = f"MEDIA:{path}"
+        if tag not in response_text:
+            # Newer hosts pass their synchronous, current-turn delivery snapshot. Unlike the
+            # async interim observer this is settled before final transformation, and excludes
+            # hidden commentary (no callback), held output and callbacks that raised.
+            seen_interim = any(re.search(re.escape(tag) + r"(?=$|\s|[\"'`])", text)
+                               for text in delivered_interim_texts if isinstance(text, str))
+            if explicit_media or seen_interim:
+                continue
         deliveries.add(delivery)
         if tag not in response_text and tag not in additions:
             additions.append(tag)
-    # The marker covers the whole reply: an explicit file request this turn must not become a voice note, including
+    # The marker covers the whole reply: a file included in this reply must not become a voice note, including
     # through a marker the model copied from a voice clip's media_tag.
     if "file" in deliveries and not local:
         response_text = _without_marker(response_text, (VOICE_MARKER,))
