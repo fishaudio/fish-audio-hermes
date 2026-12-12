@@ -126,10 +126,73 @@ def upload(env, data, chunk=None):
 
 
 def test_available_reports_version_and_key_state(env, monkeypatch):
-    assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION, "key": True, "account": True,
-                                    "free_model": "active"}
-    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
-    assert env.get("/available")["key"] is False
+    setup = {"tts": "fish-audio", "fish_tts": True, "tts_explicit": True, "tts_managed": False,
+             "stt": "auto", "fish_stt": False, "stt_managed": False, "mode": "chained",
+             "voice": None, "voice_managed": False, "model": "s2.1-pro", "speed": 1.0}
+    with respx.mock as mock:
+        assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION,
+                                        "key": True, "account": True, "free_model": "active", "setup": setup}
+        monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
+        available = env.get("/available")
+        assert available["key"] is False and available["setup"] == setup
+        assert not mock.calls
+
+
+@pytest.mark.parametrize("provider,expected", [
+    ("edge", "edge"), (None, "fish-audio"), ("fish-audio", "fish-audio"), ("fish-audio-proxy", "fish-audio-proxy"),
+])
+def test_use_returns_effective_setup_and_preserves_dictation(env, provider, expected):
+    a = env.active()
+    if not provider:
+        del a.config["tts"]["provider"]
+    else:
+        a.config["tts"]["provider"] = provider
+    a.config["stt"] = {"provider": "whisper"}
+    with respx.mock as mock:
+        mock.get(a.base + f"/model/{VOICE}").respond(json={"_id": VOICE})
+        before = env.get("/available")["setup"]
+        assert before["tts"] == (provider or "edge") and before["tts_explicit"] is bool(provider)
+        saved = env.post("/use", voice=VOICE)["setup"]
+        assert saved["voice"] == VOICE and saved["tts"] == expected and saved["fish_tts"] is (expected == "fish-audio")
+        assert saved["stt"] == "whisper" and not saved["fish_stt"]
+        env.switch("b")
+        assert env.get("/available")["setup"]["voice"] is None
+        env.switch("a")
+        assert env.get("/available")["setup"] == saved
+        assert len(mock.calls) == 1  # /use verifies a voice. Reading the status never contacts Fish.
+
+
+def test_available_reports_managed_and_legacy_settings_without_secrets(env, managed_layer):
+    cfg = env.active().config
+    cfg["tts"]["voice"] = VOICE
+    cfg["stt"] = {"provider": "evaos-fishaudio"}
+    cfg["voice"] = {"voice_chat_mode": "gpt_live", "gpt_live": {"api_key": "never-send-this"}}
+    cfg["plugins"]["entries"]["fish-audio"]["settings"].update(operator_account=True, allow_free_model=False)
+    cfg["tts"]["fish-audio"].update(model="s3-pro-free", speed=1.3)
+    managed_layer({"tts": {"provider": "edge", "fish-audio": {"voice": None}}, "stt": {"provider": "evaos-fishaudio"}})
+    with respx.mock as mock:
+        data = env.get("/available")
+        assert data["account"] is False and "never-send-this" not in json.dumps(data)
+        setup = data["setup"]
+        assert setup["tts_managed"] and setup["tts"] == "edge" and not setup["fish_tts"]
+        assert setup["stt_managed"] and setup["fish_stt"] and setup["mode"] == "gpt-live"
+        assert setup["voice"] == VOICE and setup["voice_managed"]
+        assert setup["model"] == "s3-pro" and setup["speed"] == 1.3
+        cfg["stt"]["enabled"] = False
+        disabled = env.get("/available")["setup"]
+        assert disabled["stt"] == "disabled" and not disabled["fish_stt"]
+        assert not mock.calls
+
+
+def test_available_handles_bad_config_and_never_returns_credentials(env):
+    cfg = env.active().config
+    cfg["tts"]["fish-audio"] = {"voice": env.active().key, "model": [], "speed": "fast"}
+    cfg["stt"] = {"provider": {"api_key": "never-send-this"}}
+    cfg["voice"] = {"voice_chat_mode": {}}
+    setup = env.get("/available")["setup"]
+    assert setup["model"] is None and setup["speed"] == 1.0
+    assert setup["stt"] == "auto" and setup["mode"] == "chained"
+    assert "never-send-this" not in json.dumps(setup)
 
 
 @pytest.mark.parametrize("package", ["httpx", "websockets"])

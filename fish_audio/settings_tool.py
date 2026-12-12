@@ -12,7 +12,7 @@ def current(key, base):
     operator = settings.operator_account()
     model, source = settings.resolve_model_source(None, key="" if operator else key, base_url=base)
     provider = commands._managed_provider() or tts.get("provider") or "unset"
-    fish = "fishaudio" in provider.casefold() or "fish-audio" in provider.casefold()
+    fish = settings.is_fish_provider(provider)
     result = {"voice": nested.get("voice") or tts.get("voice") or None,
               "speed": max(0.5, min(2.0, speed)) if settings._number(speed) else 1.0,
               "model": models.effective_model(model), "model_source": source,

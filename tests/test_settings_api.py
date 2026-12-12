@@ -68,6 +68,78 @@ def test_settings_write_and_reset(env):
     assert "voice" not in env.active().config["tts"]["fish-audio"]
 
 
+@pytest.mark.parametrize("section,current", [("tts", "edge"), ("tts", None), ("stt", "local"), ("stt", None)])
+def test_select_provider_changes_only_confirmed_profile_field(env, section, current):
+    cfg = env.active().config
+    cfg["tts"] = {"provider": "edge", "fish-audio": {"voice": VOICE}}
+    cfg["stt"] = {"provider": "local", "enabled": True}
+    cfg["voice"] = {"voice_chat_mode": "gpt-live"}
+    if current is None:
+        del cfg[section]["provider"]
+    expected_cfg = copy.deepcopy(cfg)
+    expected_cfg[section]["provider"] = "fish-audio"
+    other = copy.deepcopy(env.profiles["b"].config)
+    with respx.mock as mock:
+        provider = env.get("/available")["setup"][section]
+        result = env.post("/settings", select_provider=section, expected_provider=provider, confirm=True)
+        assert result == {"ok": True, "setup": env.get("/available")["setup"]}
+        assert result["setup"][section] == "fish-audio" and result["setup"]["fish_" + section]
+        assert not mock.calls
+    assert cfg == expected_cfg and env.active().saves == 1
+    assert env.profiles["b"].config == other and env.profiles["b"].saves == 0
+
+
+@pytest.mark.parametrize("body", [
+    {"select_provider": "tts", "expected_provider": "edge"},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": 1},
+    {"select_provider": "stt", "expected_provider": "auto", "confirm": False},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": True, "speed": 1.2},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": True, "voice": None},
+    {"select_provider": "voice", "expected_provider": "edge", "confirm": True},
+    {"select_provider": ["tts", "stt"], "expected_provider": "edge", "confirm": True},
+    {"select_provider": "tts", "confirm": True},
+])
+def test_select_provider_requires_exact_confirmation(env, body):
+    env.active().config["tts"]["provider"] = "edge"
+    assert env.post("/settings", **body)["kind"] == "invalid"
+    assert env.active().saves == 0
+
+
+@pytest.mark.parametrize("section", ["tts", "stt"])
+def test_select_provider_refuses_stale_confirmation_managed_and_keyless(env, managed_layer, monkeypatch, section):
+    cfg = env.active().config
+    cfg[section] = {"provider": "local"}
+    action = {"select_provider": section, "expected_provider": "local", "confirm": True}
+    cfg[section]["provider"] = "openai"
+    assert env.post("/settings", **action)["kind"] == "provider_changed"
+    cfg[section]["provider"] = "local"
+    managed_layer({section: {"provider": "local"}})
+    assert env.post("/settings", **action)["kind"] == "managed"
+    managed_layer({})
+    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
+    assert env.post("/settings", **action)["kind"] == "no_key"
+    assert env.active().saves == 0
+
+
+def test_select_provider_verifies_the_effective_setting_after_save(env, monkeypatch):
+    from hermes_cli import config
+
+    cfg = env.active().config
+    cfg["tts"]["provider"] = "edge"
+    monkeypatch.setattr(config, "save_config", lambda *args, **kwargs: None)
+    result = env.post("/settings", select_provider="tts", expected_provider="edge", confirm=True)
+    assert result["kind"] == "provider_changed" and cfg["tts"]["provider"] == "edge"
+
+
+@pytest.mark.parametrize("disabled", [False, "off", "false", 0])
+def test_select_provider_does_not_enable_transcription(env, disabled):
+    env.active().config["stt"] = {"enabled": disabled, "provider": "local"}
+    assert env.get("/available")["setup"]["stt"] == "disabled"
+    response = env.post("/settings", select_provider="stt", expected_provider="local", confirm=True)
+    assert response["kind"] == "stt_disabled"
+    assert env.active().saves == 0
+
+
 @pytest.mark.parametrize("body", [{"voice": "abc"}, {"model": "unknown"}, {"model": []}, {"extra": None}])
 def test_settings_invalid_flat_envelope(env, body):
     before = copy.deepcopy(env.active().config)
@@ -128,7 +200,7 @@ def test_alias_routes_and_use_exact(env, name, raw):
         assert env.post("/aliases", name=name, voice=raw) == {"ok": True, "aliases": rows, "updated": True}
         assert env.get("/settings") == expected(env, aliases=rows)
         assert env.post("/use", voice=raw) == {"ok": True, "voice": VOICE, "message": "Saved.",
-            "provider": None, "operator_pinned": False}
+            "provider": None, "operator_pinned": False, "setup": env.get("/available")["setup"]}
     from urllib.parse import quote
     assert env.delete("/aliases/" + quote(raw, safe="")) == {"ok": True, "aliases": []}
     assert env.delete("/aliases/" + quote(raw, safe="")) == {"ok": False, "kind": "not_found", "message": "No saved voice name found."}

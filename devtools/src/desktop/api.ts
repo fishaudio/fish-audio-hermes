@@ -1,4 +1,4 @@
-import { atom, host, type PluginContext, type PluginRestOptions } from '@hermes/plugin-sdk'
+import { atom, host, type PluginContext, type PluginRestOptions, useValue } from '@hermes/plugin-sdk'
 import { LINKS } from './strings'
 
 export interface Voice {
@@ -45,8 +45,34 @@ export interface Candidate {
   mime: string
 }
 
+/** Config only. A saved key or voice does not imply that Fish is the speech provider. */
+export interface VoiceSetup {
+  tts: string
+  stt: string
+  mode: 'chained' | 'gpt-live'
+  voice: string | null
+  model: string | null
+  speed: number
+  fish_tts: boolean
+  fish_stt: boolean
+  tts_managed: boolean
+  stt_managed: boolean
+  voice_managed: boolean
+  tts_explicit: boolean
+}
+
+export interface Availability {
+  version: string
+  key: boolean
+  account: boolean
+  free_model?: 'active' | 'ending' | 'ended'
+  setup?: VoiceSetup
+  // Older gateways report the provider only when saving a voice.
+  lastSave?: { voice: string; active: boolean }
+}
+
 /** The selected agent's gateway half: null until the first probe answers, false on a definite 404. */
-export const $available = atom<null | false | { version: string; key: boolean; account: boolean; free_model?: 'active' | 'ending' | 'ended' }>(null)
+export const $available = atom<null | false | Availability>(null)
 /** The selected agent's wallet (status-bar chip, Account tab); null when unknown or without a key. */
 export const $account = atom<Account | null>(null)
 /** Which tab the page shows; palette commands set it before navigating. */
@@ -61,7 +87,7 @@ export const endAgentOperations = () => {
   agentEpoch++
 }
 
-export const $tab = atom<'account' | 'create' | 'library' | 'mine'>('library')
+export const $tab = atom<'account' | 'create' | 'library' | 'mine' | 'setup'>('library')
 
 /** An in-band `{ok:false, kind, message}` answer, raised so callers can show it. */
 export interface ErrorDetail {
@@ -91,7 +117,7 @@ export function setRefresher(probe: (force?: boolean) => Promise<void>) {
 }
 
 /** Re-read availability and the wallet now (after a key is added, or a billed action). */
-export const refreshAvailability = () => refresher?.(true)
+export const refreshAvailability = (wallet = true) => refresher?.(wallet)
 
 export function bindContext(ctx: PluginContext) {
   bound = ctx
@@ -104,6 +130,7 @@ export function pluginCtx(): PluginContext {
 
 /** GET/POST/DELETE to this plugin's gateway routes; an in-band failure becomes a thrown ApiError. */
 export async function call<T>(path: string, opts?: PluginRestOptions): Promise<T> {
+  if (ambiguousRoute()) throw new ApiError('agent_changed', pluginCtx().i18n.t('switchAgent'))
   const res = await pluginCtx().rest<T & { ok?: boolean; kind?: string; message?: string; detail?: ErrorDetail }>(path, opts)
   if (res && res.ok === false) throw new ApiError(res.kind ?? 'error', res.message ?? '', res.detail)
   return res
@@ -179,7 +206,28 @@ export interface AgentPin {
   profile: string
 }
 
-export const currentPin = (): AgentPin => ({ connectionId: host.state.connectionId.get(), profile: host.state.profile.get() })
+// On hosts with gatewayProfile, ctx.rest and state.profile follow the focused agent.
+// Earlier shells route REST to the active gateway, even in a split view.
+export function currentPin(): AgentPin {
+  const { connectionId, profile, focusedSessionOwner, gatewayProfile } = host.state
+  const owner = gatewayProfile && focusedSessionOwner?.get()
+  return { connectionId: owner?.connectionId || connectionId.get(), profile: profile.get() }
+}
+
+export function useAgentPin(): AgentPin {
+  useValue(host.state.connectionId)
+  useValue(host.state.profile)
+  useValue(host.state.focusedSessionOwner ?? host.state.connectionId)
+  useValue(host.state.focusedStoredSessionId ?? host.state.activeSessionId)
+  return currentPin()
+}
+
+export function ambiguousRoute(): boolean {
+  if (!host.state.focusedStoredSessionId?.get()) return false
+  const owner = host.state.focusedSessionOwner?.get()
+  const pin = currentPin()
+  return !owner || owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId
+}
 
 export const samePin = (a: AgentPin, b: AgentPin) => a.connectionId === b.connectionId && a.profile === b.profile
 

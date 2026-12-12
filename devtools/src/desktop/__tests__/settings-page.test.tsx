@@ -116,7 +116,7 @@ describe('settings page body', () => {
     const navigate = vi.spyOn(host, 'navigate')
     const { calls } = mount(gateway(), false)
     expect(screen.getByText(en.forAgent('default'))).toBeTruthy()
-    expect(screen.getByText(en.notSetUp('default'))).toBeTruthy()
+    expect(screen.getByText(en.checkPlugin)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: en.openPlugins }))
     expect(navigate).toHaveBeenCalledWith('/capabilities?tab=plugins&plugin=fish-audio')
     expect(calls).toEqual([])

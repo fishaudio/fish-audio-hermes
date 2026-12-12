@@ -1,15 +1,26 @@
-import { usePluginI18n, useValue } from '@hermes/plugin-sdk'
-import { $available } from './api'
+import { host, usePluginI18n, useValue } from '@hermes/plugin-sdk'
+import { $available, type AgentPin, ambiguousRoute, currentPin, pluginCtx, samePin } from './api'
 
 export const PLUGIN_ID = 'fish-audio'
 export const PAGE_PATH = '/fish-audio'
 
-/** Where the host renders the API key field for `profile`: Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings. `plugin=`
- *  keeps the redirect on hosts without Settings ▸ Plugins pointed at this row; Settings adopts `profile=` as its scope,
- *  so the key is saved for the agent the user is looking at. A string literal on purpose (runbook §3a). */
-export function keySettingsPath(profile: string): string {
-  const base = '/settings?tab=plugins&agent=fish-audio&plugin=fish-audio'
-  return profile ? `${base}&profile=${encodeURIComponent(profile)}` : base
+// The redesigned shell exposes its overview pane. The focus stores also exist on 0.21.7.
+export const hasAgentSettings = () => !!host.state.activeOverviewKey
+
+/** v1's agent page uses agentProfile and connection. Earlier shells adopt profile and may redirect to Capabilities. */
+export function openSettings(pin: AgentPin, section: 'key' | 'plugins' | 'voice') {
+  if (!samePin(pin, currentPin()) || ambiguousRoute()) {
+    return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
+  }
+  const scope = new URLSearchParams({ agentProfile: pin.profile || 'default' })
+  if (pin.connectionId) scope.set('connection', pin.connectionId)
+  const legacy = pin.profile ? `&profile=${encodeURIComponent(pin.profile)}` : ''
+  if (section === 'plugins') {
+    return host.navigate(hasAgentSettings()
+      ? `/settings?panel=capabilities&tab=plugins&${scope}` : '/capabilities?tab=plugins&plugin=fish-audio')
+  }
+  const path = section === 'key' ? '/settings?tab=plugins&agent=fish-audio' : '/settings?tab=config:voice&full=1'
+  host.navigate(hasAgentSettings() ? `${path}&${scope}` : path + (section === 'key' ? '&plugin=fish-audio' : '') + legacy)
 }
 
 export function useAccountText(normal: string, operator: string) {

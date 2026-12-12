@@ -12,7 +12,7 @@ from . import client, models
 from .errors import FishAudioError
 from .secrets import fish_api_key, redact
 from .settings import DEFAULT_BASE_URL, _base_url, _config, _mapping, dictation_terms, realtime_model, transport_settings
-from .tts import FishAudioTTSProvider, setup_message
+from .tts import setup_message, setup_schema
 from .state import record_failure
 
 MODEL_PRO = models.STT_DEFAULT
@@ -62,7 +62,7 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
             return False
 
     def get_setup_schema(self):
-        return FishAudioTTSProvider().get_setup_schema()
+        return setup_schema("paid", "Voice note transcription and live dictation")
 
     def list_models(self):
         return [{"id": MODEL_PRO, "display": "Transcribe 2 Pro (recommended)"},
