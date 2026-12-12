@@ -129,7 +129,7 @@ def use_result(ident, key, base):
             tts["provider"] = "fish-audio"
     cfg = write_config(change)
     provider = pinned or cfg["tts"].get("provider") or "fish-audio"
-    if "fishaudio" in provider.casefold() or "fish-audio" in provider.casefold():
+    if settings.is_fish_provider(provider):
         return None, False
     return provider, bool(pinned) and settings.operator_account()
 

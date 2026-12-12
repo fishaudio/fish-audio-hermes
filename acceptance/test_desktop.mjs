@@ -125,10 +125,13 @@ test('B-LIB-4 requires the Account card credit; a matching status chip cannot co
   for (const [credit, text, expected, pageText = text] of [[undefined,'NaN','fail'], [null,'0.00','fail'], ['NaN','NaN','fail'],
     ['Infinity','Infinity','fail'], ['1.2','1.2','fail'], ['1.2','1.20','pass'], ['1.2','unavailable','fail','Voices Fish $1.20']]) {
     const rows = [], c = {clickText:async()=>{}, sleep:async()=>{}, text:async()=>pageText, shot:async()=>''}
+    const card = { innerText:async()=>text, filter:()=>({waitFor:async()=>{}}) }
+    const library = {getByText:label=>{
+      assert.equal(label, 'API credit')
+      return {first:()=>({locator:sel=>{ assert.equal(sel, '..'); return card }})}
+    }}
     await vm.runInNewContext(`(async()=>{${run.slice(start, end)}})()`, {
-      want:()=>true, s:{page:{evaluate:async fn=>fn(), waitForFunction:async()=>{}}}, theme:'dark', account:{credit}, c, shotPath(){},
-      document:{querySelectorAll:()=>[{textContent:'API credit', parentElement:{innerText:text}},
-        {textContent:'Fish $1.20', parentElement:{innerText:pageText}}]},
+      want:()=>true, s:{}, scoped:false, library, theme:'dark', account:{credit}, c, shotPath(){},
       row:(id,status,reason)=>{ const r={metrics:{}}; rows.push({status,reason}); return r }
     })
     assert.equal(rows[0].status, expected)
@@ -212,7 +215,7 @@ test('B-SET-1 fails missing UI, keyboard, saved state, persistence and reset evi
   assert.deepEqual(unselected.rows, []); assert.deepEqual(unselected.nav, [])
 })
 
-for (const selected of ['B-SET-1', 'B-MINE-EDIT']) test(`${selected} alone enters the keyed phase and runs in both themes without library rows`, async () => {
+for (const selected of ['B-SET-1', 'B-MINE-EDIT', 'B-VOICE-SWITCH']) test(`${selected} alone enters the keyed phase and runs in both themes without library rows`, async () => {
   const start = run.indexOf('async function main()'), end = run.indexOf('\nasync function guard', start)
   const themes = [], commands = [], meta = {}
   let keyed = false
@@ -226,6 +229,7 @@ for (const selected of ['B-SET-1', 'B-MINE-EDIT']) test(`${selected} alone enter
     paletteRow:async()=>{}, keyEntryRow:async()=>{}, convRows:async()=>{},
     settingsPageRow:async(s,theme)=>{ if (selected === 'B-SET-1') { assert.equal(keyed, true); themes.push(theme) } },
     mineEditRow:async(s,theme)=>{ assert.equal(keyed, true); themes.push(theme) },
+    providerSwitchRow:async(s,theme)=>{ assert.equal(keyed, true); themes.push(theme) },
     libraryRows:()=>assert.fail('B-SET-1 does not require the Library'), shotPath(){},
     gw:async()=>({body:{credit:'1.00'}}), row:()=>assert.fail('unexpected row'),
     finish:async result=>Object.assign(meta,result)
@@ -405,6 +409,42 @@ test('clear-key restart failure aborts before gateway wait or Desktop launch', a
   await assert.rejects(vm.runInNewContext(`${run.slice(start,end)}\nmain()`, context),
     /clear-key gateway restart failed; aborting before Desktop launch: hostctl restart-gateway failed/)
   assert.equal(waited, false); assert.equal(launched, false)
+})
+
+test('B-VOICE-SWITCH checks the toast, saved provider and active row and always restores the disposable profile', async t => {
+  const py = process.env.TEST_PYTHON || 'python3'
+  try { execFileSync(py, ['-c', 'import yaml'], { stdio: 'ignore' }) } catch { t.skip('needs PyYAML'); return }
+  const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-switch-')), home = path.join(OUT, 'home')
+  const cfg = path.join(home, 'config.yaml')
+  const original = '# keep this comment\ntts: {provider: fish-audio, fish-audio: {voice: original}}\nstt: {provider: local}\n'
+  const driver = run.slice(run.indexOf('async function providerSwitchRow('), run.indexOf('async function libraryRows('))
+  try {
+    fs.mkdirSync(home)
+    fs.writeFileSync(cfg, original)
+    for (const fault of ['none', 'toast', 'provider', 'marker', 'dictation']) {
+      const rows = []
+      let setup = { tts: 'edge', stt: 'local', fish_tts: false }
+      const locator = name => ({
+        first: () => locator(name), count: async () => 0,
+        click: async () => {
+          if (name === 'Use') setup = { ...setup, voice: 'a', tts: fault === 'provider' ? 'other' : 'edge' }
+          if (name === 'Confirm') setup = { ...setup, tts: 'fish-audio', fish_tts: true, stt: fault === 'dictation' ? 'fish-audio' : 'local' }
+        },
+        evaluate: async () => name === 'Use' ? { id: 'a', title: 'Clara' } : name === 'In use' && fault === 'marker' ? 'b' : 'a',
+        waitFor: async () => { if (fault === 'toast' && name.startsWith('Saved Clara')) throw Error('toast missing') }
+      })
+      const pane = { first: () => pane, getByText: locator, getByRole: (_, {name}) => locator(name) }
+      const page = { locator: () => pane, getByText: locator }
+      await vm.runInNewContext(`${driver}\nproviderSwitchRow({page}, 'light')`, {
+        page, fs, path, OUT, host: { hermes_home: home, cache_dir: OUT }, buildEnv: () => ({ PATH: process.env.PATH }),
+        execFileSync: (_, args, opts) => execFileSync(py, args, opts), hostctl() {},
+        waitGateway: async () => ({ setup }), reloadRenderer() {}, openVoices() {}, gw: async () => ({ body: { setup } }),
+        row: (id, status) => rows.push([id, status]), shotPath() {}, c: { shot() {} }
+      })
+      assert.deepEqual(rows, [['B-VOICE-SWITCH', fault === 'none' ? 'pass' : 'fail']], fault)
+      assert.equal(fs.readFileSync(cfg, 'utf8'), original)
+    }
+  } finally { fs.rmSync(OUT, { recursive: true, force: true }) }
 })
 
 test('B-CONV-5 edits only plugin transport settings and restores exact original bytes on error', async t => {

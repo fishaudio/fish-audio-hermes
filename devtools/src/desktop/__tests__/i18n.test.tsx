@@ -54,7 +54,7 @@ describe('locale completeness', () => {
   it.each(Object.entries(locales))('%s has all English keys (including reading speed settings), matching leaf types and arities, and no empty messages', (_locale, messages) => {
     const english = leaves(en)
     const translated = leaves(messages)
-    expect(Object.keys(english)).toHaveLength(151 + 32 + 1 + 1 + 4 + 3 + 4 + 1)
+    expect(Object.keys(english)).toHaveLength(221)
     expect(Object.keys(translated).sort()).toEqual(Object.keys(english).sort())
     for (const [key, value] of Object.entries(translated)) {
       expect(typeof value, key).toBe(typeof english[key])
@@ -167,7 +167,7 @@ describe('localized rendering', () => {
     await flush()
     fireEvent.click(screen.getByRole('button', { name: ja.use }))
     await flush()
-    expect(notify).toHaveBeenCalledWith({ kind: 'success', message: ja.usedVoice('Narrator', 'default') + note })
+    expect(notify).toHaveBeenCalledWith({ kind: 'success', message: (note ? ja.savedVoice('Narrator') : ja.usedVoice('Narrator', 'default')) + note })
   })
   it('uses the current locale when an asynchronous handler finishes after a switch', async () => {
     let finish!: (value: any) => void
@@ -216,7 +216,7 @@ describe('locale change and contribution gate', () => {
     expect(t.live.get('nav').data.label).toBe(ja.navLabel)
     expect(t.live.get('palette-voices').data.label).toBe(ja.paletteVoices)
     expect(t.live.get('palette-account').data.label).toBe(ja.paletteAccount)
-    expect([...t.live.keys()].filter(id => id.startsWith('palette-'))).toEqual(['palette-voices', 'palette-account'])
+    expect([...t.live.keys()].filter(id => id.startsWith('palette-'))).toEqual(['palette-setup', 'palette-voices', 'palette-account'])
     expect(screen.getByRole('button', { name: ja.chipTip }).title).toBe(ja.lowCredit)
     await act(() => setLocale('ar'))
     expect(screen.getByRole('button', { name: ar.chipTip }).title).toBe(ar.lowCredit)

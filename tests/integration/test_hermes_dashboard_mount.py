@@ -42,8 +42,11 @@ def test_dashboard_loader_mounts_routes_and_keeps_profiles_apart(installed_fish_
     client = TestClient(server.app, headers={server._SESSION_HEADER_NAME: server._SESSION_TOKEN})
     available = client.get(PREFIX + "/available")
     assert available.status_code == 200
-    assert available.json() == {"ok": True, "plugin": "fish-audio", "version": module.VERSION, "key": True, "account": True,
-                                "free_model": "active"}
+    payload = available.json()
+    setup = payload.pop("setup")
+    assert setup["fish_tts"] and setup["fish_stt"] and setup["voice"] == "b" * 32
+    assert payload == {"ok": True, "plugin": "fish-audio", "version": module.VERSION, "key": True, "account": True,
+                       "free_model": "active"}
     # The routes load the plugin's own package under a private name, beside (not inside) the agent loader's.
     assert module._PACKAGE in sys.modules and not module._PACKAGE.startswith("hermes_plugins")
     assert Path(sys.modules[module._PACKAGE].__file__).is_relative_to(home / "plugins" / "fish-audio")
@@ -79,6 +82,8 @@ def test_dashboard_loader_mounts_routes_and_keeps_profiles_apart(installed_fish_
             assert body["ok"] and body["items"][0]["id"] == voice, body
             body = client.post(PREFIX + "/use", params=params, json={"voice": voice}).json()
             assert body["ok"] and body["voice"] == voice, body
+            assert body["setup"]["voice"] == voice and body["setup"]["fish_tts"]
+            assert client.get(PREFIX + "/available", params=params).json()["setup"] == body["setup"]
             written = (profile_home / "config.yaml").read_text()
             assert voice in written
             configs[name] = written

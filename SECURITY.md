@@ -72,6 +72,10 @@ storage on that computer, and fetched previews stay in the window's memory until
   signature stays on the gateway behind an account-bound token that is refused once an hour old.
 - **Use** writes the voice and, when unset, the speech provider into the selected profile's `config.yaml`,
   with the same writer as `/fish use`.
+- **Voice settings** asks for separate confirmation before switching speech or dictation to Fish Audio.
+  The gateway checks the current provider and operator policy before writing that profile's `tts.provider` or
+  `stt.provider`. A switch cannot enable disabled dictation. Subsequent speech or dictation can send text or
+  audio to the configured Fish server and incur charges.
 - Clone uploads arrive in chunks of JSON and base64, never as multipart forms. The gateway names each upload
   itself (a random id, never a client path), writes it with owner-only permissions under the profile's
   `cache/fish-audio/uploads`, refuses symlinks along that path inside the profile, caps it at 10 MB per file and 3 files, and checks that it is audio

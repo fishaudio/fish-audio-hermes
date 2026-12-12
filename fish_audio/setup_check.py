@@ -19,13 +19,44 @@ def first_missing(steps):
     return next((step["say"] for step in steps if not step["ok"] and not step.get("optional")), None)
 
 
-def checklist(key, base):
+def _name(value, default):
+    return value.strip() if isinstance(value, str) and value.strip() else default
+
+
+def transcription_enabled(stt):
+    # Mirror Hermes's is_stt_enabled without importing its transcription backends.
+    value = stt.get("enabled")
+    if isinstance(value, str):
+        return value.strip().lower() in {"1", "true", "yes", "on"}
+    return value is None or bool(value)
+
+
+def profile_status():
+    """Offline view shared by /fish setup and Desktop. Report automatic STT without probing other providers."""
     cfg = settings._config()
     tts, stt = settings._mapping(cfg.get("tts")), settings._mapping(cfg.get("stt"))
     nested = settings._mapping(tts.get("fish-audio"))
-    operator, pinned = settings.operator_account(), commands._managed_provider()
-    provider = pinned or tts.get("provider") or "unset"
-    fish = "fishaudio" in provider.casefold() or "fish-audio" in provider.casefold()
+    pinned = commands._managed_provider()
+    provider = _name(pinned or tts.get("provider"), "edge")
+    transcription = _name(stt.get("provider"), "auto") if transcription_enabled(stt) else "disabled"
+    mode = _name(settings._mapping(cfg.get("voice")).get("voice_chat_mode"), "chained").lower().replace("_", "-")
+    return {
+        "tts": provider, "fish_tts": settings.is_fish_provider(provider),
+        "tts_managed": bool(pinned) or settings.managed_leaf("tts", "provider"), "tts_explicit": bool(_own_provider()),
+        "stt": transcription, "fish_stt": settings.is_fish_provider(transcription),
+        "stt_managed": settings.managed_leaf("stt", "provider") or (
+            transcription == "disabled" and settings.managed_leaf("stt", "enabled")),
+        "mode": "gpt-live" if mode in {"gpt-live", "gptlive", "live"} else "chained",
+        "voice": settings.resolve_voice_source(tts.get("voice"), nested)[0],
+        "voice_managed": settings.managed_leaf("tts", "fish-audio", "voice"),
+        **settings.configured_model_speed(nested, settings.transport_settings().get("allow_free_model") is not False),
+    }
+
+
+def checklist(key, base):
+    status = profile_status()
+    operator, pinned = settings.operator_account(), status["tts_managed"]
+    provider, fish = status["tts"], status["fish_tts"]
     key_say = "A Fish key is visible to this process." if key else commands.NO_KEY
     if operator and not key:
         key_say = "Ask the operator of this agent to finish the Fish Audio setup."
@@ -33,23 +64,26 @@ def checklist(key, base):
         key_say = commands.NO_KEY + " " + RESTART_HINT
     speech_say = "This agent speaks with Fish Audio."
     if not fish:
-        switch = ("`/fish use <voice>` makes Fish the provider." if not pinned and not _own_provider() else
-                  "Switch in Desktop Settings ▸ Voice, or run `hermes config set tts.provider fish-audio` "
+        switch = ("`/fish use <voice>` makes Fish the provider." if not pinned and not status["tts_explicit"] else
+                  "Choose Use Fish for speech in Desktop Voices ▸ Voice settings, or run `hermes config set tts.provider fish-audio` "
                   "on the Hermes machine, then restart the gateway.")
-        if pinned and operator:
+        if pinned:
             switch = commands.use_message(provider, True).removeprefix("Saved. ")
         speech_say = f"Saved for Fish Audio, but this agent currently speaks with {provider}. " + switch
-    voice = settings.resolve_voice_source(tts.get("voice"), nested)[0]  # The voice synthesis actually uses.
-    transcription = stt.get("provider") or "unset"
-    stt_fish = "fishaudio" in transcription.casefold() or "fish-audio" in transcription.casefold()
+    voice, stt_fish = status["voice"], status["fish_stt"]
+    transcription_say = "For Fish transcription, choose Use Fish for dictation in Desktop Voices ▸ Voice settings or run `hermes config set stt.provider fish-audio`."
+    if stt_fish:
+        transcription_say = "Transcription uses Fish Audio."
+    elif status["stt_managed"]:
+        transcription_say = "Transcription is managed by the operator of this agent."
+    elif status["stt"] == "disabled":
+        transcription_say = "Transcription is turned off in Hermes."
     return [
         {"id": "key", "ok": bool(key), "say": key_say},
         {"id": "speech", "ok": fish, "say": speech_say},
         {"id": "voice", "ok": True, "optional": True, "say": f"Voice selected: {voice}." if voice else
          "Using Fish's default voice. Pick one: `/fish voices <description>` then `/fish use <id>`."},
-        {"id": "transcription", "ok": stt_fish, "optional": True, "say":
-         "Transcription uses Fish Audio." if stt_fish else
-         "For Fish transcription, run `hermes config set stt.provider fish-audio` or choose Fish Audio in Desktop Settings."},
+        {"id": "transcription", "ok": stt_fish, "optional": True, "say": transcription_say},
         {"id": "desktop", "ok": True, "optional": True, "say":
          "In Hermes Desktop, the Voices page is in the sidebar (Desktop 0.21.5+)."},
     ]

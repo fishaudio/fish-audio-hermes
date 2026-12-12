@@ -107,6 +107,11 @@ def resolve_voice(value) -> str | None:
     return saved or (value if re.fullmatch(r"[A-Za-z0-9_-]{8,128}", value) else None)
 
 
+def is_fish_provider(provider):
+    # Match known registrations exactly. A similarly named custom provider can use a different voice.
+    return isinstance(provider, str) and provider.strip().casefold() in {"fish-audio", "fishaudio", "evaos-fishaudio"}
+
+
 def managed_leaf(*path) -> bool:
     try:
         from hermes_cli.managed_scope import managed_config_keys
@@ -338,6 +343,16 @@ def resolve_voice_source(call_voice, nested):
     if isinstance(call_voice, str) and re.fullmatch(r"[0-9a-f]{32}", call_voice):
         return call_voice, "call"
     return None, "default"
+
+
+def configured_model_speed(nested, allow_free):
+    """Settings form and preview cache inputs. A wallet-dependent model stays unset until synthesis."""
+    model, speed = nested.get("model"), nested.get("speed", 1.0)
+    model = canonical_model(model) if isinstance(model, str) else None
+    model = model if model in MODEL_IDS else None
+    if not allow_free and is_free_model(model):
+        model = DEFAULT_MODEL
+    return {"model": model, "speed": max(0.5, min(2.0, speed)) if _number(speed) else 1.0}
 
 
 def resolve_tts(call_voice, call_model, call_speed, call_format, output_path, *, key=""):
