@@ -2,7 +2,7 @@
 
 // src/desktop/plugin.tsx
 import {
-  host as host7,
+  host as host8,
   PALETTE_AREA,
   ROUTES_AREA,
   SIDEBAR_NAV_AREA,
@@ -12,56 +12,10 @@ import {
 } from "@hermes/plugin-sdk";
 
 // src/desktop/audio.ts
-import { atom } from "@hermes/plugin-sdk";
-var $playing = atom(null);
-var element = null;
-var objectUrl = null;
-function base64ToBlob(data, mime) {
-  const binary = atob(data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-function bytesToBase64(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return btoa(binary);
-}
-function play(key, data, mime) {
-  stop();
-  objectUrl = URL.createObjectURL(base64ToBlob(data, mime));
-  const audio = new Audio(objectUrl);
-  element = audio;
-  audio.onended = () => stop(key);
-  $playing.set(key);
-  void audio.play().catch(() => stop(key));
-}
-var epoch = 0;
-var playbackEpoch = () => epoch;
-function releasePlayback() {
-  epoch++;
-  stop();
-}
-function stop(key) {
-  if (key !== void 0 && $playing.get() !== key) return;
-  element?.pause();
-  element = null;
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl = null;
-  if ($playing.get() !== null) $playing.set(null);
-}
-var previews = /* @__PURE__ */ new Map();
-function cachedPreview(key) {
-  return previews.get(key);
-}
-function rememberPreview(key, value) {
-  previews.delete(key);
-  previews.set(key, value);
-  while (previews.size > 24) previews.delete(previews.keys().next().value);
-}
+import { atom as atom2, host as host3 } from "@hermes/plugin-sdk";
 
 // src/desktop/api.ts
-import { atom as atom2, host as host2, useValue as useValue2 } from "@hermes/plugin-sdk";
+import { atom, host as host2, useValue as useValue2 } from "@hermes/plugin-sdk";
 
 // src/desktop/strings.ts
 import { host, usePluginI18n, useValue } from "@hermes/plugin-sdk";
@@ -94,15 +48,15 @@ var LINKS = {
 var LANGUAGES = ["en", "zh", "ja", "ko", "es", "fr", "de", "it", "pt", "ru", "ar", "nl", "pl"];
 
 // src/desktop/api.ts
-var $available = atom2(null);
-var $account = atom2(null);
-var $availableError = atom2(null);
+var $available = atom(null);
+var $account = atom(null);
+var $availableError = atom(null);
 var agentEpoch = 0;
 var currentAgentEpoch = () => agentEpoch;
 var endAgentOperations = () => {
   agentEpoch++;
 };
-var $tab = atom2("library");
+var $tab = atom("library");
 var ApiError = class extends Error {
   constructor(kind, message, detail) {
     super(message);
@@ -240,6 +194,67 @@ function gatewayAtLeast(min) {
   return available ? versionAtLeast(available.version, min) : false;
 }
 
+// src/desktop/audio.ts
+var $playing = atom2(null);
+var element = null;
+var objectUrl = null;
+function base64ToBlob(data, mime) {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(binary);
+}
+function play(key, data, mime) {
+  stop();
+  const mine = epoch;
+  const failed = () => {
+    if (mine !== epoch) return;
+    stop();
+    host3.notify({ kind: "error", message: pluginCtx().i18n.t("playbackFailed") });
+  };
+  try {
+    objectUrl = URL.createObjectURL(base64ToBlob(data, mime));
+    const audio = new Audio(objectUrl);
+    element = audio;
+    audio.onended = () => {
+      if (mine === epoch) stop();
+    };
+    audio.onerror = failed;
+    $playing.set(key);
+    void audio.play().catch(failed);
+  } catch {
+    failed();
+  }
+}
+var epoch = 0;
+var playbackEpoch = () => epoch;
+var releasePlayback = () => stop();
+function stop(key) {
+  if (key !== void 0 && $playing.get() !== key) return;
+  epoch++;
+  element?.pause();
+  element = null;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = null;
+  if ($playing.get() !== null) $playing.set(null);
+}
+var previews = /* @__PURE__ */ new Map();
+var $previewRevision = atom2(0);
+function cachedPreview(key) {
+  return previews.get(key);
+}
+function rememberPreview(key, value) {
+  previews.delete(key);
+  previews.set(key, value);
+  while (previews.size > 24) previews.delete(previews.keys().next().value);
+  $previewRevision.set($previewRevision.get() + 1);
+}
+
 // src/desktop/limits.ts
 var clamp = (value, limit) => value.length <= limit ? value : Array.from(value).slice(0, limit).join("");
 var LIMITS = { title: 100, description: 500, instruction: 2e3, sampleText: 150, aliasName: 32, aliasVoice: 128, search: 100, previewText: 200 };
@@ -257,7 +272,7 @@ import {
   DialogTitle,
   EmptyState,
   ErrorState as ErrorState3,
-  host as host6,
+  host as host7,
   Input as Input3,
   SearchField,
   Select as Select2,
@@ -272,11 +287,11 @@ import {
   usePluginI18n as usePluginI18n6,
   useValue as useValue6
 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect2, useState as useState4 } from "react";
+import { useEffect as useEffect3, useState as useState4 } from "react";
 
 // src/desktop/create.tsx
-import { Button as Button2, Checkbox, Codicon as Codicon2, host as host3, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n3, useValue as useValue3 } from "@hermes/plugin-sdk";
-import { useRef, useState } from "react";
+import { Button as Button2, Checkbox, Codicon as Codicon2, host as host4, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n3, useValue as useValue3 } from "@hermes/plugin-sdk";
+import { useEffect, useRef, useState } from "react";
 
 // src/desktop/favourites.ts
 import { atom as atom3 } from "@hermes/plugin-sdk";
@@ -384,13 +399,14 @@ async function cloneVoice(files, meta, pin, deps, onProgress) {
 import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var label = { display: "grid", fontSize: 12, gap: 6, minWidth: 0 };
 var panel = { ...card, minWidth: 0, overflowWrap: "anywhere" };
-function CreateTab({ pin }) {
-  return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
-    /* @__PURE__ */ jsx2(DesignCard, { pin }),
-    /* @__PURE__ */ jsx2(CloneCard, { pin })
+var DESIGN_TTL_MS = 60 * 6e4;
+function CreateTab(props) {
+  return /* @__PURE__ */ jsxs2("div", { style: { display: props.active ? "grid" : "none", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
+    /* @__PURE__ */ jsx2(DesignCard, { ...props }),
+    /* @__PURE__ */ jsx2(CloneCard, { ...props })
   ] });
 }
-function CloneCard({ pin }) {
+function CloneCard({ active, pin }) {
   const t = usePluginI18n3(PLUGIN_ID);
   const billedNote = useAccountText("cloneBilled", "operatorCloneBilled");
   const client = useQueryClient();
@@ -413,9 +429,11 @@ function CloneCard({ pin }) {
     setFiles(chosen);
   };
   const inFlight = useRef(false);
+  const owner = currentAgentEpoch();
+  const current = () => currentAgentEpoch() === owner && !ambiguousRoute() && samePin(currentPin(), pin);
   const submit = async () => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return setStatus({ key: "agentChangedNothingSent", args: [] });
+    if (!current()) return setStatus({ key: "agentChangedNothingSent", args: [] });
     inFlight.current = true;
     setBusy(true);
     try {
@@ -426,7 +444,7 @@ function CloneCard({ pin }) {
         { current: currentPin, epoch: currentAgentEpoch, rest: (path, opts) => pluginCtx().rest(path, opts) },
         (n, sent, total) => setStatus({ key: "uploading", args: [n, files.length, Math.round(sent / Math.max(1, total) * 100)] })
       );
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setStatus({ key: keepCreated(pin, voice) ? "operatorCloned" : "cloned", args: [voice.title] });
       notifySavedName(voice);
       setFiles([]);
@@ -436,13 +454,14 @@ function CloneCard({ pin }) {
       void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin), "mine"] });
       void refreshAvailability();
     } catch (error) {
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setStatus(error instanceof AgentChanged ? { key: "agentChanged", args: [] } : errorText(error));
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(false);
+      if (current()) setBusy(false);
     }
   };
+  if (!active) return null;
   const ready = files.length > 0 && title.trim().length > 0 && consent && !busy;
   return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
     /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
@@ -485,7 +504,7 @@ function CloneCard({ pin }) {
     ] })
   ] });
 }
-function DesignCard({ pin }) {
+function DesignCard({ active, pin }) {
   const t = usePluginI18n3(PLUGIN_ID);
   const billedNote = useAccountText("designBilled", "operatorDesignBilled");
   const available = useValue3($available);
@@ -496,48 +515,78 @@ function DesignCard({ pin }) {
   const [candidates, setCandidates] = useState([]);
   const [names, setNames] = useState({});
   const [saved, setSaved] = useState({});
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [expired, setExpired] = useState(false);
   const [busy, setBusy] = useState(null);
   const inFlight = useRef(false);
+  const owner = currentAgentEpoch();
+  const current = () => currentAgentEpoch() === owner && !ambiguousRoute() && samePin(currentPin(), pin);
+  const expire = () => {
+    for (const candidate of candidates) if (candidate) stop(`design:${candidate.design_token}`);
+    if (candidates.some((c) => c && !saved[c.design_token])) setExpired(true);
+    setExpiresAt(0);
+    setCandidates([]);
+    setNames({});
+    setSaved({});
+  };
+  useEffect(() => {
+    if (!expiresAt || busy) return;
+    const timer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiresAt, busy, candidates, saved]);
   const design = async () => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host4.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     inFlight.current = true;
     setBusy("design");
     stop();
     try {
       const res = await post("/design", { instruction: instruction.trim(), n: 2 }, 18e4);
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setCandidates(res.candidates);
+      setExpiresAt(Date.now() + DESIGN_TTL_MS);
+      setExpired(false);
       setNames({});
       setSaved({});
       void refreshAvailability();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host3.notify({ kind: "error", message: errorText(error) });
+      if (current()) host4.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(null);
+      if (current()) setBusy(null);
     }
   };
   const save = async (candidate) => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host4.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (Date.now() >= expiresAt) return expire();
     const title = (names[candidate.design_token] ?? "").trim();
     inFlight.current = true;
     setBusy(candidate.design_token);
     try {
       const res = await post("/design/save", { design_token: candidate.design_token, title }, 12e4);
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setSaved({ ...saved, [candidate.design_token]: res.voice.title });
-      host3.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
+      host4.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
       notifySavedName({ ...res.voice, saved_name: res.saved_name, saved_name_note: res.saved_name_note });
       void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin), "mine"] });
     } catch (error) {
-      if (samePin(currentPin(), pin)) host3.notify({ kind: "error", message: errorText(error) });
+      if (!current()) return;
+      if (error instanceof ApiError && error.kind === "invalid" && error.message.startsWith("Unknown or expired design")) {
+        stop(`design:${candidate.design_token}`);
+        setExpired(true);
+        setCandidates(candidates.map((c) => c === candidate ? null : c));
+        setNames((currentNames) => {
+          const { [candidate.design_token]: removed, ...rest } = currentNames;
+          return rest;
+        });
+      } else host4.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(null);
+      if (current()) setBusy(null);
     }
   };
+  if (!active) return null;
   return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
     /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
     /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
@@ -555,7 +604,9 @@ function DesignCard({ pin }) {
       ),
       /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
       /* @__PURE__ */ jsx2("div", { children: /* @__PURE__ */ jsx2(Button2, { disabled: !instruction.trim() || busy !== null, loading: busy === "design", onClick: () => void design(), children: busy === "design" ? t("designing") : t("design") }) }),
+      expired && /* @__PURE__ */ jsx2("span", { role: "status", style: { ...muted, fontSize: 12 }, children: t("designExpired") }),
       candidates.map((candidate, i) => {
+        if (!candidate) return null;
         const key = `design:${candidate.design_token}`;
         return /* @__PURE__ */ jsxs2(
           "div",
@@ -566,7 +617,7 @@ function DesignCard({ pin }) {
                 Button2,
                 {
                   disabled: !candidate.audio,
-                  onClick: () => samePin(currentPin(), pin) && (playing === key ? stop() : candidate.audio && play(key, candidate.audio, candidate.mime)),
+                  onClick: () => current() && (playing === key ? stop() : candidate.audio && play(key, candidate.audio, candidate.mime)),
                   size: "xs",
                   variant: "secondary",
                   children: [
@@ -580,6 +631,7 @@ function DesignCard({ pin }) {
                   Input,
                   {
                     "aria-label": t("saveAsN", i + 1),
+                    disabled: busy === candidate.design_token,
                     onChange: (e) => setNames({ ...names, [candidate.design_token]: clamp(e.target.value, LIMITS.title) }),
                     placeholder: t("saveAs"),
                     value: names[candidate.design_token] ?? ""
@@ -605,8 +657,8 @@ function DesignCard({ pin }) {
   ] });
 }
 function notifySavedName(voice) {
-  if (voice.saved_name) host3.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
-  else if (voice.saved_name_note) host3.notify({ kind: "warning", message: voice.saved_name_note });
+  if (voice.saved_name) host4.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
+  else if (voice.saved_name_note) host4.notify({ kind: "warning", message: voice.saved_name_note });
 }
 
 // src/desktop/settings-page.tsx
@@ -614,7 +666,7 @@ import {
   Button as Button3,
   Codicon as Codicon3,
   ErrorState as ErrorState2,
-  host as host4,
+  host as host5,
   Input as Input2,
   ListRow,
   Select,
@@ -626,7 +678,7 @@ import {
   usePluginI18n as usePluginI18n4,
   useValue as useValue4
 } from "@hermes/plugin-sdk";
-import { useEffect, useRef as useRef2, useState as useState2 } from "react";
+import { useEffect as useEffect2, useRef as useRef2, useState as useState2 } from "react";
 import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var SETTINGS_VERSION = "1.4.0";
 var DEFAULT_MODEL = "__fish_default__";
@@ -720,7 +772,7 @@ function Sections({ pin, operator }) {
       (failure) => mine === generation.current && setError(failure)
     );
   };
-  useEffect(() => {
+  useEffect2(() => {
     load();
     return () => void generation.current++;
   }, []);
@@ -728,23 +780,23 @@ function Sections({ pin, operator }) {
   const favouriteTitle = (id) => favourites.find((f) => f.id === id)?.title;
   const write = async (id, send, apply) => {
     const i18n = pluginCtx().i18n;
-    if (!samePin(currentPin(), pin)) return host4.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host5.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
     const epoch2 = currentAgentEpoch();
     const mine = ++generation.current;
     setBusy(id);
     try {
       const res = await send();
       if (!samePin(currentPin(), pin) || epoch2 !== currentAgentEpoch()) {
-        return host4.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
+        return host5.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
       }
       if (mine === generation.current) apply(res);
     } catch (failure) {
-      if (samePin(currentPin(), pin)) host4.notify({ kind: "error", message: errorText(failure) });
+      if (samePin(currentPin(), pin)) host5.notify({ kind: "error", message: errorText(failure) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
     }
   };
-  const saved = (message) => host4.notify({ kind: "success", message });
+  const saved = (message) => host5.notify({ kind: "success", message });
   const applySettings = (res) => {
     const current2 = $available.get();
     if (current2) {
@@ -982,7 +1034,7 @@ function Sections({ pin, operator }) {
 }
 
 // src/desktop/providers.tsx
-import { Button as Button4, host as host5, usePluginI18n as usePluginI18n5, useValue as useValue5 } from "@hermes/plugin-sdk";
+import { Button as Button4, host as host6, usePluginI18n as usePluginI18n5, useValue as useValue5 } from "@hermes/plugin-sdk";
 import { useState as useState3 } from "react";
 import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 var providerName = (provider) => provider === "edge" ? "Edge" : provider;
@@ -1007,7 +1059,7 @@ function ProviderSummary({ pin, setup, expanded }) {
       const state = $available.get();
       if (!current() || !state) return;
       $available.set({ ...state, setup: response.setup });
-      host5.notify({ kind: "success", message: pluginCtx().i18n.t(service === "tts" ? "speechEnabled" : "dictationEnabled") });
+      host6.notify({ kind: "success", message: pluginCtx().i18n.t(service === "tts" ? "speechEnabled" : "dictationEnabled") });
     } catch (failure) {
       if (current()) setError(failure);
     } finally {
@@ -1088,7 +1140,7 @@ function VoicesPage() {
   const availableError = useValue6($availableError);
   const pin = useAgentPin();
   const { profile } = pin;
-  useEffect2(() => {
+  useEffect3(() => {
     if ($available.get() !== null) void refreshAvailability(false);
   }, []);
   if (ambiguousRoute()) {
@@ -1116,9 +1168,9 @@ function Frame({ children, profile, tabs }) {
   const { connectionId } = useAgentPin();
   const selectedTab = useValue6($tab);
   const [machine, setMachine] = useState4();
-  useEffect2(() => {
+  useEffect3(() => {
     let active = true;
-    if (connectionId) void host6.connections?.().then((rows) => {
+    if (connectionId) void host7.connections?.().then((rows) => {
       const match = rows.find((row) => row.id === connectionId);
       if (active && match) setMachine({ id: match.id, label: match.label });
     }, () => void 0);
@@ -1210,7 +1262,7 @@ function Body({ pin }) {
   const operator = available && available.account === false;
   const hidden = operator && (selected === "account" || selected === "mine");
   const tab = hidden ? "library" : selected;
-  useEffect2(() => {
+  useEffect3(() => {
     if (hidden) $tab.set("library");
   }, [hidden]);
   const tabs = /* @__PURE__ */ jsx5(
@@ -1222,19 +1274,19 @@ function Body({ pin }) {
       value: tab
     }
   );
-  useEffect2(() => () => releasePlayback(), []);
+  useEffect3(() => () => releasePlayback(), [tab]);
   return /* @__PURE__ */ jsxs5(Frame, { profile: pin.profile, tabs, children: [
     available && available.setup && (tab === "library" || tab === "setup") && /* @__PURE__ */ jsx5(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
     tab === "setup" && /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx5(SettingsPage, { embedded: true }) }),
     tab === "library" && /* @__PURE__ */ jsx5(Library, { pin }),
     tab === "mine" && /* @__PURE__ */ jsx5(MyVoices, { pin }),
-    tab === "create" && /* @__PURE__ */ jsx5(CreateTab, { pin }),
+    /* @__PURE__ */ jsx5(CreateTab, { active: tab === "create", pin }),
     tab === "account" && /* @__PURE__ */ jsx5(AccountTab, { pin })
   ] });
 }
 function useDebounced(value, ms) {
   const [settled, setSettled] = useState4(value);
-  useEffect2(() => {
+  useEffect3(() => {
     const timer = setTimeout(() => setSettled(value), ms);
     return () => clearTimeout(timer);
   }, [value, ms]);
@@ -1261,7 +1313,7 @@ function Library({ pin }) {
   const [favouritesOnly, setFavouritesOnly] = useState4(false);
   const q = useDebounced(text.trim(), 350);
   const favourites = useFavourites(pin);
-  useEffect2(() => setPage(1), [q, language]);
+  useEffect3(() => setPage(1), [q, language]);
   const voices = useQuery2({
     enabled: !favouritesOnly,
     queryFn: () => readFor(pin, query("/voices", { language: language === "any" ? void 0 : language, page, q })),
@@ -1325,37 +1377,55 @@ function Pager({ page, more, setPage }) {
     /* @__PURE__ */ jsx5(Button5, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
   ] });
 }
-var inFlightPreviews = /* @__PURE__ */ new Set();
+var inFlightPreviews = /* @__PURE__ */ new Map();
 var $previewText = atom4({});
 var previewTextFor = (pin) => ($previewText.get()[agentKey(pin)] ?? "").trim();
 var previewBase = (pin, voiceId) => `preview:${agentKey(pin)}:${voiceId}`;
-var playingFor = (playing, base) => playing === base || !!playing?.startsWith(`${base}:`);
+var previewKey = (base, text) => {
+  const available = $available.get();
+  const setup = available && available.setup;
+  return setup ? `${base}#${JSON.stringify([setup.model, setup.speed, text])}` : text ? `${base}:${text}` : base;
+};
+var previewCached = (pin, voiceId) => !!cachedPreview(previewKey(previewBase(pin, voiceId), previewTextFor(pin)));
+var playingFor = (playing, base) => playing === base || !!playing?.startsWith(`${base}:`) || !!playing?.startsWith(`${base}#`);
 var $usePending = atom4({});
 async function previewVoice(pin, voiceId) {
-  if (!samePin(currentPin(), pin)) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
   const text = previewTextFor(pin);
   const base = previewBase(pin, voiceId);
-  const key = `${base}${text ? `:${text}` : ""}`;
+  const key = previewKey(base, text);
   if (playingFor($playing.get(), base)) return stop();
   const cached = cachedPreview(key);
+  const owner = currentAgentEpoch();
+  const request = `${owner}:${base}`;
+  const pending = inFlightPreviews.get(request);
+  if (!cached && pending && pending.key !== key) return;
+  stop();
   if (cached) return play(key, cached.audio, cached.mime);
-  if (inFlightPreviews.has(base)) return;
-  inFlightPreviews.add(base);
-  const epoch2 = playbackEpoch();
+  if (pending) {
+    pending.epoch = playbackEpoch();
+    return;
+  }
+  const choice = { key, epoch: playbackEpoch() };
+  inFlightPreviews.set(request, choice);
   try {
     const res = await post("/preview", text ? { voice: voiceId, text } : { voice: voiceId });
-    if (!samePin(currentPin(), pin)) return;
+    if (currentAgentEpoch() !== owner || ambiguousRoute() || !samePin(currentPin(), pin)) return;
     rememberPreview(key, res);
-    if (playbackEpoch() === epoch2) play(key, res.audio, res.mime);
+    if (playbackEpoch() === choice.epoch) play(key, res.audio, res.mime);
     void refreshAvailability();
+  } catch (error) {
+    if (currentAgentEpoch() === owner && playbackEpoch() === choice.epoch) throw error;
   } finally {
-    inFlightPreviews.delete(base);
+    inFlightPreviews.delete(request);
   }
 }
 function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
   const t = usePluginI18n6(PLUGIN_ID);
   const billedNote = useAccountText("billedNote", "operatorBilledNote");
   const playing = useValue6($playing);
+  useValue6($previewRevision);
+  useValue6($previewText);
   const [busy, setBusy] = useState4(null);
   const available = useValue6($available);
   const setup = available ? available.setup : void 0;
@@ -1363,12 +1433,12 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
   const active = available && (setup ? setup.fish_tts : available.lastSave?.active);
   const pendingUse = useValue6($usePending)[agentKey(pin)];
   const run = async (id, action) => {
-    if (!samePin(currentPin(), pin)) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     setBusy(id);
     try {
       await action();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host6.notify({ kind: "error", message: errorText(error) });
+      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(error) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
     }
@@ -1391,7 +1461,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
           res.operator_pinned || res.setup?.tts_managed ? "useProviderByOperator" : res.setup ? "switchSpeech" : "useOtherProvider",
           res.setup ? providerName(res.provider) : res.provider
         )}` : res.provider === void 0 && res.message && res.message !== "Saved." ? ` ${res.message.replace(/^Saved\.\s*/, "")}` : "";
-        host6.notify({ kind: "success", message: (speaks ? i18n.t("usedVoice", voice.title, pin.profile) : i18n.t("savedVoice", voice.title)) + note });
+        host7.notify({ kind: "success", message: (speaks ? i18n.t("usedVoice", voice.title, pin.profile) : i18n.t("savedVoice", voice.title)) + note });
       });
     } finally {
       const { [agent]: mine, ...rest } = $usePending.get();
@@ -1400,6 +1470,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
   };
   return /* @__PURE__ */ jsx5("div", { style: { border: "1px solid var(--ui-stroke-tertiary)", borderRadius: 6 }, children: voices.map((voice, i) => {
     const isPlaying = playingFor(playing, previewBase(pin, voice.id));
+    const replay = previewCached(pin, voice.id);
     const selected = saved === voice.id;
     const parts = [voice.author, (voice.languages ?? []).join(", "), voice.task_count ? t("uses", voice.task_count) : "", voice.description].filter(Boolean).map((part, j, all) => /* @__PURE__ */ jsxs5("span", { children: [
       j ? j === all.length - 1 && voice.description ? " \u2014 " : " \xB7 " : "",
@@ -1427,15 +1498,15 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
             /* @__PURE__ */ jsxs5(
               Button5,
               {
-                "aria-label": t(isPlaying ? "stopVoice" : "previewVoice", voice.title),
+                "aria-label": t(isPlaying ? "stopVoice" : replay ? "replayVoice" : "previewVoice", voice.title),
                 loading: busy === `play:${voice.id}`,
                 onClick: () => void run(`play:${voice.id}`, () => previewVoice(pin, voice.id)),
                 size: "xs",
-                title: billedNote,
+                title: isPlaying ? t("stop") : replay ? t("replayVoice", voice.title) : billedNote,
                 variant: "secondary",
                 children: [
                   /* @__PURE__ */ jsx5(Codicon4, { name: isPlaying ? "debug-stop" : "play" }),
-                  isPlaying ? t("stop") : t("preview")
+                  t(isPlaying ? "stop" : replay ? "replay" : "preview")
                 ]
               }
             ),
@@ -1530,7 +1601,7 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
   const [busy, setBusy] = useState4(false);
   const [error, setError] = useState4(null);
   const [loadError, setLoadError] = useState4(null);
-  useEffect2(() => {
+  useEffect3(() => {
     let active = true;
     void readFor(pin, `/voices/${encodeURIComponent(voice.id)}`).then((res) => {
       if (!active) return;
@@ -1554,7 +1625,7 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
   const tooLong = "description" in fields && [...description].length > LIMITS.description;
   const disabled = loading || busy || !title.trim() || tooLong || !Object.keys(fields).length;
   const save = async () => {
-    if (!samePin(currentPin(), pin)) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     if (disabled) return;
     setBusy(true);
     try {
@@ -1564,7 +1635,7 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
       if (favourites.some((f) => f.id === voice.id)) writeFavourites(pin, favourites.map((f) => f.id === voice.id ? { ...f, title: updatedTitle } : f));
       onUpdated();
       if (!samePin(currentPin(), pin)) return;
-      host6.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
+      host7.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
       onClose();
     } catch (error2) {
       if (samePin(currentPin(), pin)) setError(error2);
@@ -1602,20 +1673,20 @@ function DeleteDialog({ pin, voice, onClose, onDeleted }) {
   const t = usePluginI18n6(PLUGIN_ID);
   const [typed, setTyped] = useState4("");
   const [busy, setBusy] = useState4(false);
-  useEffect2(() => setTyped(""), [voice]);
+  useEffect3(() => setTyped(""), [voice]);
   const confirm = async () => {
     if (!voice) return;
-    if (!samePin(currentPin(), pin)) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     setBusy(true);
     try {
       await call(`/voices/${encodeURIComponent(voice.id)}`, { method: "DELETE", timeoutMs: 6e4 });
       forgetFavourite(pin, voice.id);
       if (!samePin(currentPin(), pin)) return;
-      host6.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
+      host7.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
       onDeleted();
       onClose();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host6.notify({ kind: "error", message: errorText(error) });
+      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(error) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy(false);
     }
@@ -1641,7 +1712,7 @@ function AccountTab({ pin }) {
     retry: false,
     staleTime: 3e4
   });
-  useEffect2(() => {
+  useEffect3(() => {
     if (account.data && samePin(currentPin(), pin)) $account.set(account.data);
   }, [account.data]);
   const open = (url) => void pluginCtx().os.openExternal(url);
@@ -1715,6 +1786,10 @@ var en = {
   savedForFish: "Saved for Fish",
   savedVoice: (title) => `Saved ${title} for Fish Audio.`,
   switchSpeech: (provider) => `${provider} still speaks replies. Switch to Fish Audio in Voice settings.`,
+  replay: "Replay",
+  replayVoice: (title) => `Replay ${title} from cache`,
+  playbackFailed: "Couldn\u2019t play this sample. Check your audio output and try again.",
+  designExpired: "A design expired. You can create new candidates.",
   checkPlugin: "Check that Fish Audio is installed and enabled for this agent. If you just enabled it, try again before restarting the gateway.",
   forAgent: (profile) => `For ${agentName(profile)}`,
   tabs: { library: "Library", mine: "My voices", create: "Create", account: "Account" },
@@ -1755,7 +1830,7 @@ var en = {
     pl: "Polish"
   },
   favouritesOnly: "Favourites",
-  billedNote: "Preview plays a short sample and is billed to your Fish Audio account.",
+  billedNote: "Preview generates a billed sample. Replay uses the cached audio for free.",
   previewText: "Preview text",
   previewTextPlaceholder: "Type a passage to hear each voice read it",
   previewTextHint: (n) => `Optional, up to ${n} characters; empty plays a short default line.`,
@@ -1952,6 +2027,10 @@ var zh = {
   savedForFish: "\u5DF2\u4E3A Fish \u4FDD\u5B58",
   savedVoice: (title) => `\u5DF2\u4E3A Fish Audio \u4FDD\u5B58 ${title}\u3002`,
   switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002\u8BF7\u5728\u8BED\u97F3\u8BBE\u7F6E\u4E2D\u5207\u6362\u5230 Fish Audio\u3002`,
+  replay: "\u91CD\u64AD",
+  replayVoice: (title) => `\u4ECE\u7F13\u5B58\u91CD\u64AD ${title}`,
+  playbackFailed: "\u65E0\u6CD5\u64AD\u653E\u8BE5\u793A\u4F8B\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u8F93\u51FA\u540E\u91CD\u8BD5\u3002",
+  designExpired: "\u4E00\u4E2A\u8BBE\u8BA1\u5DF2\u8FC7\u671F\uFF0C\u53EF\u91CD\u65B0\u751F\u6210\u5019\u9009\u58F0\u97F3\u3002",
   checkPlugin: "\u8BF7\u68C0\u67E5\u6B64\u667A\u80FD\u4F53\u662F\u5426\u5DF2\u5B89\u88C5\u5E76\u542F\u7528 Fish Audio\u3002\u5982\u679C\u521A\u542F\u7528\uFF0C\u8BF7\u5148\u91CD\u8BD5\uFF0C\u518D\u8003\u8651\u91CD\u542F\u7F51\u5173\u3002",
   forAgent: (profile) => `\u7528\u4E8E${agentName2(profile)}`,
   tabs: { library: "\u58F0\u97F3\u5E93", mine: "\u6211\u7684\u58F0\u97F3", create: "\u521B\u5EFA", account: "\u8D26\u6237" },
@@ -1990,7 +2069,7 @@ var zh = {
     pl: "\u6CE2\u5170\u8BED"
   },
   favouritesOnly: "\u6536\u85CF",
-  billedNote: "\u8BD5\u542C\u4F1A\u64AD\u653E\u4E00\u5C0F\u6BB5\u6837\u672C\uFF0C\u8D39\u7528\u8BA1\u5165\u4F60\u7684 Fish Audio \u8D26\u6237\u3002",
+  billedNote: "\u751F\u6210\u8BD5\u542C\u6837\u672C\u4F1A\u6536\u8D39\u3002\u91CD\u64AD\u7F13\u5B58\u7684\u97F3\u9891\u514D\u8D39\u3002",
   previewText: "\u8BD5\u542C\u6587\u672C",
   previewTextPlaceholder: "\u8F93\u5165\u4E00\u6BB5\u6587\u5B57\uFF0C\u542C\u6BCF\u4E2A\u58F0\u97F3\u6717\u8BFB",
   previewTextHint: (n) => `\u53EF\u9009\uFF0C\u6700\u591A ${n} \u4E2A\u5B57\u7B26\uFF1B\u7559\u7A7A\u5219\u64AD\u653E\u4E00\u53E5\u7B80\u77ED\u7684\u9ED8\u8BA4\u8BED\u53E5\u3002`,
@@ -2184,6 +2263,10 @@ var zhHant = {
   savedForFish: "\u5DF2\u70BA Fish \u5132\u5B58",
   savedVoice: (title) => `\u5DF2\u70BA Fish Audio \u5132\u5B58 ${title}\u3002`,
   switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002\u8ACB\u5728\u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u5207\u63DB\u81F3 Fish Audio\u3002`,
+  replay: "\u91CD\u64AD",
+  replayVoice: (title) => `\u5F9E\u5FEB\u53D6\u91CD\u64AD ${title}`,
+  playbackFailed: "\u7121\u6CD5\u64AD\u653E\u6B64\u7BC4\u4F8B\u3002\u8ACB\u6AA2\u67E5\u97F3\u8A0A\u8F38\u51FA\u4E26\u91CD\u8A66\u3002",
+  designExpired: "\u4E00\u500B\u8A2D\u8A08\u5DF2\u904E\u671F\uFF0C\u60A8\u53EF\u4EE5\u91CD\u65B0\u7522\u751F\u5019\u9078\u8072\u97F3\u3002",
   checkPlugin: "\u8ACB\u6AA2\u67E5\u6B64\u4EE3\u7406\u7A0B\u5F0F\u662F\u5426\u5DF2\u5B89\u88DD\u4E26\u555F\u7528 Fish Audio\u3002\u5982\u679C\u525B\u555F\u7528\uFF0C\u8ACB\u5148\u91CD\u8A66\uFF0C\u518D\u8003\u616E\u91CD\u65B0\u555F\u52D5\u9598\u9053\u3002",
   forAgent: (profile) => `\u7528\u65BC${agentName3(profile)}`,
   tabs: { library: "\u8072\u97F3\u5EAB", mine: "\u6211\u7684\u8072\u97F3", create: "\u5EFA\u7ACB", account: "\u5E33\u6236" },
@@ -2222,7 +2305,7 @@ var zhHant = {
     pl: "\u6CE2\u862D\u6587"
   },
   favouritesOnly: "\u6536\u85CF",
-  billedNote: "\u8A66\u807D\u6703\u64AD\u653E\u4E00\u5C0F\u6BB5\u7BC4\u4F8B\uFF0C\u8CBB\u7528\u8A08\u5165\u60A8\u7684 Fish Audio \u5E33\u6236\u3002",
+  billedNote: "\u7522\u751F\u8A66\u807D\u7BC4\u4F8B\u6703\u6536\u8CBB\u3002\u91CD\u64AD\u5FEB\u53D6\u7684\u97F3\u8A0A\u514D\u8CBB\u3002",
   previewText: "\u8A66\u807D\u6587\u5B57",
   previewTextPlaceholder: "\u8F38\u5165\u4E00\u6BB5\u6587\u5B57\uFF0C\u807D\u6BCF\u500B\u8072\u97F3\u6717\u8B80",
   previewTextHint: (n) => `\u9078\u586B\uFF0C\u6700\u591A ${n} \u500B\u5B57\u5143\uFF1B\u7559\u7A7A\u5247\u64AD\u653E\u4E00\u53E5\u7C21\u77ED\u7684\u9810\u8A2D\u8A9E\u53E5\u3002`,
@@ -2416,6 +2499,10 @@ var ja = {
   savedForFish: "Fish \u7528\u306B\u4FDD\u5B58\u6E08\u307F",
   savedVoice: (title) => `\u300C${title}\u300D\u3092 Fish Audio \u7528\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002`,
   switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002\u97F3\u58F0\u8A2D\u5B9A\u3067 Fish Audio \u306B\u5207\u308A\u66FF\u3048\u3066\u304F\u3060\u3055\u3044\u3002`,
+  replay: "\u518D\u751F",
+  replayVoice: (title) => `\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u300C${title}\u300D\u3092\u518D\u751F`,
+  playbackFailed: "\u30B5\u30F3\u30D7\u30EB\u3092\u518D\u751F\u3067\u304D\u307E\u305B\u3093\u3002\u97F3\u58F0\u51FA\u529B\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  designExpired: "\u30C7\u30B6\u30A4\u30F3\u306E\u6709\u52B9\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u65B0\u3057\u3044\u5019\u88DC\u3092\u4F5C\u6210\u3067\u304D\u307E\u3059\u3002",
   checkPlugin: "\u3053\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306B Fish Audio \u304C\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3055\u308C\u3001\u6709\u52B9\u306B\u306A\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u6709\u52B9\u306B\u3057\u305F\u76F4\u5F8C\u306F\u3001\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4\u3092\u518D\u8D77\u52D5\u3059\u308B\u524D\u306B\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   forAgent: (profile) => `${agentName4(profile)}\u7528`,
   tabs: { library: "\u30E9\u30A4\u30D6\u30E9\u30EA", mine: "\u30DE\u30A4\u30DC\u30A4\u30B9", create: "\u4F5C\u6210", account: "\u30A2\u30AB\u30A6\u30F3\u30C8" },
@@ -2454,7 +2541,7 @@ var ja = {
     pl: "\u30DD\u30FC\u30E9\u30F3\u30C9\u8A9E"
   },
   favouritesOnly: "\u304A\u6C17\u306B\u5165\u308A",
-  billedNote: "\u8A66\u8074\u3067\u306F\u77ED\u3044\u30B5\u30F3\u30D7\u30EB\u304C\u518D\u751F\u3055\u308C\u3001Fish Audio \u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u8AB2\u91D1\u3055\u308C\u307E\u3059\u3002",
+  billedNote: "\u8A66\u8074\u7528\u30B5\u30F3\u30D7\u30EB\u306E\u751F\u6210\u306F\u6709\u6599\u3067\u3059\u3002\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u306E\u518D\u751F\u306F\u7121\u6599\u3067\u3059\u3002",
   previewText: "\u8A66\u8074\u30C6\u30AD\u30B9\u30C8",
   previewTextPlaceholder: "\u5404\u30DC\u30A4\u30B9\u306B\u8AAD\u307E\u305B\u305F\u3044\u6587\u7AE0\u3092\u5165\u529B",
   previewTextHint: (n) => `\u4EFB\u610F\u3001\u6700\u5927 ${n} \u6587\u5B57\u3002\u7A7A\u6B04\u306E\u5834\u5408\u306F\u77ED\u3044\u65E2\u5B9A\u306E\u6587\u3092\u518D\u751F\u3057\u307E\u3059\u3002`,
@@ -2650,6 +2737,10 @@ var ar = {
   savedForFish: "\u0645\u062D\u0641\u0648\u0638 \u0644\u0640 Fish",
   savedVoice: (title) => `\u062D\u064F\u0641\u0638 ${isolate(title)} \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0647 \u0645\u0639 Fish Audio.`,
   switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F. \u0627\u062E\u062A\u0631 Fish Audio \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0635\u0648\u062A.`,
+  replay: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
+  replayVoice: (title) => `\u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 ${isolate(title)} \u0645\u0646 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0645\u0624\u0642\u062A\u0629`,
+  playbackFailed: "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629. \u062A\u062D\u0642\u0651\u0642 \u0645\u0646 \u0645\u062E\u0631\u062C \u0627\u0644\u0635\u0648\u062A \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
+  designExpired: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0623\u062D\u062F \u0627\u0644\u062A\u0635\u0627\u0645\u064A\u0645. \u064A\u0645\u0643\u0646\u0643 \u0625\u0646\u0634\u0627\u0621 \u0623\u0635\u0648\u0627\u062A \u0645\u0631\u0634\u062D\u0629 \u062C\u062F\u064A\u062F\u0629.",
   checkPlugin: "\u062A\u0623\u0643\u0651\u062F \u0645\u0646 \u062A\u062B\u0628\u064A\u062A Fish Audio \u0648\u062A\u0641\u0639\u064A\u0644\u0647 \u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644. \u0625\u0630\u0627 \u0641\u0639\u0651\u0644\u062A\u0647 \u0644\u0644\u062A\u0648 \u0641\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627 \u0642\u0628\u0644 \u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0628\u0648\u0627\u0628\u0629.",
   forAgent: (profile) => profile && profile !== "default" ? `\u0644\u0644\u0648\u0643\u064A\u0644 ${isolate(profile)}` : "\u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644",
   tabs: { library: "\u0627\u0644\u0645\u0643\u062A\u0628\u0629", mine: "\u0623\u0635\u0648\u0627\u062A\u064A", create: "\u0625\u0646\u0634\u0627\u0621", account: "\u0627\u0644\u062D\u0633\u0627\u0628" },
@@ -2688,7 +2779,7 @@ var ar = {
     pl: "\u0627\u0644\u0628\u0648\u0644\u0646\u062F\u064A\u0629"
   },
   favouritesOnly: "\u0627\u0644\u0645\u0641\u0636\u0644\u0629",
-  billedNote: "\u062A\u0634\u063A\u0651\u0644 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u064A\u0646\u0629 \u0642\u0635\u064A\u0631\u0629 \u0648\u062A\u064F\u062D\u062A\u0633\u0628 \u062A\u0643\u0644\u0641\u062A\u0647\u0627 \u0639\u0644\u0649 \u062D\u0633\u0627\u0628\u0643 \u0641\u064A Fish Audio.",
+  billedNote: "\u062A\u064F\u062D\u062A\u0633\u0628 \u062A\u0643\u0644\u0641\u0629 \u0639\u0646\u062F \u0625\u0646\u0634\u0627\u0621 \u0639\u064A\u0646\u0629 \u0644\u0644\u0645\u0639\u0627\u064A\u0646\u0629. \u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629 \u0645\u0624\u0642\u062A\u064B\u0627 \u0645\u062C\u0627\u0646\u064A\u0629.",
   previewText: "\u0646\u0635 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629",
   previewTextPlaceholder: "\u0627\u0643\u062A\u0628 \u0646\u0635\u064B\u0627 \u0644\u062A\u0633\u0645\u0639 \u0643\u0644 \u0635\u0648\u062A \u064A\u0642\u0631\u0624\u0647",
   previewTextHint: (n) => `\u0627\u062E\u062A\u064A\u0627\u0631\u064A\u060C \u062D\u062A\u0649 ${isolate(n)} \u062D\u0631\u0641\u061B \u0625\u0630\u0627 \u062A\u064F\u0631\u0643 \u0641\u0627\u0631\u063A\u064B\u0627 \u062A\u064F\u0634\u063A\u064E\u0651\u0644 \u062C\u0645\u0644\u0629 \u0642\u0635\u064A\u0631\u0629 \u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629.`,
@@ -2882,6 +2973,10 @@ var ru = {
   savedForFish: "\u0414\u043B\u044F Fish",
   savedVoice: (title) => `\u0413\u043E\u043B\u043E\u0441 ${title} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0434\u043B\u044F Fish Audio.`,
   switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 Fish Audio \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0433\u043E\u043B\u043E\u0441\u0430.`,
+  replay: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
+  replayVoice: (title) => `\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 ${title} \u0438\u0437 \u043A\u0435\u0448\u0430`,
+  playbackFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u043E\u0431\u0440\u0430\u0437\u0435\u0446. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0443\u0434\u0438\u043E\u0432\u044B\u0445\u043E\u0434 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  designExpired: "\u0421\u0440\u043E\u043A \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u0430 \u0438\u0441\u0442\u0451\u043A. \u041C\u043E\u0436\u043D\u043E \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0435 \u0433\u043E\u043B\u043E\u0441\u0430.",
   checkPlugin: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0438 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u043B\u0438 Fish Audio \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0430\u0433\u0435\u043D\u0442\u0430. \u0415\u0441\u043B\u0438 \u0432\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0442\u043E \u0432\u043A\u043B\u044E\u0447\u0438\u043B\u0438 \u043F\u043B\u0430\u0433\u0438\u043D, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u043F\u0435\u0440\u0435\u0434 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u043E\u043C \u0448\u043B\u044E\u0437\u0430.",
   forAgent: (profile) => `\u0414\u043B\u044F ${agentName6(profile)}`,
   tabs: { library: "\u0411\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430", mine: "\u041C\u043E\u0438 \u0433\u043E\u043B\u043E\u0441\u0430", create: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C", account: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442" },
@@ -2920,7 +3015,7 @@ var ru = {
     pl: "\u041F\u043E\u043B\u044C\u0441\u043A\u0438\u0439"
   },
   favouritesOnly: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435",
-  billedNote: "\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0438\u0442 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439 \u043E\u0431\u0440\u0430\u0437\u0435\u0446 \u0438 \u043E\u043F\u043B\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0441 \u0432\u0430\u0448\u0435\u0433\u043E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 Fish Audio.",
+  billedNote: "\u0421\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u043E\u0431\u0440\u0430\u0437\u0446\u0430 \u0434\u043B\u044F \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043F\u043B\u0430\u0442\u043D\u043E\u0435. \u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E\u0435 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u0435 \u0438\u0437 \u043A\u0435\u0448\u0430 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E.",
   previewText: "\u0422\u0435\u043A\u0441\u0442 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0438\u0432\u0430\u043D\u0438\u044F",
   previewTextPlaceholder: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043E\u0442\u0440\u044B\u0432\u043E\u043A, \u0447\u0442\u043E\u0431\u044B \u0443\u0441\u043B\u044B\u0448\u0430\u0442\u044C \u0435\u0433\u043E \u043A\u0430\u0436\u0434\u044B\u043C \u0433\u043E\u043B\u043E\u0441\u043E\u043C",
   previewTextHint: (n) => `\u041D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E, \u0434\u043E ${n} \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432; \u0435\u0441\u043B\u0438 \u043F\u0443\u0441\u0442\u043E, \u0437\u0432\u0443\u0447\u0438\u0442 \u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F \u0444\u0440\u0430\u0437\u0430 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E.`,
@@ -3114,6 +3209,10 @@ var fr = {
   savedForFish: "Pour Fish",
   savedVoice: (title) => `Voix ${title} enregistr\xE9e pour Fish Audio.`,
   switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses. Choisissez Fish Audio dans les r\xE9glages vocaux.`,
+  replay: "R\xE9\xE9couter",
+  replayVoice: (title) => `R\xE9\xE9couter ${title} depuis le cache`,
+  playbackFailed: "Lecture impossible. V\xE9rifiez votre sortie audio et r\xE9essayez.",
+  designExpired: "Une cr\xE9ation a expir\xE9. Vous pouvez g\xE9n\xE9rer de nouvelles voix.",
   checkPlugin: "V\xE9rifiez que Fish Audio est install\xE9 et activ\xE9 pour cet agent. Si vous venez de l\u2019activer, r\xE9essayez avant de red\xE9marrer la passerelle.",
   forAgent: (profile) => `Pour ${agentName7(profile)}`,
   tabs: { library: "Biblioth\xE8que", mine: "Mes voix", create: "Cr\xE9er", account: "Compte" },
@@ -3152,7 +3251,7 @@ var fr = {
     pl: "Polonais"
   },
   favouritesOnly: "Favoris",
-  billedNote: "L\u2019aper\xE7u joue un court extrait et est factur\xE9 \xE0 votre compte Fish Audio.",
+  billedNote: "Chaque nouvel aper\xE7u est factur\xE9. La r\xE9\xE9coute de l\u2019extrait en cache est gratuite.",
   previewText: "Texte d'aper\xE7u",
   previewTextPlaceholder: "Saisissez un passage \xE0 faire lire par chaque voix",
   previewTextHint: (n) => `Facultatif, jusqu'\xE0 ${n} caract\xE8res ; vide, une courte phrase par d\xE9faut est lue.`,
@@ -3346,6 +3445,10 @@ var de = {
   savedForFish: "F\xFCr Fish gespeichert",
   savedVoice: (title) => `${title} f\xFCr Fish Audio gespeichert.`,
   switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten. Wechsle in den Spracheinstellungen zu Fish Audio.`,
+  replay: "Erneut abspielen",
+  replayVoice: (title) => `${title} aus dem Cache abspielen`,
+  playbackFailed: "Die Wiedergabe ist fehlgeschlagen. Pr\xFCfe die Audioausgabe und versuche es erneut.",
+  designExpired: "Ein Entwurf ist abgelaufen. Du kannst neue Vorschl\xE4ge erstellen.",
   checkPlugin: "Pr\xFCfe, ob Fish Audio f\xFCr diesen Agenten installiert und aktiviert ist. Versuche es nach der Aktivierung erneut, bevor du das Gateway neu startest.",
   forAgent: (profile) => `F\xFCr ${agentName8(profile)}`,
   tabs: { library: "Bibliothek", mine: "Meine Stimmen", create: "Erstellen", account: "Konto" },
@@ -3384,7 +3487,7 @@ var de = {
     pl: "Polnisch"
   },
   favouritesOnly: "Favoriten",
-  billedNote: "Die Vorschau spielt eine kurze H\xF6rprobe ab und wird Ihrem Fish Audio-Konto berechnet.",
+  billedNote: "Eine neue H\xF6rprobe ist kostenpflichtig. Erneutes Abspielen aus dem Cache ist kostenlos.",
   previewText: "Vorschautext",
   previewTextPlaceholder: "Text eingeben, den jede Stimme vorlesen soll",
   previewTextHint: (n) => `Optional, bis zu ${n} Zeichen; leer spielt einen kurzen Standardsatz.`,
@@ -3578,6 +3681,10 @@ var es = {
   savedForFish: "Guardada para Fish",
   savedVoice: (title) => `Se guard\xF3 ${title} para Fish Audio.`,
   switchSpeech: (provider) => `${provider} sigue leyendo las respuestas. Cambia a Fish Audio en Ajustes de voz.`,
+  replay: "Reproducir de nuevo",
+  replayVoice: (title) => `Reproducir ${title} desde la cach\xE9`,
+  playbackFailed: "No se pudo reproducir la muestra. Comprueba la salida de audio y vuelve a intentarlo.",
+  designExpired: "Un dise\xF1o ha caducado. Puedes generar m\xE1s voces.",
   checkPlugin: "Comprueba que Fish Audio est\xE9 instalado y activado para este agente. Si acabas de activarlo, vuelve a intentarlo antes de reiniciar la puerta de enlace.",
   forAgent: (profile) => `Para ${agentName9(profile)}`,
   tabs: { library: "Biblioteca", mine: "Mis voces", create: "Crear", account: "Cuenta" },
@@ -3616,7 +3723,7 @@ var es = {
     pl: "Polaco"
   },
   favouritesOnly: "Favoritos",
-  billedNote: "La vista previa reproduce una muestra breve y se factura a tu cuenta de Fish Audio.",
+  billedNote: "Generar una vista previa tiene coste. Volver a reproducir la muestra guardada es gratis.",
   previewText: "Texto de muestra",
   previewTextPlaceholder: "Escribe un texto para o\xEDr c\xF3mo lo lee cada voz",
   previewTextHint: (n) => `Opcional, hasta ${n} caracteres; vac\xEDo reproduce una frase breve predeterminada.`,
@@ -3783,7 +3890,7 @@ var PROBE_INTERVAL_MS = 6e4;
 var ACCOUNT_REFRESH_MS = 5 * 6e4;
 function openTab(tab) {
   $tab.set(tab);
-  host7.navigate(PAGE_PATH);
+  host8.navigate(PAGE_PATH);
 }
 function CreditChip() {
   const t = usePluginI18n7(PLUGIN_ID);
@@ -3964,7 +4071,7 @@ function registerAvailabilityGate(ctx) {
     show(false);
     void probe(true);
   };
-  const stops = [host7.state.profile.listen(onAgentChange), host7.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
+  const stops = [host8.state.profile.listen(onAgentChange), host8.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
     if (disposed) return;
     removeSetup();
     removeSetup = registerSetup();
@@ -3973,7 +4080,7 @@ function registerAvailabilityGate(ctx) {
     show(false);
     show(true, accountShown);
   }), stopInterval];
-  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host7.state;
+  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host8.state;
   if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange));
   if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange));
   if (gateway) stops.push(gateway.listen((state) => {

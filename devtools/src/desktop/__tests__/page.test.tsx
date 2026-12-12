@@ -65,7 +65,7 @@ describe('Voices page', () => {
     )
     await flush()
     expect(screen.getByText('Narrator')).toBeTruthy()
-    expect(screen.getAllByText(/billed to your Fish Audio account/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/billed sample.*Replay.*free/)).toBeTruthy()
     expect(calls[0].path).toBe('/voices?page=1')
     fireEvent.click(screen.getByText('Use'))
     await flush()
@@ -165,7 +165,7 @@ describe('selected-agent dispatch and completion guards', () => {
     expect(previews()).toEqual([{ voice }, { voice, text: 'Chapter one. It was a cold night.' }])
     expect(audio.cachedPreview(`preview:conn-1::default:${voice}:Chapter one. It was a cold night.`)).toBeTruthy()
     audio.stop()
-    fireEvent.click(screen.getByRole('button', { name: en.previewVoice('Storyteller') }))
+    fireEvent.click(screen.getByRole('button', { name: en.replayVoice('Storyteller') }))
     await flush()
     expect(previews()).toHaveLength(2)  // the same text replays from the cache, unbilled
     expect(playback).toHaveBeenCalledTimes(3)
