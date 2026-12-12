@@ -58,6 +58,7 @@ declare module '@hermes/plugin-sdk' {
     }
     register(contribution: Contribution<any>): () => void
     onDispose(fn: () => void): void
+    onEvent?(type: string, listener: () => void): () => void
     /** Both return a cancel function (not a timer id). */
     setTimeout(fn: () => void, ms: number): () => void
     setInterval(fn: () => void, ms: number): () => void

@@ -74,8 +74,9 @@ read-aloud and voice notes go through it.
 Run `/fish setup` from chat, follow its next step until Ready, then hear a short billed sample with `/fish preview`.
 
 1. **Get a key** at <https://fish.audio/app/api-keys>. New accounts can start on Fish's free `s3-pro-free` model.
-2. **Add it** with `hermes fish login` on the machine running Hermes, or open **Voices ▸ Enter API key** in Desktop
-   and save it in the selected agent's Fish Audio settings. If Voices is missing, search the command palette for
+2. **Add it** with `hermes fish login` on the machine running Hermes, or open **Voices** in Desktop, review the
+   speech and dictation choices, then choose **Enter API key** and save it in the selected agent's Fish Audio settings.
+   If Voices is missing, search the command palette for
    **Fish Audio · Setup**. You can also use `hermes tools` ▸ Text-to-Speech ▸ Fish Audio.
    `login` checks the key against your Fish wallet and saves it to the
    active profile. It makes Fish Audio the speech and transcription provider where none is set; it replaces another
@@ -181,6 +182,22 @@ Syntax and target resolution are documented in the Hermes 0.23.1 sources:
 [chat-name resolution](https://github.com/NousResearch/hermes-agent/blob/v0.23.1/tools/send_message_targets.py).
 
 ## Hermes Desktop
+
+### Connect your account
+
+Open **Voices** before saving your first key. **Use Fish for speech** starts checked when Hermes is using its
+built-in Edge fallback. Clear it to keep Edge. If you already chose a provider, including Edge, check the box
+to replace it. **Use Fish for dictation** is a separate opt-in. Managed providers and disabled dictation stay unchanged.
+
+![First connection with speech selected and dictation off](docs/media/desktop-v1-activation.png)
+
+Save the key in Hermes. Once the gateway sees the new key, it verifies your account and applies your choices
+together. Verification reads account information without generating audio. Future speech and transcription
+can incur charges. Keep the same agent and Desktop window open during setup. If the key takes time to appear,
+return to **Voices** and choose **Check again**. A gateway restart can also pick up the key.
+
+Opening Desktop with an existing key leaves your providers alone. If you restarted Desktop, switched agents
+or skipped activation, use the controls below.
 
 ![Voices in Desktop v1 with Edge speaking and Clara saved for Fish](docs/media/desktop-v1-library.png)
 
@@ -437,7 +454,8 @@ the wallet that users can't see.
   after the clone, or by the next upload once idle for 15 minutes. With a key set, Desktop reads your Fish
   wallet when an agent is selected and about every five minutes, for the status-bar credit; favourites stay in
   Desktop's plugin storage on that computer, and fetched previews stay in the window's memory until it closes.
-- In **Voices**, each confirmed provider switch changes only speech or only dictation for that profile.
+- During first connection, Desktop applies the selected providers to that profile. Later switches in **Voices**
+  change only the provider you confirm.
   Future text or audio sent to Fish may incur charges.
 
 ## Compatibility

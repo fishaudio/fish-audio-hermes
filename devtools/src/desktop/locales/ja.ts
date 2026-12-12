@@ -21,6 +21,8 @@ export const ja = {
   disabled: 'オフ',
   chained: '連携モード',
   hermesVoice: 'Hermes の音声設定',
+  afterVerification: 'API キーの確認後',
+  replacesProvider: (provider: string) => `${provider} から切り替え`,
   selectSpeech: 'Fish で読み上げる',
   selectDictation: 'Fish で音声入力',
   speechEnabled: 'Fish Audio が返信を読み上げます。',

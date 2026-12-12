@@ -21,6 +21,8 @@ export const es = {
   disabled: 'Desactivado',
   chained: 'Encadenado',
   hermesVoice: 'Voz de Hermes',
+  afterVerification: 'Una vez verificada tu clave de API',
+  replacesProvider: (provider: string) => `sustituye a ${provider}`,
   selectSpeech: 'Usar Fish para la voz',
   selectDictation: 'Usar Fish para dictar',
   speechEnabled: 'Fish Audio ya lee las respuestas.',

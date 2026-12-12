@@ -64,7 +64,7 @@ def env(monkeypatch, tmp_path):
     secrets, settings, media, voices, models = (api._fa(n) for n in ("secrets", "settings", "media", "voices", "models"))
     # The dashboard runs its own copy of fish_audio, so pin its clock too (conftest pins only fish_audio.models).
     monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime(2026, 10, 31, tzinfo=tz)))
-    monkeypatch.setattr(secrets, "fish_api_key", lambda: active().key)
+    monkeypatch.setattr(secrets, "fish_api_key", lambda **_: active().key)
     monkeypatch.setattr(settings, "_config", lambda: active().config)
     monkeypatch.setattr(media, "audio_output_dir", lambda: active().home / "audio")
     monkeypatch.setattr(media, "_hermes_home", lambda: active().home)
@@ -131,11 +131,19 @@ def test_available_reports_version_and_key_state(env, monkeypatch):
              "voice": None, "voice_managed": False, "model": "s2.1-pro", "speed": 1.0}
     with respx.mock as mock:
         assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION,
-                                        "key": True, "account": True, "free_model": "active", "setup": setup}
-        monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
+                                        "key": True, "account": True, "activation": True, "free_model": "active", "setup": setup}
+        monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda **_: "")
         available = env.get("/available")
-        assert available["key"] is False and available["setup"] == setup
+        assert available["activation"] is True and available["key"] is False and available["setup"] == setup
         assert not mock.calls
+
+
+def test_available_does_not_arm_activation_when_secrets_are_unreadable(env, monkeypatch):
+    def failed(**kwargs):
+        raise RuntimeError("secret backend unavailable")
+    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", failed)
+    available = env.get("/available")
+    assert available["activation"] is False and available["key"] is False
 
 
 @pytest.mark.parametrize("provider,expected", [
@@ -978,6 +986,8 @@ def test_operator_available_and_account_never_read_wallet(env, monkeypatch):
     assert env.get("/available")["account"] is False
     assert env.get("/account") == {"ok": False, "kind": "operator_account",
         "message": "Billing for this agent's voice service is handled by its operator."}
+    refused(env.post("/activate", speech="keep", expected_tts="fish-audio",
+                     dictation=True, expected_stt="auto"), "operator_account")
     # One operator key can serve many agents: the account's own voices and deletes span all of them.
     with respx.mock(assert_all_called=False) as mock:
         refused(env.get("/voices", self="true"), "operator_account")

@@ -21,6 +21,8 @@ export const de = {
   disabled: 'Aus',
   chained: 'Verkettet',
   hermesVoice: 'Hermes-Sprachoptionen',
+  afterVerification: 'Nach der Prüfung des API-Schlüssels',
+  replacesProvider: (provider: string) => `ersetzt ${provider}`,
   selectSpeech: 'Fish für Sprachausgabe',
   selectDictation: 'Fish für Diktate',
   speechEnabled: 'Fish Audio spricht jetzt die Antworten.',

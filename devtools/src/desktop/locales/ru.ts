@@ -21,6 +21,8 @@ export const ru = {
   disabled: 'Выкл.',
   chained: 'По цепочке',
   hermesVoice: 'Голос Hermes',
+  afterVerification: 'После проверки API-ключа',
+  replacesProvider: (provider: string) => `вместо ${provider}`,
   selectSpeech: 'Озвучка через Fish',
   selectDictation: 'Диктовка через Fish',
   speechEnabled: 'Теперь ответы озвучивает Fish Audio.',

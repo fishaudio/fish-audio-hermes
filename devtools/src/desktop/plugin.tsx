@@ -15,6 +15,7 @@ import {
 } from '@hermes/plugin-sdk'
 
 import { releasePlayback } from './audio'
+import { activationGate } from './activation'
 import {
   $account, $available, $availableError, $tab, type Account, type Availability, ambiguousRoute,
   bindContext, currentAgentEpoch, currentPin, endAgentOperations, isNotFoundError, samePin, setRefresher
@@ -79,6 +80,7 @@ function CreditChip() {
  *  so a transient error never flaps them; a new agent starts hidden until its own gateway answers. A generation
  *  counter makes only the newest probe count, so a late answer about the previous agent changes nothing. */
 export function registerAvailabilityGate(ctx: PluginContext) {
+  const activation = activationGate()
   let removers: Array<() => void> | null = null
   let accountRemovers: Array<() => void> | null = null
   let retries = 0
@@ -127,7 +129,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     }
   }
 
-  const probe = (force = false) => {
+  const probe = (force = false, settingsSaved = false) => {
     if (disposed || ambiguousRoute()) return Promise.resolve()
     if (force) {
       forcePending = true
@@ -135,7 +137,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     }
     const mine = ++generation
     return ctx.rest<Partial<Availability>>('/available').then(
-      res => {
+      async res => {
         if (mine !== generation || disposed) return
         cancelRetry?.()
         cancelRetry = undefined
@@ -144,13 +146,24 @@ export function registerAvailabilityGate(ctx: PluginContext) {
         const free_model = res?.free_model === 'active' || res?.free_model === 'ending' || res?.free_model === 'ended' ? res.free_model : undefined
         const previous = $available.get()
         const lastSave = previous && previous.lastSave
+        if (ambiguousRoute() || !samePin(pin, currentPin())) return
+        const activating = activation.observe(res ?? {}, settingsSaved)
+        const activated = activating && await activating
+        if (mine !== generation || disposed) return
+        const setup = activated?.setup ?? res?.setup
         $available.set({
           key: res?.key === true, version: String(res?.version ?? ''), account: res?.account !== false,
-          ...(free_model && { free_model }), ...(res?.setup ? { setup: res.setup } : res?.key && lastSave ? { lastSave } : {})
+          ...(free_model && { free_model }), ...(setup ? { setup } : res?.key && lastSave ? { lastSave } : {})
         })
         show(true, res?.key === true && res?.account !== false)
         if (res?.key !== true || res?.account === false) {
           $account.set(null)
+          return
+        }
+        if (activating) {
+          forcePending = false
+          accountAt = Date.now()
+          $account.set(activated?.account ?? null)
           return
         }
         // Throttle only once this agent's wallet is known: a forced read dropped as stale must not hide it for 5 min.
@@ -188,6 +201,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
         cancelRetry?.()
         cancelRetry = undefined
         $availableError.set(null)
+        activation.reset()
         $available.set(false)
         $account.set(null)
         show(false)
@@ -214,6 +228,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     pin = next
     ambiguous = conflict
     generation++
+    activation.reset()
     endAgentOperations()
     releasePlayback()
     cancelRetry?.()
@@ -238,6 +253,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
   if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange))
   if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange))
   if (gateway) stops.push(gateway.listen(state => { if (state === 'open') void probe() }))
+  if (ctx.onEvent) stops.push(ctx.onEvent('plugin.fish-audio.settings.changed', () => void probe(false, true)))
   // A settings round trip may keep the route tile mounted.
   const onReturn = () => { if (window.location.hash.startsWith('#' + PAGE_PATH)) void probe() }
   window.addEventListener('hashchange', onReturn)
@@ -252,6 +268,7 @@ export function registerAvailabilityGate(ctx: PluginContext) {
       removeSetup()
     }
     disposed = true
+    activation.reset()
     cancelRetry?.()
     stops.forEach(stop => stop())
   }
