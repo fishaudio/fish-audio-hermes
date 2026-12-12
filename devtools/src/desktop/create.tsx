@@ -10,11 +10,12 @@ import { PLUGIN_ID, useAccountText } from './strings'
 import { BilledNote, card, muted } from './ui'
 import { AgentChanged, cloneVoice, type CreatedVoice, MAX_FILE_BYTES, MAX_FILES } from './upload'
 
-const label = { display: 'grid', fontSize: 12, gap: 6 } as const
+const label = { display: 'grid', fontSize: 12, gap: 6, minWidth: 0 } as const
+const panel = { ...card, minWidth: 0, overflowWrap: 'anywhere' } as const
 
 export function CreateTab({ pin }: { pin: AgentPin }) {
   return (
-    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', padding: '0 24px' }}>
+    <div style={{ display: 'grid', gap: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 340px), 1fr))', padding: '0 var(--fish-gutter, 24px)' }}>
       <DesignCard pin={pin} />
       <CloneCard pin={pin} />
     </div>
@@ -80,7 +81,7 @@ function CloneCard({ pin }: { pin: AgentPin }) {
 
   const ready = files.length > 0 && title.trim().length > 0 && consent && !busy
   return (
-    <section style={card}>
+    <section style={panel}>
       <h2 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 4px' }}>{t('cloneTitle')}</h2>
       <p style={{ ...muted, fontSize: 12, lineHeight: 1.5, margin: '0 0 12px' }}>{t('cloneBody')}</p>
       <div style={{ display: 'grid', gap: 10 }}>
@@ -112,7 +113,7 @@ function CloneCard({ pin }: { pin: AgentPin }) {
           <span>{t('consent')}</span>
         </label>
         <BilledNote text={billedNote} />
-        <div style={{ alignItems: 'center', display: 'flex', gap: 10 }}>
+        <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
           <Button disabled={!ready} loading={busy} onClick={() => void submit()}>
             {t('clone')}
           </Button>
@@ -184,7 +185,7 @@ function DesignCard({ pin }: { pin: AgentPin }) {
   }
 
   return (
-    <section style={card}>
+    <section style={panel}>
       <h2 style={{ fontSize: 15, fontWeight: 600, margin: '0 0 4px' }}>{t('designTitle')}</h2>
       <p style={{ ...muted, fontSize: 12, lineHeight: 1.5, margin: '0 0 12px' }}>{t('designBody')}</p>
       <div style={{ display: 'grid', gap: 10 }}>

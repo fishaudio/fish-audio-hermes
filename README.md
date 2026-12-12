@@ -195,6 +195,10 @@ Syntax and target resolution are documented in the Hermes 0.23.1 sources:
    providers. GPT-Live uses its own voice. A Fish preview tests only the sample. To check ordinary playback,
    try reading a short Hermes reply aloud, which can incur a charge.
 
+![Voice settings with separate speech and dictation controls, model, speed and voice names](docs/media/desktop-v1-settings.png)
+
+This v1 screenshot uses example voices and a simulated account.
+
 The Voices page follows Hermes Desktop's display language: English, Simplified Chinese (`zh`), Traditional Chinese
 (`zh-hant`), Japanese (`ja`), Arabic (`ar`), Russian (`ru`), French (`fr`), German (`de`) and Spanish (`es`).
 Changing the display language updates the page, sidebar, status bar and command palette without a reload.
