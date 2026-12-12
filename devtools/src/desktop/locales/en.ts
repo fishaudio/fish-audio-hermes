@@ -21,6 +21,8 @@ export const en = {
   disabled: 'Off',
   chained: 'Chained',
   hermesVoice: 'Hermes voice settings',
+  afterVerification: 'After your API key is verified',
+  replacesProvider: (provider: string) => `replaces ${provider}`,
   selectSpeech: 'Use Fish for speech',
   selectDictation: 'Use Fish for dictation',
   speechEnabled: 'Fish Audio now speaks replies.',

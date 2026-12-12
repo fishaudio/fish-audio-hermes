@@ -30,7 +30,7 @@ def test_dashboard_loader_mounts_routes_and_keeps_profiles_apart(installed_fish_
     if not any(getattr(r, "path", None) == PREFIX + "/available" for r in server.app.routes):
         dashboard._mount_plugin_api_routes()
     paths = {getattr(r, "path", None) for r in server.app.routes}
-    for route in ("/available", "/voices", "/voices/{voice_id}", "/preview", "/use", "/account", "/design",
+    for route in ("/available", "/activate", "/voices", "/voices/{voice_id}", "/preview", "/use", "/account", "/design",
                   "/design/save", "/clone/start", "/clone/chunk", "/clone/finish", "/clone/abort"):
         assert PREFIX + route in paths
     module = sys.modules["hermes_dashboard_plugin_fish-audio"]
@@ -46,7 +46,7 @@ def test_dashboard_loader_mounts_routes_and_keeps_profiles_apart(installed_fish_
     setup = payload.pop("setup")
     assert setup["fish_tts"] and setup["fish_stt"] and setup["voice"] == "b" * 32
     assert payload == {"ok": True, "plugin": "fish-audio", "version": module.VERSION, "key": True, "account": True,
-                       "free_model": "active"}
+                       "activation": True, "free_model": "active"}
     # The routes load the plugin's own package under a private name, beside (not inside) the agent loader's.
     assert module._PACKAGE in sys.modules and not module._PACKAGE.startswith("hermes_plugins")
     assert Path(sys.modules[module._PACKAGE].__file__).is_relative_to(home / "plugins" / "fish-audio")

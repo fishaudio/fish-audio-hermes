@@ -24,6 +24,8 @@ export const ar = {
   disabled: 'متوقف',
   chained: 'متسلسل',
   hermesVoice: 'إعدادات صوت Hermes',
+  afterVerification: 'بعد التحقق من مفتاح API',
+  replacesProvider: (provider: string) => `بدلاً من ${isolate(provider)}`,
   selectSpeech: 'استخدام Fish للنطق',
   selectDictation: 'استخدام Fish للإملاء',
   speechEnabled: 'يقرأ Fish Audio الردود الآن.',

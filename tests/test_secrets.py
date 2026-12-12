@@ -29,6 +29,8 @@ def test_multiplex_unscoped_is_closed(scope, monkeypatch):
         raise scope.UnscopedSecretError("unscoped")
     scope.get_secret = unscoped
     assert secrets.fish_api_key() == ""
+    with pytest.raises(scope.UnscopedSecretError):
+        secrets.fish_api_key(strict_scope=True)
 
 
 def test_single_profile_env_via_scope(scope, monkeypatch):

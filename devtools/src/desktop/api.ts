@@ -62,6 +62,7 @@ export interface VoiceSetup {
 }
 
 export interface Availability {
+  activation?: boolean
   version: string
   key: boolean
   account: boolean

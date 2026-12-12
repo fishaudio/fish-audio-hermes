@@ -315,6 +315,50 @@ async function keyEntryRow(s, theme) {
   hostctl('clear-key'); await waitGateway(); await c.sleep(3000)
 }
 
+// Exercise the real onboarding choice and key transition. Only hostctl handles the credential.
+async function activationRow(s, theme) {
+  const id = 'B-VOICE-ACTIVATE', evidence = []
+  const cfg = path.join(OUT, 'home', 'config.yaml')
+  if (fs.realpathSync(host.hermes_home) !== fs.realpathSync(path.dirname(cfg))) throw Error('Expected the disposable acceptance home')
+  const original = fs.readFileSync(cfg)
+  const pane = s.page.locator('[data-fish-voices]:visible').first()
+  try {
+    execFileSync(path.join(host.cache_dir, '.venv/bin/python'), ['-c', `import pathlib,sys,yaml
+p = pathlib.Path(sys.argv[1])
+c = yaml.safe_load(p.read_text())
+for section in ('tts', 'stt'):
+    c[section].pop('provider', None)
+p.write_text(yaml.safe_dump(c))`, cfg], { env: buildEnv() })
+    hostctl('clear-key')
+    const initial = await waitGateway()
+    if (initial.key !== false || !initial.activation || initial.setup?.tts !== 'edge' ||
+        initial.setup.tts_explicit !== false || initial.setup.stt !== 'auto') throw Error('Expected an unconfigured profile')
+    await reloadRenderer(s)
+    await openVoices(s)
+    const checked = name => pane.getByRole('checkbox', { name, exact: true }).isChecked({ timeout: 5000 })
+    evidence.push(await c.shot(s, shotPath(id, theme, 'choices')))
+    if (!await checked('Use Fish for speech') || await checked('Use Fish for dictation')) throw Error('Expected only speech preselected')
+    await pane.getByRole('button', { name: 'Enter API key', exact: true }).click({ timeout: 5000 })
+    // Keep the renderer alive across the restart. Returning to Voices must not require a provider click.
+    hostctl('set-real-key')
+    if (!(await waitGateway()).key) throw Error('Key was not visible after gateway restart')
+    await openVoices(s)
+    const summary = pane.getByRole('region', { name: 'Voice settings', exact: true })
+    await summary.getByText('Fish Audio', { exact: true }).waitFor({ timeout: 20000 })
+    const active = (await gw('/api/plugins/fish-audio/available')).body?.setup
+    if (active?.tts !== 'fish-audio' || !active.fish_tts || active.stt !== 'auto') throw Error('Expected Fish speech and automatic dictation')
+    evidence.push(await c.shot(s, shotPath(id, theme, 'active')))
+    row(id, 'pass', 'Connecting the account activated speech only, without a provider click.', { theme, evidence })
+  } catch (error) {
+    row(id, 'fail', error.message.split('\n')[0], { theme, evidence })
+  } finally {
+    fs.writeFileSync(cfg, original)
+    hostctl('clear-key')
+    await waitGateway()
+    await reloadRenderer(s)
+  }
+}
+
 // The redesigned shell can dock Voices beside a chat. Constrain only this route, even in a wide window.
 async function splitRow(s, pane, theme) {
   const evidence = [], metrics = {}
@@ -664,6 +708,7 @@ async function main() {
     await guard(`plugin page ${theme}`, () => pluginPageRow(s, theme))
     await guard(`palette ${theme}`, () => paletteRow(s, theme))
     await guard(`key entry ${theme}`, () => keyEntryRow(s, theme))
+    if (H === 'upstream' && want('B-VOICE-ACTIVATE')) await guard(`activation ${theme}`, () => activationRow(s, theme))
   }
   const needLibrary = ['B-LIB-1', 'B-LIB-2', 'B-LIB-3', 'B-LIB-4', 'B-LIB-5'].some(want) ||
     (H === 'upstream' && (want('B-SPLIT') || want('B-VOICE-SETUP')))

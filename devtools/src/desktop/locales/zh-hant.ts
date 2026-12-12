@@ -21,6 +21,8 @@ export const zhHant = {
   disabled: '已停用',
   chained: '串接',
   hermesVoice: 'Hermes 語音設定',
+  afterVerification: '驗證 API 金鑰後',
+  replacesProvider: (provider: string) => `取代 ${provider}`,
   selectSpeech: '使用 Fish 朗讀',
   selectDictation: '使用 Fish 聽寫',
   speechEnabled: '已改用 Fish Audio 朗讀回覆。',
