@@ -60,6 +60,7 @@ import { $favouritesRevision, forgetFavourite, readFavourites, writeFavourites }
 import { hasAgentSettings, openSettings, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
 import { SettingsPage } from './settings-page'
 import { providerName, ProviderSummary } from './providers'
+import { ActivationOptions } from './activation'
 import { BilledNote, card, LoadError, muted, Rows } from './ui'
 
 const pad = '0 var(--fish-gutter, 24px)'
@@ -199,6 +200,7 @@ export function Onboarding({ profile, operator, freeModel }: { profile: string; 
           <li>{t('onboardStep1')}</li>
           <li>{t(hasAgentSettings() ? 'onboardAgentKey' : 'onboardStep2')}</li>
         </ol>}
+        {!operator && <ActivationOptions />}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           {!operator && <><Button onClick={() => openSettings(pin, 'key')}>{t('enterKey')}</Button>
           <Button onClick={() => open(LINKS.keys)} variant="secondary">
@@ -233,7 +235,7 @@ function Body({ pin }: { pin: AgentPin }) {
   useEffect(() => () => releasePlayback(), [tab])
   return (
     <Frame profile={pin.profile} tabs={tabs}>
-      {available && available.setup && (tab === 'library' || tab === 'setup') &&
+      {available && available.setup && (tab === 'library' || tab === 'mine' || tab === 'setup') &&
         <ProviderSummary key={tab} pin={pin} setup={available.setup} expanded={tab === 'setup'} />}
       {tab === 'setup' && <div style={{ padding: pad }}><SettingsPage embedded /></div>}
       {tab === 'library' && <Library pin={pin} />}

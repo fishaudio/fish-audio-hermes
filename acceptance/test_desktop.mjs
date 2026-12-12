@@ -411,6 +411,51 @@ test('clear-key restart failure aborts before gateway wait or Desktop launch', a
   assert.equal(waited, false); assert.equal(launched, false)
 })
 
+test('B-VOICE-ACTIVATE checks opt-ins and persisted providers, clears the key and restores the profile', async t => {
+  const py = process.env.TEST_PYTHON || 'python3'
+  try { execFileSync(py, ['-c', 'import yaml'], { stdio: 'ignore' }) } catch { t.skip('needs PyYAML'); return }
+  const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'fish-activate-')), home = path.join(OUT, 'home')
+  const cfg = path.join(home, 'config.yaml')
+  const original = '# preserve\ntts: {provider: fish-audio}\nstt: {provider: fish-audio, streaming: true}\n'
+  const driver = run.slice(run.indexOf('async function activationRow('), run.indexOf('async function splitRow('))
+  try {
+    fs.mkdirSync(home)
+    fs.writeFileSync(cfg, original)
+    for (const fault of ['none', 'unchecked', 'dictation opt-in', 'missing key', 'missing UI', 'provider', 'dictation']) {
+      const rows = [], commands = []
+      let keyed = false, clicked = false
+      const pane = {
+        first: () => pane,
+        getByRole(role, { name }) {
+          if (role === 'region') return pane
+          if (role === 'checkbox') return { isChecked: () => name === 'Use Fish for speech' ? fault !== 'unchecked' : fault === 'dictation opt-in' }
+          return { click() { assert.equal(name, 'Enter API key'); clicked = true } }
+        },
+        getByText: name => ({ waitFor() { assert.equal(name, 'Fish Audio'); if (fault === 'missing UI') throw Error('No summary') } })
+      }
+      await vm.runInNewContext(`${driver}\nactivationRow({page}, 'light')`, {
+        page: { locator: () => pane }, fs, path, OUT, host: { hermes_home: home, cache_dir: OUT },
+        buildEnv: () => ({ PATH: process.env.PATH }), execFileSync: (_, args, opts) => execFileSync(py, args, opts),
+        hostctl(cmd) {
+          commands.push(cmd)
+          keyed = cmd === 'set-real-key'
+          if (keyed) { assert.ok(clicked); assert.doesNotMatch(fs.readFileSync(cfg, 'utf8'), /provider:/) }
+        },
+        waitGateway: () => ({ activation: true, key: keyed && fault !== 'missing key',
+          setup: { tts: 'edge', tts_explicit: false, stt: 'auto' } }),
+        reloadRenderer() { assert.equal(keyed, false) }, openVoices() {}, c: { shot() {} }, shotPath() {},
+        gw: () => ({ body: { setup: { tts: fault === 'provider' ? 'edge' : 'fish-audio', fish_tts: true,
+          stt: fault === 'dictation' ? 'fish-audio' : 'auto' } } }),
+        row: (id, status) => rows.push([id, status])
+      })
+      assert.deepEqual(rows, [['B-VOICE-ACTIVATE', fault === 'none' ? 'pass' : 'fail']], fault)
+      assert.equal(commands.includes('set-real-key'), !['unchecked', 'dictation opt-in'].includes(fault))
+      assert.equal(commands.at(-1), 'clear-key')
+      assert.equal(fs.readFileSync(cfg, 'utf8'), original)
+    }
+  } finally { fs.rmSync(OUT, { recursive: true, force: true }) }
+})
+
 test('B-VOICE-SWITCH checks the toast, saved provider and active row and always restores the disposable profile', async t => {
   const py = process.env.TEST_PYTHON || 'python3'
   try { execFileSync(py, ['-c', 'import yaml'], { stdio: 'ignore' }) } catch { t.skip('needs PyYAML'); return }
@@ -421,17 +466,21 @@ test('B-VOICE-SWITCH checks the toast, saved provider and active row and always 
   try {
     fs.mkdirSync(home)
     fs.writeFileSync(cfg, original)
-    for (const fault of ['none', 'toast', 'provider', 'marker', 'dictation']) {
+    for (const fault of ['none', 'missing switch', 'toast', 'provider', 'marker', 'dictation']) {
       const rows = []
       let setup = { tts: 'edge', stt: 'local', fish_tts: false }
       const locator = name => ({
         first: () => locator(name), count: async () => 0,
         click: async () => {
+          if (name === 'Voice settings') throw Error('The switch must be available directly in the Library')
           if (name === 'Use') setup = { ...setup, voice: 'a', tts: fault === 'provider' ? 'other' : 'edge' }
           if (name === 'Confirm') setup = { ...setup, tts: 'fish-audio', fish_tts: true, stt: fault === 'dictation' ? 'fish-audio' : 'local' }
         },
         evaluate: async () => name === 'Use' ? { id: 'a', title: 'Clara' } : name === 'In use' && fault === 'marker' ? 'b' : 'a',
-        waitFor: async () => { if (fault === 'toast' && name.startsWith('Saved Clara')) throw Error('toast missing') }
+        waitFor: async ({ state } = {}) => {
+          if (fault === 'toast' && name.startsWith('Saved Clara')) throw Error('toast missing')
+          if (name === 'Use Fish for speech' && state === 'visible' && fault === 'missing switch') throw Error('switch missing')
+        }
       })
       const pane = { first: () => pane, getByText: locator, getByRole: (_, {name}) => locator(name) }
       const page = { locator: () => pane, getByText: locator }

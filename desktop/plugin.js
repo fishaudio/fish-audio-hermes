@@ -2,13 +2,13 @@
 
 // src/desktop/plugin.tsx
 import {
-  host as host8,
+  host as host9,
   PALETTE_AREA,
   ROUTES_AREA,
   SIDEBAR_NAV_AREA,
   STATUSBAR_AREAS,
-  usePluginI18n as usePluginI18n7,
-  useValue as useValue7
+  usePluginI18n as usePluginI18n8,
+  useValue as useValue8
 } from "@hermes/plugin-sdk";
 
 // src/desktop/audio.ts
@@ -255,66 +255,12 @@ function rememberPreview(key, value) {
   $previewRevision.set($previewRevision.get() + 1);
 }
 
-// src/desktop/limits.ts
-var clamp = (value, limit) => value.length <= limit ? value : Array.from(value).slice(0, limit).join("");
-var LIMITS = { title: 100, description: 500, instruction: 2e3, sampleText: 150, aliasName: 32, aliasVoice: 128, search: 100, previewText: 200 };
+// src/desktop/activation.tsx
+import { atom as atom3, Checkbox, host as host5, usePluginI18n as usePluginI18n4, useValue as useValue4 } from "@hermes/plugin-sdk";
 
-// src/desktop/page.tsx
-import {
-  atom as atom4,
-  Badge,
-  Button as Button5,
-  Codicon as Codicon4,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  ErrorState as ErrorState3,
-  host as host7,
-  Input as Input3,
-  SearchField,
-  Select as Select2,
-  SelectContent as SelectContent2,
-  SelectItem as SelectItem2,
-  SelectTrigger as SelectTrigger2,
-  SelectValue as SelectValue2,
-  Textarea as Textarea2,
-  SegmentedControl,
-  useQuery as useQuery2,
-  useQueryClient as useQueryClient2,
-  usePluginI18n as usePluginI18n6,
-  useValue as useValue6
-} from "@hermes/plugin-sdk";
-import { useEffect as useEffect3, useState as useState4 } from "react";
-
-// src/desktop/create.tsx
-import { Button as Button2, Checkbox, Codicon as Codicon2, host as host4, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n3, useValue as useValue3 } from "@hermes/plugin-sdk";
-import { useEffect, useRef, useState } from "react";
-
-// src/desktop/favourites.ts
-import { atom as atom3 } from "@hermes/plugin-sdk";
-var favouritesKey = (pin) => `favourites:${agentKey(pin)}`;
-var $favouritesRevision = atom3(0);
-function readFavourites(pin) {
-  return pluginCtx().storage.get(favouritesKey(pin), []);
-}
-function writeFavourites(pin, list) {
-  pluginCtx().storage.set(favouritesKey(pin), list);
-  $favouritesRevision.set($favouritesRevision.get() + 1);
-}
-function forgetFavourite(pin, id) {
-  const list = readFavourites(pin);
-  if (list.some((f) => f.id === id)) writeFavourites(pin, list.filter((f) => f.id !== id));
-}
-function keepCreated(pin, voice) {
-  const available = $available.get();
-  if (!available || available.account !== false) return false;
-  const list = readFavourites(pin);
-  if (!list.some((f) => f.id === voice.id)) writeFavourites(pin, [...list, { id: voice.id, title: voice.title }]);
-  return true;
-}
+// src/desktop/providers.tsx
+import { Button as Button2, host as host4, usePluginI18n as usePluginI18n3, useValue as useValue3 } from "@hermes/plugin-sdk";
+import { useState } from "react";
 
 // src/desktop/ui.tsx
 import { Button, Codicon, ErrorState, Skeleton, usePluginI18n as usePluginI18n2 } from "@hermes/plugin-sdk";
@@ -338,6 +284,272 @@ function BilledNote({ text }) {
 function LoadError({ error, onRetry }) {
   const t = usePluginI18n2(PLUGIN_ID);
   return /* @__PURE__ */ jsx(ErrorState, { description: errorText(error), title: t("loadFailed"), children: /* @__PURE__ */ jsx(Button, { onClick: onRetry, size: "xs", variant: "secondary", children: t("retry") }) });
+}
+
+// src/desktop/providers.tsx
+import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+var providerName = (provider) => provider === "edge" ? "Edge" : provider;
+function ProviderSummary({ pin, setup, expanded }) {
+  const t = usePluginI18n3(PLUGIN_ID);
+  const available = useValue3($available);
+  const [pending, setPending] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const epoch2 = currentAgentEpoch();
+  const current = () => epoch2 === currentAgentEpoch() && samePin(pin, currentPin()) && !ambiguousRoute();
+  const change = async () => {
+    if (!pending || busy || !current()) return;
+    setBusy(true);
+    const { service, previous } = pending;
+    try {
+      const response = await post("/settings", {
+        select_provider: service,
+        expected_provider: previous,
+        confirm: true
+      });
+      const state = $available.get();
+      if (!current() || !state) return;
+      $available.set({ ...state, setup: response.setup });
+      host4.notify({ kind: "success", message: pluginCtx().i18n.t(service === "tts" ? "speechEnabled" : "dictationEnabled") });
+    } catch (failure) {
+      if (current()) setError(failure);
+    } finally {
+      if (current()) {
+        setPending(null);
+        setBusy(false);
+        void refreshAvailability(false);
+      }
+    }
+  };
+  const display = (provider) => {
+    if (provider === "auto" || provider === "disabled" || provider === "chained") return t(provider);
+    if (provider === "gpt-live") return "GPT-Live";
+    return providerName(provider);
+  };
+  const providerControl = (service) => {
+    if (setup[`${service}_managed`]) {
+      return /* @__PURE__ */ jsx2("span", { style: muted, children: expanded ? t("settings.managed") : t("useProviderByOperator", display(setup.tts)) });
+    }
+    if (setup[`fish_${service}`] || setup[service] === "disabled") return null;
+    return /* @__PURE__ */ jsx2(
+      Button2,
+      {
+        disabled: !!pending,
+        size: expanded ? "xs" : "sm",
+        variant: expanded ? "secondary" : "default",
+        onClick: () => {
+          setError(null);
+          setPending({ service, previous: setup[service] });
+        },
+        children: t(service === "tts" ? "selectSpeech" : "selectDictation")
+      }
+    );
+  };
+  const item = (key, title) => {
+    const fish = key !== "mode" && setup[`fish_${key}`];
+    return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", alignContent: "start", justifyItems: "start", gap: 4 }, children: [
+      /* @__PURE__ */ jsx2("span", { style: muted, children: title }),
+      /* @__PURE__ */ jsx2("strong", { style: { fontWeight: 550 }, children: /* @__PURE__ */ jsx2("bdi", { children: fish ? "Fish Audio" : display(setup[key]) }) }),
+      expanded && (key === "mode" ? /* @__PURE__ */ jsx2(Button2, { size: "xs", variant: "secondary", onClick: () => openSettings(pin, "voice"), children: t("hermesVoice") }) : providerControl(key))
+    ] });
+  };
+  const shortcut = !expanded && !pending && !setup.fish_tts && providerControl("tts");
+  return /* @__PURE__ */ jsxs2("section", { "aria-label": t("voiceSettings"), style: { ...card, padding: "12px 14px", margin: "0 var(--fish-gutter) 16px", fontSize: 12 }, children: [
+    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, " + (expanded ? 196 : 92) + "px), 1fr))" }, children: [
+      item("tts", t("speech")),
+      item("stt", t("dictation")),
+      item("mode", t("conversation"))
+    ] }),
+    shortcut && /* @__PURE__ */ jsxs2("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 }, children: [
+      shortcut,
+      setup.voice && !setup.tts_managed && /* @__PURE__ */ jsx2("span", { style: muted, children: t("switchSpeech", display(setup.tts)) })
+    ] }),
+    (expanded || pending) && setup.mode === "gpt-live" && /* @__PURE__ */ jsx2("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
+    pending && /* @__PURE__ */ jsxs2("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
+      /* @__PURE__ */ jsxs2("p", { style: { margin: "0 0 8px" }, children: [
+        t(pending.service === "tts" ? "replaceSpeech" : "replaceDictation", display(pending.previous), pin.profile),
+        available && available.account && /* @__PURE__ */ jsxs2(Fragment, { children: [
+          " ",
+          t("providerCost")
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs2("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+        /* @__PURE__ */ jsx2(Button2, { loading: busy, size: "xs", onClick: () => void change(), children: t("confirm") }),
+        /* @__PURE__ */ jsx2(Button2, { disabled: busy, size: "xs", variant: "ghost", onClick: () => setPending(null), children: t("cancel") })
+      ] })
+    ] }),
+    error != null && /* @__PURE__ */ jsx2("p", { role: "alert", children: error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error) })
+  ] });
+}
+
+// src/desktop/activation.tsx
+import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+var $choices = atom3(null);
+var automatic = (s) => s.tts === "edge" && s.tts_explicit === false;
+var selectable = (s, service) => !s[`fish_${service}`] && !s[`${service}_managed`] && s[service] !== "disabled";
+function ActivationOptions() {
+  const t = usePluginI18n4(PLUGIN_ID);
+  const choices = useValue4($choices);
+  if (!choices) return null;
+  const { setup } = choices;
+  const option = (key, label2, provider) => /* @__PURE__ */ jsxs3("label", { style: { display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }, children: [
+    /* @__PURE__ */ jsx3(
+      Checkbox,
+      {
+        "aria-label": label2,
+        checked: choices[key],
+        style: choices[key] ? void 0 : { borderColor: "var(--ui-text-tertiary)" },
+        onCheckedChange: (checked) => {
+          if ($choices.get() === choices) $choices.set({ ...choices, [key]: checked === true, editedAt: Date.now() });
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxs3("span", { children: [
+      label2,
+      provider && /* @__PURE__ */ jsxs3("span", { style: muted, children: [
+        " \xB7 ",
+        t("replacesProvider", providerName(provider))
+      ] })
+    ] })
+  ] });
+  return /* @__PURE__ */ jsxs3("fieldset", { style: { border: 0, padding: 0, margin: "0 0 14px", display: "grid", gap: 8, fontSize: 13, minWidth: 0 }, children: [
+    /* @__PURE__ */ jsx3("legend", { style: { padding: "0 0 8px", fontWeight: 550 }, children: t("afterVerification") }),
+    selectable(setup, "tts") && option("speech", t("selectSpeech"), automatic(setup) ? null : setup.tts),
+    selectable(setup, "stt") && option("dictation", t("selectDictation"), setup.stt === "auto" ? null : setup.stt),
+    /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("providerCost") }),
+    setup.mode === "gpt-live" && /* @__PURE__ */ jsx3("span", { style: muted, children: t("gptLiveHint") })
+  ] });
+}
+var CHOICE_LIFETIME = 15 * 6e4;
+function activationGate() {
+  const seen = /* @__PURE__ */ new Set();
+  let pending;
+  let correction;
+  let generation = 0;
+  const reset = () => {
+    generation++;
+    pending = void 0;
+    correction = void 0;
+    $choices.set(null);
+  };
+  const observe = (state, settingsSaved) => {
+    const pin = currentPin();
+    const id = JSON.stringify([pin.connectionId, pin.profile]);
+    const first = !seen.has(id);
+    seen.add(id);
+    const setup = state.setup;
+    if (state.activation !== true || !setup || state.account !== true || typeof state.key !== "boolean") {
+      reset();
+      return;
+    }
+    const previous = $choices.get();
+    if (!state.key) {
+      if (!selectable(setup, "tts") && !selectable(setup, "stt")) {
+        reset();
+        return;
+      }
+      const old = previous?.setup;
+      if (old && old.tts === setup.tts && old.stt === setup.stt && old.tts_explicit === setup.tts_explicit && old.tts_managed === setup.tts_managed && old.stt_managed === setup.stt_managed && old.mode === setup.mode) return;
+      reset();
+      $choices.set({ setup, speech: first && selectable(setup, "tts") && automatic(setup), dictation: false });
+      return;
+    }
+    if (pending) return pending;
+    const choice = previous ?? (settingsSaved ? correction : void 0);
+    if (!choice) return;
+    $choices.set(null);
+    correction = void 0;
+    if (!choice.speech && !choice.dictation) return;
+    if (choice.editedAt && Date.now() - choice.editedAt > CHOICE_LIFETIME) return;
+    const mine = generation;
+    const current = () => generation === mine && samePin(pin, currentPin()) && !ambiguousRoute();
+    const t = pluginCtx().i18n.t;
+    const started = Date.now();
+    pending = post("/activate", {
+      speech: choice.speech ? automatic(choice.setup) ? "default" : "replace" : "keep",
+      expected_tts: choice.setup.tts,
+      expected_stt: choice.setup.stt,
+      dictation: choice.dictation
+    }).then((result) => {
+      if (!current()) return;
+      const message = [choice.speech && t("speechEnabled"), choice.dictation && t("dictationEnabled")].filter(Boolean).join(" ");
+      host5.notify({ kind: "success", message });
+      return result;
+    }, (error) => {
+      if (!current()) return;
+      if (error instanceof ApiError && error.kind === "credential") {
+        correction = { ...choice, editedAt: choice.editedAt ?? started };
+      }
+      const message = error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error);
+      host5.notify({ kind: "error", message });
+      return void 0;
+    }).finally(() => {
+      if (generation === mine) pending = void 0;
+    });
+    return pending;
+  };
+  return { reset, observe };
+}
+
+// src/desktop/limits.ts
+var clamp = (value, limit) => value.length <= limit ? value : Array.from(value).slice(0, limit).join("");
+var LIMITS = { title: 100, description: 500, instruction: 2e3, sampleText: 150, aliasName: 32, aliasVoice: 128, search: 100, previewText: 200 };
+
+// src/desktop/page.tsx
+import {
+  atom as atom5,
+  Badge,
+  Button as Button5,
+  Codicon as Codicon4,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  ErrorState as ErrorState3,
+  host as host8,
+  Input as Input3,
+  SearchField,
+  Select as Select2,
+  SelectContent as SelectContent2,
+  SelectItem as SelectItem2,
+  SelectTrigger as SelectTrigger2,
+  SelectValue as SelectValue2,
+  Textarea as Textarea2,
+  SegmentedControl,
+  useQuery as useQuery2,
+  useQueryClient as useQueryClient2,
+  usePluginI18n as usePluginI18n7,
+  useValue as useValue7
+} from "@hermes/plugin-sdk";
+import { useEffect as useEffect3, useState as useState4 } from "react";
+
+// src/desktop/create.tsx
+import { Button as Button3, Checkbox as Checkbox2, Codicon as Codicon2, host as host6, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n5, useValue as useValue5 } from "@hermes/plugin-sdk";
+import { useEffect, useRef, useState as useState2 } from "react";
+
+// src/desktop/favourites.ts
+import { atom as atom4 } from "@hermes/plugin-sdk";
+var favouritesKey = (pin) => `favourites:${agentKey(pin)}`;
+var $favouritesRevision = atom4(0);
+function readFavourites(pin) {
+  return pluginCtx().storage.get(favouritesKey(pin), []);
+}
+function writeFavourites(pin, list) {
+  pluginCtx().storage.set(favouritesKey(pin), list);
+  $favouritesRevision.set($favouritesRevision.get() + 1);
+}
+function forgetFavourite(pin, id) {
+  const list = readFavourites(pin);
+  if (list.some((f) => f.id === id)) writeFavourites(pin, list.filter((f) => f.id !== id));
+}
+function keepCreated(pin, voice) {
+  const available = $available.get();
+  if (!available || available.account !== false) return false;
+  const list = readFavourites(pin);
+  if (!list.some((f) => f.id === voice.id)) writeFavourites(pin, [...list, { id: voice.id, title: voice.title }]);
+  return true;
 }
 
 // src/desktop/upload.ts
@@ -396,27 +608,27 @@ async function cloneVoice(files, meta, pin, deps, onProgress) {
 }
 
 // src/desktop/create.tsx
-import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+import { Fragment as Fragment2, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
 var label = { display: "grid", fontSize: 12, gap: 6, minWidth: 0 };
 var panel = { ...card, minWidth: 0, overflowWrap: "anywhere" };
 var DESIGN_TTL_MS = 60 * 6e4;
 function CreateTab(props) {
-  return /* @__PURE__ */ jsxs2("div", { style: { display: props.active ? "grid" : "none", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
-    /* @__PURE__ */ jsx2(DesignCard, { ...props }),
-    /* @__PURE__ */ jsx2(CloneCard, { ...props })
+  return /* @__PURE__ */ jsxs4("div", { style: { display: props.active ? "grid" : "none", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
+    /* @__PURE__ */ jsx4(DesignCard, { ...props }),
+    /* @__PURE__ */ jsx4(CloneCard, { ...props })
   ] });
 }
 function CloneCard({ active, pin }) {
-  const t = usePluginI18n3(PLUGIN_ID);
+  const t = usePluginI18n5(PLUGIN_ID);
   const billedNote = useAccountText("cloneBilled", "operatorCloneBilled");
   const client = useQueryClient();
   const input = useRef(null);
-  const [files, setFiles] = useState([]);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState2([]);
+  const [title, setTitle] = useState2("");
+  const [description, setDescription] = useState2("");
+  const [consent, setConsent] = useState2(false);
+  const [status, setStatus] = useState2(null);
+  const [busy, setBusy] = useState2(false);
   const pick = (event) => {
     const chosen = Array.from(event.target.files ?? []);
     event.target.value = "";
@@ -463,29 +675,29 @@ function CloneCard({ active, pin }) {
   };
   if (!active) return null;
   const ready = files.length > 0 && title.trim().length > 0 && consent && !busy;
-  return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
-    /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
-    /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("cloneBody") }),
-    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
-      /* @__PURE__ */ jsx2("input", { accept: "audio/*,.mp3,.wav,.ogg,.webm,.flac,.m4a,.mp4", hidden: true, multiple: true, onChange: pick, ref: input, type: "file" }),
-      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs2(Button2, { disabled: busy, onClick: () => input.current?.click(), size: "xs", variant: "secondary", children: [
-          /* @__PURE__ */ jsx2(Codicon2, { name: "cloud-upload" }),
+  return /* @__PURE__ */ jsxs4("section", { style: panel, children: [
+    /* @__PURE__ */ jsx4("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
+    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("cloneBody") }),
+    /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 10 }, children: [
+      /* @__PURE__ */ jsx4("input", { accept: "audio/*,.mp3,.wav,.ogg,.webm,.flac,.m4a,.mp4", hidden: true, multiple: true, onChange: pick, ref: input, type: "file" }),
+      /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs4(Button3, { disabled: busy, onClick: () => input.current?.click(), size: "xs", variant: "secondary", children: [
+          /* @__PURE__ */ jsx4(Codicon2, { name: "cloud-upload" }),
           t("chooseFiles")
         ] }),
-        /* @__PURE__ */ jsx2("span", { style: { ...muted, fontSize: 12 }, children: files.map((file) => file.name).join(", ") })
+        /* @__PURE__ */ jsx4("span", { style: { ...muted, fontSize: 12 }, children: files.map((file) => file.name).join(", ") })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: label, children: [
+      /* @__PURE__ */ jsxs4("label", { style: label, children: [
         t("voiceTitle"),
-        /* @__PURE__ */ jsx2(Input, { disabled: busy, onChange: (e) => setTitle(clamp(e.target.value, LIMITS.title)), value: title })
+        /* @__PURE__ */ jsx4(Input, { disabled: busy, onChange: (e) => setTitle(clamp(e.target.value, LIMITS.title)), value: title })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: label, children: [
+      /* @__PURE__ */ jsxs4("label", { style: label, children: [
         t("descriptionOptional"),
-        /* @__PURE__ */ jsx2(Input, { disabled: busy, onChange: (e) => setDescription(clamp(e.target.value, LIMITS.description)), value: description })
+        /* @__PURE__ */ jsx4(Input, { disabled: busy, onChange: (e) => setDescription(clamp(e.target.value, LIMITS.description)), value: description })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: { alignItems: "flex-start", display: "flex", fontSize: 12, gap: 8, lineHeight: 1.4 }, children: [
-        /* @__PURE__ */ jsx2(
-          Checkbox,
+      /* @__PURE__ */ jsxs4("label", { style: { alignItems: "flex-start", display: "flex", fontSize: 12, gap: 8, lineHeight: 1.4 }, children: [
+        /* @__PURE__ */ jsx4(
+          Checkbox2,
           {
             "aria-label": t("consent"),
             checked: consent,
@@ -494,30 +706,30 @@ function CloneCard({ active, pin }) {
             style: consent ? void 0 : { borderColor: "var(--ui-text-tertiary)" }
           }
         ),
-        /* @__PURE__ */ jsx2("span", { children: t("consent") })
+        /* @__PURE__ */ jsx4("span", { children: t("consent") })
       ] }),
-      /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
-      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
-        /* @__PURE__ */ jsx2(Button2, { disabled: !ready, loading: busy, onClick: () => void submit(), children: t("clone") }),
-        status && /* @__PURE__ */ jsx2("span", { role: "status", style: { ...muted, fontSize: 12 }, children: typeof status === "string" ? status : t(status.key, ...status.args) })
+      /* @__PURE__ */ jsx4(BilledNote, { text: billedNote }),
+      /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
+        /* @__PURE__ */ jsx4(Button3, { disabled: !ready, loading: busy, onClick: () => void submit(), children: t("clone") }),
+        status && /* @__PURE__ */ jsx4("span", { role: "status", style: { ...muted, fontSize: 12 }, children: typeof status === "string" ? status : t(status.key, ...status.args) })
       ] })
     ] })
   ] });
 }
 function DesignCard({ active, pin }) {
-  const t = usePluginI18n3(PLUGIN_ID);
+  const t = usePluginI18n5(PLUGIN_ID);
   const billedNote = useAccountText("designBilled", "operatorDesignBilled");
-  const available = useValue3($available);
+  const available = useValue5($available);
   const savedKey = available && available.account === false ? "operatorSaved" : "saved";
   const client = useQueryClient();
-  const playing = useValue3($playing);
-  const [instruction, setInstruction] = useState("");
-  const [candidates, setCandidates] = useState([]);
-  const [names, setNames] = useState({});
-  const [saved, setSaved] = useState({});
-  const [expiresAt, setExpiresAt] = useState(0);
-  const [expired, setExpired] = useState(false);
-  const [busy, setBusy] = useState(null);
+  const playing = useValue5($playing);
+  const [instruction, setInstruction] = useState2("");
+  const [candidates, setCandidates] = useState2([]);
+  const [names, setNames] = useState2({});
+  const [saved, setSaved] = useState2({});
+  const [expiresAt, setExpiresAt] = useState2(0);
+  const [expired, setExpired] = useState2(false);
+  const [busy, setBusy] = useState2(null);
   const inFlight = useRef(false);
   const owner = currentAgentEpoch();
   const current = () => currentAgentEpoch() === owner && !ambiguousRoute() && samePin(currentPin(), pin);
@@ -536,7 +748,7 @@ function DesignCard({ active, pin }) {
   }, [expiresAt, busy, candidates, saved]);
   const design = async () => {
     if (inFlight.current) return;
-    if (!current()) return host4.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     inFlight.current = true;
     setBusy("design");
     stop();
@@ -550,7 +762,7 @@ function DesignCard({ active, pin }) {
       setSaved({});
       void refreshAvailability();
     } catch (error) {
-      if (current()) host4.notify({ kind: "error", message: errorText(error) });
+      if (current()) host6.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
       if (current()) setBusy(null);
@@ -558,7 +770,7 @@ function DesignCard({ active, pin }) {
   };
   const save = async (candidate) => {
     if (inFlight.current) return;
-    if (!current()) return host4.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     if (Date.now() >= expiresAt) return expire();
     const title = (names[candidate.design_token] ?? "").trim();
     inFlight.current = true;
@@ -567,7 +779,7 @@ function DesignCard({ active, pin }) {
       const res = await post("/design/save", { design_token: candidate.design_token, title }, 12e4);
       if (!current()) return;
       setSaved({ ...saved, [candidate.design_token]: res.voice.title });
-      host4.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
+      host6.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
       notifySavedName({ ...res.voice, saved_name: res.saved_name, saved_name_note: res.saved_name_note });
       void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin), "mine"] });
     } catch (error) {
@@ -580,18 +792,18 @@ function DesignCard({ active, pin }) {
           const { [candidate.design_token]: removed, ...rest } = currentNames;
           return rest;
         });
-      } else host4.notify({ kind: "error", message: errorText(error) });
+      } else host6.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
       if (current()) setBusy(null);
     }
   };
   if (!active) return null;
-  return /* @__PURE__ */ jsxs2("section", { style: panel, children: [
-    /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
-    /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
-    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
-      /* @__PURE__ */ jsx2(
+  return /* @__PURE__ */ jsxs4("section", { style: panel, children: [
+    /* @__PURE__ */ jsx4("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
+    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
+    /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 10 }, children: [
+      /* @__PURE__ */ jsx4(
         Textarea,
         {
           "aria-label": t("designTitle"),
@@ -602,32 +814,32 @@ function DesignCard({ active, pin }) {
           value: instruction
         }
       ),
-      /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
-      /* @__PURE__ */ jsx2("div", { children: /* @__PURE__ */ jsx2(Button2, { disabled: !instruction.trim() || busy !== null, loading: busy === "design", onClick: () => void design(), children: busy === "design" ? t("designing") : t("design") }) }),
-      expired && /* @__PURE__ */ jsx2("span", { role: "status", style: { ...muted, fontSize: 12 }, children: t("designExpired") }),
+      /* @__PURE__ */ jsx4(BilledNote, { text: billedNote }),
+      /* @__PURE__ */ jsx4("div", { children: /* @__PURE__ */ jsx4(Button3, { disabled: !instruction.trim() || busy !== null, loading: busy === "design", onClick: () => void design(), children: busy === "design" ? t("designing") : t("design") }) }),
+      expired && /* @__PURE__ */ jsx4("span", { role: "status", style: { ...muted, fontSize: 12 }, children: t("designExpired") }),
       candidates.map((candidate, i) => {
         if (!candidate) return null;
         const key = `design:${candidate.design_token}`;
-        return /* @__PURE__ */ jsxs2(
+        return /* @__PURE__ */ jsxs4(
           "div",
           {
             style: { alignItems: "center", borderTop: "1px solid var(--ui-stroke-tertiary)", display: "flex", flexWrap: "wrap", gap: 8, paddingTop: 10 },
             children: [
-              /* @__PURE__ */ jsxs2(
-                Button2,
+              /* @__PURE__ */ jsxs4(
+                Button3,
                 {
                   disabled: !candidate.audio,
                   onClick: () => current() && (playing === key ? stop() : candidate.audio && play(key, candidate.audio, candidate.mime)),
                   size: "xs",
                   variant: "secondary",
                   children: [
-                    /* @__PURE__ */ jsx2(Codicon2, { name: playing === key ? "debug-stop" : "play" }),
+                    /* @__PURE__ */ jsx4(Codicon2, { name: playing === key ? "debug-stop" : "play" }),
                     t("candidate", i + 1)
                   ]
                 }
               ),
-              saved[candidate.design_token] ? /* @__PURE__ */ jsx2("span", { style: { ...muted, fontSize: 12 }, children: t(savedKey, saved[candidate.design_token]) }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
-                /* @__PURE__ */ jsx2("div", { style: { flex: 1, minWidth: 140 }, children: /* @__PURE__ */ jsx2(
+              saved[candidate.design_token] ? /* @__PURE__ */ jsx4("span", { style: { ...muted, fontSize: 12 }, children: t(savedKey, saved[candidate.design_token]) }) : /* @__PURE__ */ jsxs4(Fragment2, { children: [
+                /* @__PURE__ */ jsx4("div", { style: { flex: 1, minWidth: 140 }, children: /* @__PURE__ */ jsx4(
                   Input,
                   {
                     "aria-label": t("saveAsN", i + 1),
@@ -637,8 +849,8 @@ function DesignCard({ active, pin }) {
                     value: names[candidate.design_token] ?? ""
                   }
                 ) }),
-                /* @__PURE__ */ jsx2(
-                  Button2,
+                /* @__PURE__ */ jsx4(
+                  Button3,
                   {
                     disabled: !(names[candidate.design_token] ?? "").trim() || busy !== null,
                     loading: busy === candidate.design_token,
@@ -657,16 +869,16 @@ function DesignCard({ active, pin }) {
   ] });
 }
 function notifySavedName(voice) {
-  if (voice.saved_name) host4.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
-  else if (voice.saved_name_note) host4.notify({ kind: "warning", message: voice.saved_name_note });
+  if (voice.saved_name) host6.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
+  else if (voice.saved_name_note) host6.notify({ kind: "warning", message: voice.saved_name_note });
 }
 
 // src/desktop/settings-page.tsx
 import {
-  Button as Button3,
+  Button as Button4,
   Codicon as Codicon3,
   ErrorState as ErrorState2,
-  host as host5,
+  host as host7,
   Input as Input2,
   ListRow,
   Select,
@@ -675,11 +887,11 @@ import {
   SelectTrigger,
   SelectValue,
   useQuery,
-  usePluginI18n as usePluginI18n4,
-  useValue as useValue4
+  usePluginI18n as usePluginI18n6,
+  useValue as useValue6
 } from "@hermes/plugin-sdk";
-import { useEffect as useEffect2, useRef as useRef2, useState as useState2 } from "react";
-import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+import { useEffect as useEffect2, useRef as useRef2, useState as useState3 } from "react";
+import { Fragment as Fragment3, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 var SETTINGS_VERSION = "1.4.0";
 var DEFAULT_MODEL = "__fish_default__";
 var HEX32 = /^[0-9a-f]{32}$/;
@@ -701,61 +913,61 @@ function VoiceTitle({ pin, id, known, fetch = true }) {
     retry: false,
     staleTime: 3e5
   });
-  return /* @__PURE__ */ jsx3("bdi", { children: known || voice.data?.voice?.title || shortId(id) });
+  return /* @__PURE__ */ jsx5("bdi", { children: known || voice.data?.voice?.title || shortId(id) });
 }
 function SettingsPage({ embedded = false }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const available = useValue4($available);
-  const availableError = useValue4($availableError);
+  const t = usePluginI18n6(PLUGIN_ID);
+  const available = useValue6($available);
+  const availableError = useValue6($availableError);
   const pin = useAgentPin();
   const { profile } = pin;
-  if (ambiguousRoute()) return /* @__PURE__ */ jsx3("p", { children: t("switchAgent") });
+  if (ambiguousRoute()) return /* @__PURE__ */ jsx5("p", { children: t("switchAgent") });
   let body;
   if (available === false) {
-    body = /* @__PURE__ */ jsxs3(Notice, { text: t("checkPlugin"), children: [
-      /* @__PURE__ */ jsx3(Button3, { onClick: () => openSettings(pin, "plugins"), size: "xs", variant: "secondary", children: t("openPlugins") }),
-      /* @__PURE__ */ jsx3(Button3, { onClick: () => void refreshAvailability(), size: "xs", variant: "ghost", children: t("checkAgain") })
+    body = /* @__PURE__ */ jsxs5(Notice, { text: t("checkPlugin"), children: [
+      /* @__PURE__ */ jsx5(Button4, { onClick: () => openSettings(pin, "plugins"), size: "xs", variant: "secondary", children: t("openPlugins") }),
+      /* @__PURE__ */ jsx5(Button4, { onClick: () => void refreshAvailability(), size: "xs", variant: "ghost", children: t("checkAgain") })
     ] });
   } else if (available === null) {
-    body = availableError ? /* @__PURE__ */ jsx3(ErrorState2, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx3(Button3, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) : /* @__PURE__ */ jsx3(Rows, { n: 3 });
+    body = availableError ? /* @__PURE__ */ jsx5(ErrorState2, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx5(Button4, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) : /* @__PURE__ */ jsx5(Rows, { n: 3 });
   } else if (!gatewayAtLeast(SETTINGS_VERSION)) {
-    body = /* @__PURE__ */ jsx3(Notice, { text: t("settings.restart"), children: /* @__PURE__ */ jsx3(Button3, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }) });
+    body = /* @__PURE__ */ jsx5(Notice, { text: t("settings.restart"), children: /* @__PURE__ */ jsx5(Button4, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }) });
   } else if (!available.key) {
-    body = /* @__PURE__ */ jsx3(Onboarding, { operator: available.account === false, profile, freeModel: available.free_model });
+    body = /* @__PURE__ */ jsx5(Onboarding, { operator: available.account === false, profile, freeModel: available.free_model });
   } else {
-    body = /* @__PURE__ */ jsx3(Sections, { operator: available.account === false, pin }, agentKey(pin) + ":" + currentAgentEpoch());
+    body = /* @__PURE__ */ jsx5(Sections, { operator: available.account === false, pin }, agentKey(pin) + ":" + currentAgentEpoch());
   }
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 8 }, children: [
-    !embedded && /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 12, margin: 0 }, children: t("forAgent", profile) }),
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 8 }, children: [
+    !embedded && /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, margin: 0 }, children: t("forAgent", profile) }),
     body
   ] });
 }
 function Notice({ text, children }) {
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 10, justifyItems: "start" }, children: [
-    /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0, maxWidth: 560 }, children: text }),
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 10, justifyItems: "start" }, children: [
+    /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0, maxWidth: 560 }, children: text }),
     children
   ] });
 }
 function Section({ title, children }) {
-  return /* @__PURE__ */ jsxs3("section", { style: { marginTop: 12 }, children: [
-    /* @__PURE__ */ jsx3("h3", { style: { color: "var(--ui-text-secondary)", fontSize: 12, fontWeight: 600, margin: 0 }, children: title }),
+  return /* @__PURE__ */ jsxs5("section", { style: { marginTop: 12 }, children: [
+    /* @__PURE__ */ jsx5("h3", { style: { color: "var(--ui-text-secondary)", fontSize: 12, fontWeight: 600, margin: 0 }, children: title }),
     children
   ] });
 }
 function Sections({ pin, operator }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const available = useValue4($available);
+  const t = usePluginI18n6(PLUGIN_ID);
+  const available = useValue6($available);
   const setup = available ? available.setup : void 0;
-  const [state, setState] = useState2(null);
-  const [error, setError] = useState2(null);
-  const [busy, setBusy] = useState2(null);
-  const [name, setName] = useState2("");
-  const [voice, setVoice] = useState2(null);
-  const [speed, setSpeed] = useState2(1);
+  const [state, setState] = useState3(null);
+  const [error, setError] = useState3(null);
+  const [busy, setBusy] = useState3(null);
+  const [name, setName] = useState3("");
+  const [voice, setVoice] = useState3(null);
+  const [speed, setSpeed] = useState3(1);
   const speedDirty = useRef2(false);
-  const [badName, setBadName] = useState2(false);
+  const [badName, setBadName] = useState3(false);
   const generation = useRef2(0);
-  useValue4($favouritesRevision);
+  useValue6($favouritesRevision);
   const favourites = readFavourites(pin);
   const load = () => {
     const mine = ++generation.current;
@@ -780,23 +992,23 @@ function Sections({ pin, operator }) {
   const favouriteTitle = (id) => favourites.find((f) => f.id === id)?.title;
   const write = async (id, send, apply) => {
     const i18n = pluginCtx().i18n;
-    if (!samePin(currentPin(), pin)) return host5.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
     const epoch2 = currentAgentEpoch();
     const mine = ++generation.current;
     setBusy(id);
     try {
       const res = await send();
       if (!samePin(currentPin(), pin) || epoch2 !== currentAgentEpoch()) {
-        return host5.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
+        return host7.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
       }
       if (mine === generation.current) apply(res);
     } catch (failure) {
-      if (samePin(currentPin(), pin)) host5.notify({ kind: "error", message: errorText(failure) });
+      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(failure) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
     }
   };
-  const saved = (message) => host5.notify({ kind: "success", message });
+  const saved = (message) => host7.notify({ kind: "success", message });
   const applySettings = (res) => {
     const current2 = $available.get();
     if (current2) {
@@ -812,11 +1024,11 @@ function Sections({ pin, operator }) {
     if (!speedDirty.current && typeof res.speed === "number") setSpeed(res.speed);
   };
   if (error) {
-    return /* @__PURE__ */ jsx3(ErrorState2, { description: errorText(error), title: t("settings.loadFailed"), children: /* @__PURE__ */ jsx3(Button3, { onClick: load, size: "xs", variant: "secondary", children: t("retry") }) });
+    return /* @__PURE__ */ jsx5(ErrorState2, { description: errorText(error), title: t("settings.loadFailed"), children: /* @__PURE__ */ jsx5(Button4, { onClick: load, size: "xs", variant: "secondary", children: t("retry") }) });
   }
-  if (!state) return /* @__PURE__ */ jsx3(Rows, { n: 3 });
+  if (!state) return /* @__PURE__ */ jsx5(Rows, { n: 3 });
   const managed = (key) => state.managed.includes(key);
-  const managedNote = (key) => managed(key) ? /* @__PURE__ */ jsx3("div", { style: { ...muted, fontSize: 12, marginTop: 4 }, children: t("settings.managed") }) : void 0;
+  const managedNote = (key) => managed(key) ? /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12, marginTop: 4 }, children: t("settings.managed") }) : void 0;
   const locked = busy !== null;
   const models = state.model && !state.models.some((m) => m.id === state.model) ? [...state.models, { id: state.model, display: state.model, deprecated: false }] : state.models;
   const setModel = (value) => {
@@ -849,14 +1061,14 @@ function Sections({ pin, operator }) {
     load();
     saved(pluginCtx().i18n.t("settings.removed", alias));
   });
-  return /* @__PURE__ */ jsxs3("div", { children: [
-    /* @__PURE__ */ jsx3(Section, { title: t("settings.voiceSection"), children: /* @__PURE__ */ jsx3(
+  return /* @__PURE__ */ jsxs5("div", { children: [
+    /* @__PURE__ */ jsx5(Section, { title: t("settings.voiceSection"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsxs3(Fragment2, { children: [
-          /* @__PURE__ */ jsx3(Button3, { disabled: managed("voice"), onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.change") }),
-          state.voice && /* @__PURE__ */ jsx3(
-            Button3,
+        action: /* @__PURE__ */ jsxs5(Fragment3, { children: [
+          /* @__PURE__ */ jsx5(Button4, { disabled: managed("voice"), onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.change") }),
+          state.voice && /* @__PURE__ */ jsx5(
+            Button4,
             {
               disabled: managed("voice") || locked,
               loading: busy === "reset",
@@ -871,18 +1083,18 @@ function Sections({ pin, operator }) {
           )
         ] }),
         below: managedNote("voice"),
-        description: current ? /* @__PURE__ */ jsx3(VoiceTitle, { id: current, known: favouriteTitle(current), pin }) : t("settings.defaultVoice"),
+        description: current ? /* @__PURE__ */ jsx5(VoiceTitle, { id: current, known: favouriteTitle(current), pin }) : t("settings.defaultVoice"),
         title: t(current && setup && !setup.fish_tts ? "savedForFish" : "settings.currentVoice")
       }
     ) }),
-    /* @__PURE__ */ jsx3(Section, { title: t("settings.modelSection"), children: /* @__PURE__ */ jsx3(
+    /* @__PURE__ */ jsx5(Section, { title: t("settings.modelSection"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsx3("div", { style: { width: 220 }, children: /* @__PURE__ */ jsxs3(Select, { disabled: managed("model") || locked, onValueChange: setModel, value: state.model ?? DEFAULT_MODEL, children: [
-          /* @__PURE__ */ jsx3(SelectTrigger, { "aria-label": t("settings.model"), children: /* @__PURE__ */ jsx3(SelectValue, {}) }),
-          /* @__PURE__ */ jsxs3(SelectContent, { children: [
-            /* @__PURE__ */ jsx3(SelectItem, { value: DEFAULT_MODEL, children: t("settings.defaultModel") }),
-            models.map((model) => /* @__PURE__ */ jsx3(SelectItem, { value: model.id, children: model.display }, model.id))
+        action: /* @__PURE__ */ jsx5("div", { style: { width: 220 }, children: /* @__PURE__ */ jsxs5(Select, { disabled: managed("model") || locked, onValueChange: setModel, value: state.model ?? DEFAULT_MODEL, children: [
+          /* @__PURE__ */ jsx5(SelectTrigger, { "aria-label": t("settings.model"), children: /* @__PURE__ */ jsx5(SelectValue, {}) }),
+          /* @__PURE__ */ jsxs5(SelectContent, { children: [
+            /* @__PURE__ */ jsx5(SelectItem, { value: DEFAULT_MODEL, children: t("settings.defaultModel") }),
+            models.map((model) => /* @__PURE__ */ jsx5(SelectItem, { value: model.id, children: model.display }, model.id))
           ] })
         ] }) }),
         below: managedNote("model"),
@@ -890,11 +1102,11 @@ function Sections({ pin, operator }) {
         title: t("settings.model")
       }
     ) }),
-    typeof state.speed === "number" && /* @__PURE__ */ jsx3(Section, { title: t("settings.readingSpeed"), children: /* @__PURE__ */ jsx3(
+    typeof state.speed === "number" && /* @__PURE__ */ jsx5(Section, { title: t("settings.readingSpeed"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-          /* @__PURE__ */ jsx3(
+        action: /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+          /* @__PURE__ */ jsx5(
             "input",
             {
               "aria-label": t("settings.readingSpeed"),
@@ -911,12 +1123,12 @@ function Sections({ pin, operator }) {
               }
             }
           ),
-          /* @__PURE__ */ jsxs3("output", { children: [
+          /* @__PURE__ */ jsxs5("output", { children: [
             speed.toFixed(2),
             "\xD7"
           ] }),
-          /* @__PURE__ */ jsx3(
-            Button3,
+          /* @__PURE__ */ jsx5(
+            Button4,
             {
               disabled: managed("speed") || locked || speed === state.speed,
               onClick: () => saveSpeed(speed),
@@ -925,8 +1137,8 @@ function Sections({ pin, operator }) {
               children: t("settings.saveSpeed")
             }
           ),
-          /* @__PURE__ */ jsx3(
-            Button3,
+          /* @__PURE__ */ jsx5(
+            Button4,
             {
               "aria-label": t("settings.resetSpeed"),
               disabled: managed("speed") || locked,
@@ -941,15 +1153,15 @@ function Sections({ pin, operator }) {
         title: t("settings.readingSpeed")
       }
     ) }),
-    /* @__PURE__ */ jsxs3(Section, { title: t("settings.namesSection"), children: [
-      /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "4px 0 0" }, children: t("settings.namesHint") }),
+    /* @__PURE__ */ jsxs5(Section, { title: t("settings.namesSection"), children: [
+      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "4px 0 0" }, children: t("settings.namesHint") }),
       managedNote("aliases"),
-      state.aliases.length === 0 && /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 13, margin: "8px 0 0" }, children: t("settings.noNames") }),
-      state.aliases.map((alias, index) => /* @__PURE__ */ jsx3(
+      state.aliases.length === 0 && /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, margin: "8px 0 0" }, children: t("settings.noNames") }),
+      state.aliases.map((alias, index) => /* @__PURE__ */ jsx5(
         ListRow,
         {
-          action: /* @__PURE__ */ jsx3(
-            Button3,
+          action: /* @__PURE__ */ jsx5(
+            Button4,
             {
               "aria-label": t("settings.removeAlias", alias.name),
               disabled: managed("aliases") || locked,
@@ -960,17 +1172,17 @@ function Sections({ pin, operator }) {
               children: t("settings.remove")
             }
           ),
-          description: /* @__PURE__ */ jsx3(VoiceTitle, { fetch: index < TITLE_FETCHES, id: alias.voice, known: favouriteTitle(alias.voice), pin }),
-          title: /* @__PURE__ */ jsx3("bdi", { children: alias.name })
+          description: /* @__PURE__ */ jsx5(VoiceTitle, { fetch: index < TITLE_FETCHES, id: alias.voice, known: favouriteTitle(alias.voice), pin }),
+          title: /* @__PURE__ */ jsx5("bdi", { children: alias.name })
         },
         alias.name
       )),
-      /* @__PURE__ */ jsx3(
+      /* @__PURE__ */ jsx5(
         ListRow,
         {
-          below: /* @__PURE__ */ jsxs3(Fragment2, { children: [
-            /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
-              /* @__PURE__ */ jsx3("div", { style: { flex: "0 1 140px", minWidth: 110 }, children: /* @__PURE__ */ jsx3(
+          below: /* @__PURE__ */ jsxs5(Fragment3, { children: [
+            /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
+              /* @__PURE__ */ jsx5("div", { style: { flex: "0 1 140px", minWidth: 110 }, children: /* @__PURE__ */ jsx5(
                 Input2,
                 {
                   "aria-label": t("settings.name"),
@@ -984,7 +1196,7 @@ function Sections({ pin, operator }) {
                   value: name
                 }
               ) }),
-              /* @__PURE__ */ jsx3("div", { style: { flex: "1 1 260px", maxWidth: 380, minWidth: 200 }, children: /* @__PURE__ */ jsx3(
+              /* @__PURE__ */ jsx5("div", { style: { flex: "1 1 260px", maxWidth: 380, minWidth: 200 }, children: /* @__PURE__ */ jsx5(
                 Input2,
                 {
                   "aria-label": t("settings.voice"),
@@ -996,8 +1208,8 @@ function Sections({ pin, operator }) {
                   value: aliasVoice
                 }
               ) }),
-              /* @__PURE__ */ jsx3(
-                Button3,
+              /* @__PURE__ */ jsx5(
+                Button4,
                 {
                   disabled: managed("aliases") || locked || !name.trim() || !aliasVoice.trim(),
                   loading: busy === "add",
@@ -1008,10 +1220,10 @@ function Sections({ pin, operator }) {
                 }
               )
             ] }),
-            badName && /* @__PURE__ */ jsx3("div", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, marginTop: 4 }, children: t("settings.badName") }),
-            favourites.length > 0 && !managed("aliases") && /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }, children: [
-              /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("favouritesOnly") }),
-              favourites.slice(0, 8).map((f) => /* @__PURE__ */ jsx3(Button3, { onClick: () => setVoice(f.id), size: "xs", variant: "ghost", children: /* @__PURE__ */ jsx3("bdi", { children: f.title }) }, f.id))
+            badName && /* @__PURE__ */ jsx5("div", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, marginTop: 4 }, children: t("settings.badName") }),
+            favourites.length > 0 && !managed("aliases") && /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }, children: [
+              /* @__PURE__ */ jsx5("span", { style: { ...muted, fontSize: 12 }, children: t("favouritesOnly") }),
+              favourites.slice(0, 8).map((f) => /* @__PURE__ */ jsx5(Button4, { onClick: () => setVoice(f.id), size: "xs", variant: "ghost", children: /* @__PURE__ */ jsx5("bdi", { children: f.title }) }, f.id))
             ] })
           ] }),
           title: t("settings.addName"),
@@ -1019,110 +1231,22 @@ function Sections({ pin, operator }) {
         }
       )
     ] }),
-    /* @__PURE__ */ jsxs3(Section, { title: t("settings.linksSection"), children: [
-      /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
-        /* @__PURE__ */ jsx3(Button3, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }),
-        !operator && /* @__PURE__ */ jsx3(Button3, { onClick: () => openSettings(pin, "key"), size: "xs", variant: "ghost", children: t("enterKey") }),
-        !operator && /* @__PURE__ */ jsxs3(Button3, { onClick: () => void pluginCtx().os.openExternal(LINKS.account), size: "xs", variant: "ghost", children: [
-          /* @__PURE__ */ jsx3(Codicon3, { name: "link-external" }),
+    /* @__PURE__ */ jsxs5(Section, { title: t("settings.linksSection"), children: [
+      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
+        /* @__PURE__ */ jsx5(Button4, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }),
+        !operator && /* @__PURE__ */ jsx5(Button4, { onClick: () => openSettings(pin, "key"), size: "xs", variant: "ghost", children: t("enterKey") }),
+        !operator && /* @__PURE__ */ jsxs5(Button4, { onClick: () => void pluginCtx().os.openExternal(LINKS.account), size: "xs", variant: "ghost", children: [
+          /* @__PURE__ */ jsx5(Codicon3, { name: "link-external" }),
           t("settings.fishAccount")
         ] })
       ] }),
-      /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "8px 0 0" }, children: t("settings.agentSettingsNote") })
+      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "8px 0 0" }, children: t("settings.agentSettingsNote") })
     ] })
   ] });
 }
 
-// src/desktop/providers.tsx
-import { Button as Button4, host as host6, usePluginI18n as usePluginI18n5, useValue as useValue5 } from "@hermes/plugin-sdk";
-import { useState as useState3 } from "react";
-import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
-var providerName = (provider) => provider === "edge" ? "Edge" : provider;
-function ProviderSummary({ pin, setup, expanded }) {
-  const t = usePluginI18n5(PLUGIN_ID);
-  const available = useValue5($available);
-  const [pending, setPending] = useState3(null);
-  const [busy, setBusy] = useState3(false);
-  const [error, setError] = useState3(null);
-  const epoch2 = currentAgentEpoch();
-  const current = () => epoch2 === currentAgentEpoch() && samePin(pin, currentPin()) && !ambiguousRoute();
-  const change = async () => {
-    if (!pending || busy || !current()) return;
-    setBusy(true);
-    const { service, previous } = pending;
-    try {
-      const response = await post("/settings", {
-        select_provider: service,
-        expected_provider: previous,
-        confirm: true
-      });
-      const state = $available.get();
-      if (!current() || !state) return;
-      $available.set({ ...state, setup: response.setup });
-      host6.notify({ kind: "success", message: pluginCtx().i18n.t(service === "tts" ? "speechEnabled" : "dictationEnabled") });
-    } catch (failure) {
-      if (current()) setError(failure);
-    } finally {
-      if (current()) {
-        setPending(null);
-        setBusy(false);
-        void refreshAvailability(false);
-      }
-    }
-  };
-  const display = (provider) => {
-    if (provider === "auto" || provider === "disabled" || provider === "chained") return t(provider);
-    if (provider === "gpt-live") return "GPT-Live";
-    return providerName(provider);
-  };
-  const item = (key, title) => {
-    const managed = key !== "mode" && setup[`${key}_managed`];
-    const fish = key !== "mode" && setup[`fish_${key}`];
-    return /* @__PURE__ */ jsxs4("div", { style: { display: "grid", alignContent: "start", justifyItems: "start", gap: 4 }, children: [
-      /* @__PURE__ */ jsx4("span", { style: muted, children: title }),
-      /* @__PURE__ */ jsx4("strong", { style: { fontWeight: 550 }, children: /* @__PURE__ */ jsx4("bdi", { children: fish ? "Fish Audio" : display(setup[key]) }) }),
-      expanded && (managed ? /* @__PURE__ */ jsx4("span", { style: muted, children: t("settings.managed") }) : key === "mode" ? /* @__PURE__ */ jsx4(Button4, { size: "xs", variant: "secondary", onClick: () => openSettings(pin, "voice"), children: t("hermesVoice") }) : !fish && setup[key] !== "disabled" && /* @__PURE__ */ jsx4(
-        Button4,
-        {
-          disabled: !!pending,
-          size: "xs",
-          variant: "secondary",
-          onClick: () => {
-            setError(null);
-            setPending({ service: key, previous: setup[key] });
-          },
-          children: t(key === "tts" ? "selectSpeech" : "selectDictation")
-        }
-      ))
-    ] });
-  };
-  return /* @__PURE__ */ jsxs4("section", { "aria-label": t("voiceSettings"), style: { ...card, padding: "12px 14px", margin: "0 var(--fish-gutter) 16px", fontSize: 12 }, children: [
-    /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, " + (expanded ? 196 : 92) + "px), 1fr))" }, children: [
-      item("tts", t("speech")),
-      item("stt", t("dictation")),
-      item("mode", t("conversation"))
-    ] }),
-    !expanded && !setup.fish_tts && setup.voice && /* @__PURE__ */ jsx4("p", { style: { ...muted, margin: "8px 0 0" }, children: t(setup.tts_managed ? "useProviderByOperator" : "switchSpeech", display(setup.tts)) }),
-    expanded && setup.mode === "gpt-live" && /* @__PURE__ */ jsx4("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
-    expanded && pending && /* @__PURE__ */ jsxs4("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
-      /* @__PURE__ */ jsxs4("p", { style: { margin: "0 0 8px" }, children: [
-        t(pending.service === "tts" ? "replaceSpeech" : "replaceDictation", display(pending.previous), pin.profile),
-        available && available.account && /* @__PURE__ */ jsxs4(Fragment3, { children: [
-          " ",
-          t("providerCost")
-        ] })
-      ] }),
-      /* @__PURE__ */ jsxs4("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
-        /* @__PURE__ */ jsx4(Button4, { loading: busy, size: "xs", onClick: () => void change(), children: t("confirm") }),
-        /* @__PURE__ */ jsx4(Button4, { disabled: busy, size: "xs", variant: "ghost", onClick: () => setPending(null), children: t("cancel") })
-      ] })
-    ] }),
-    expanded && error != null && /* @__PURE__ */ jsx4("p", { role: "alert", children: error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error) })
-  ] });
-}
-
 // src/desktop/page.tsx
-import { Fragment as Fragment4, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
+import { Fragment as Fragment4, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
 var pad = "0 var(--fish-gutter, 24px)";
 function readFor(pin, path) {
   const changed = () => new ApiError("agent_changed", pluginCtx().i18n.t("agentChangedNothingSent"));
@@ -1135,42 +1259,42 @@ function readFor(pin, path) {
 }
 var renews = (plan) => plan.cancel_at_period_end === false && ["active", "trialing"].includes(plan.subscription_status ?? "");
 function VoicesPage() {
-  const t = usePluginI18n6(PLUGIN_ID);
-  const available = useValue6($available);
-  const availableError = useValue6($availableError);
+  const t = usePluginI18n7(PLUGIN_ID);
+  const available = useValue7($available);
+  const availableError = useValue7($availableError);
   const pin = useAgentPin();
   const { profile } = pin;
   useEffect3(() => {
     if ($available.get() !== null) void refreshAvailability(false);
   }, []);
   if (ambiguousRoute()) {
-    return /* @__PURE__ */ jsx5(Frame, { profile, children: /* @__PURE__ */ jsx5("p", { style: { ...muted, padding: pad }, children: t("switchAgent") }) });
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsx6("p", { style: { ...muted, padding: pad }, children: t("switchAgent") }) });
   }
   if (available === false) {
-    return /* @__PURE__ */ jsx5(Frame, { profile, children: /* @__PURE__ */ jsxs5("div", { style: { padding: pad, maxWidth: 580 }, children: [
-      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5 }, children: t("checkPlugin") }),
-      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => openSettings(pin, "plugins"), children: t("openPlugins") }),
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => void refreshAvailability(), variant: "secondary", children: t("checkAgain") })
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsxs6("div", { style: { padding: pad, maxWidth: 580 }, children: [
+      /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5 }, children: t("checkPlugin") }),
+      /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => openSettings(pin, "plugins"), children: t("openPlugins") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), variant: "secondary", children: t("checkAgain") })
       ] })
     ] }) });
   }
   if (available === null) {
-    return /* @__PURE__ */ jsx5(Frame, { profile, children: availableError ? /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx5(ErrorState3, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx5(Button5, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) }) : /* @__PURE__ */ jsx5(Rows, {}) });
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: availableError ? /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(ErrorState3, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) }) : /* @__PURE__ */ jsx6(Rows, {}) });
   }
   if (!available.key) {
-    return /* @__PURE__ */ jsx5(Frame, { profile, children: /* @__PURE__ */ jsx5(Onboarding, { profile, operator: available.account === false, freeModel: available.free_model }) });
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsx6(Onboarding, { profile, operator: available.account === false, freeModel: available.free_model }) });
   }
-  return /* @__PURE__ */ jsx5(Body, { pin }, agentKey(pin) + ":" + currentAgentEpoch());
+  return /* @__PURE__ */ jsx6(Body, { pin }, agentKey(pin) + ":" + currentAgentEpoch());
 }
 function Frame({ children, profile, tabs }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const { connectionId } = useAgentPin();
-  const selectedTab = useValue6($tab);
+  const selectedTab = useValue7($tab);
   const [machine, setMachine] = useState4();
   useEffect3(() => {
     let active = true;
-    if (connectionId) void host7.connections?.().then((rows) => {
+    if (connectionId) void host8.connections?.().then((rows) => {
       const match = rows.find((row) => row.id === connectionId);
       if (active && match) setMachine({ id: match.id, label: match.label });
     }, () => void 0);
@@ -1178,8 +1302,8 @@ function Frame({ children, profile, tabs }) {
       active = false;
     };
   }, [connectionId]);
-  return /* @__PURE__ */ jsxs5("div", { "data-fish-voices": "", style: { containerType: "inline-size", display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0, maxWidth: 960, width: "100%", marginInline: "auto", overflowWrap: "anywhere" }, children: [
-    /* @__PURE__ */ jsx5("style", { children: `
+  return /* @__PURE__ */ jsxs6("div", { "data-fish-voices": "", style: { containerType: "inline-size", display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0, maxWidth: 960, width: "100%", marginInline: "auto", overflowWrap: "anywhere" }, children: [
+    /* @__PURE__ */ jsx6("style", { children: `
         [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
         [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
         [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
@@ -1195,12 +1319,12 @@ function Frame({ children, profile, tabs }) {
           [data-fish-voices] .fish-tabs > div button { flex: 1 0 auto; min-height: 28px; line-height: 1.3; max-width: 100%; white-space: normal }
         }
       ` }),
-    /* @__PURE__ */ jsxs5("header", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: "16px var(--fish-gutter) 12px" }, children: [
-      /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-        /* @__PURE__ */ jsx5(Codicon4, { name: "unmute", size: 18 }),
-        /* @__PURE__ */ jsx5("h1", { style: { fontSize: 18, fontWeight: 600, margin: 0 }, children: t("title") }),
-        /* @__PURE__ */ jsx5(Badge, { variant: "muted", children: t("poweredBy") }),
-        tabs && /* @__PURE__ */ jsxs5(
+    /* @__PURE__ */ jsxs6("header", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: "16px var(--fish-gutter) 12px" }, children: [
+      /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsx6(Codicon4, { name: "unmute", size: 18 }),
+        /* @__PURE__ */ jsx6("h1", { style: { fontSize: 18, fontWeight: 600, margin: 0 }, children: t("title") }),
+        /* @__PURE__ */ jsx6(Badge, { variant: "muted", children: t("poweredBy") }),
+        tabs && /* @__PURE__ */ jsxs6(
           Button5,
           {
             "aria-pressed": selectedTab === "setup",
@@ -1209,63 +1333,64 @@ function Frame({ children, profile, tabs }) {
             size: "xs",
             onClick: () => $tab.set("setup"),
             children: [
-              /* @__PURE__ */ jsx5(Codicon4, { name: "settings-gear" }),
+              /* @__PURE__ */ jsx6(Codicon4, { name: "settings-gear" }),
               t("voiceSettings")
             ]
           }
         )
       ] }),
-      /* @__PURE__ */ jsxs5("div", { className: "fish-tabs", children: [
+      /* @__PURE__ */ jsxs6("div", { className: "fish-tabs", children: [
         tabs,
-        /* @__PURE__ */ jsxs5("span", { style: { ...muted, fontSize: 12, marginInlineStart: "auto", minWidth: 0, maxWidth: "100%" }, children: [
-          /* @__PURE__ */ jsx5("bdi", { children: profile || "default" }),
-          connectionId && /* @__PURE__ */ jsxs5(Fragment4, { children: [
+        /* @__PURE__ */ jsxs6("span", { style: { ...muted, fontSize: 12, marginInlineStart: "auto", minWidth: 0, maxWidth: "100%" }, children: [
+          /* @__PURE__ */ jsx6("bdi", { children: profile || "default" }),
+          connectionId && /* @__PURE__ */ jsxs6(Fragment4, { children: [
             " \xB7 ",
-            /* @__PURE__ */ jsx5("bdi", { children: machine?.id === connectionId ? machine.label : connectionId })
+            /* @__PURE__ */ jsx6("bdi", { children: machine?.id === connectionId ? machine.label : connectionId })
           ] })
         ] })
       ] })
     ] }),
-    /* @__PURE__ */ jsx5("div", { style: { flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: 24 }, children })
+    /* @__PURE__ */ jsx6("div", { style: { flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: 24 }, children })
   ] });
 }
 function Onboarding({ profile, operator, freeModel }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const pin = useAgentPin();
   const open = (url) => void pluginCtx().os.openExternal(url);
-  return /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsxs5("div", { style: { ...card, maxWidth: 560 }, children: [
-    /* @__PURE__ */ jsx5("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 6px" }, children: operator ? t("operatorOnboardTitle") : t("onboardTitle") }),
-    /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: "0 0 12px" }, children: operator ? t("operatorOnboardBody") : /* @__PURE__ */ jsxs5(Fragment4, { children: [
+  return /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsxs6("div", { style: { ...card, maxWidth: 560 }, children: [
+    /* @__PURE__ */ jsx6("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 6px" }, children: operator ? t("operatorOnboardTitle") : t("onboardTitle") }),
+    /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: "0 0 12px" }, children: operator ? t("operatorOnboardBody") : /* @__PURE__ */ jsxs6(Fragment4, { children: [
       t("onboardBody", profile),
-      freeModel !== "ended" && /* @__PURE__ */ jsxs5(Fragment4, { children: [
+      freeModel !== "ended" && /* @__PURE__ */ jsxs6(Fragment4, { children: [
         " ",
         t("onboardFreeModel")
       ] })
     ] }) }),
-    !operator && /* @__PURE__ */ jsxs5("ol", { style: { fontSize: 13, lineHeight: 1.8, listStyle: "decimal", margin: "0 0 14px", paddingInlineStart: 20 }, children: [
-      /* @__PURE__ */ jsx5("li", { children: t("onboardStep1") }),
-      /* @__PURE__ */ jsx5("li", { children: t(hasAgentSettings() ? "onboardAgentKey" : "onboardStep2") })
+    !operator && /* @__PURE__ */ jsxs6("ol", { style: { fontSize: 13, lineHeight: 1.8, listStyle: "decimal", margin: "0 0 14px", paddingInlineStart: 20 }, children: [
+      /* @__PURE__ */ jsx6("li", { children: t("onboardStep1") }),
+      /* @__PURE__ */ jsx6("li", { children: t(hasAgentSettings() ? "onboardAgentKey" : "onboardStep2") })
     ] }),
-    /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-      !operator && /* @__PURE__ */ jsxs5(Fragment4, { children: [
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => openSettings(pin, "key"), children: t("enterKey") }),
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => open(LINKS.keys), variant: "secondary", children: t("getKey") })
+    !operator && /* @__PURE__ */ jsx6(ActivationOptions, {}),
+    /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+      !operator && /* @__PURE__ */ jsxs6(Fragment4, { children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => openSettings(pin, "key"), children: t("enterKey") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(LINKS.keys), variant: "secondary", children: t("getKey") })
       ] }),
-      /* @__PURE__ */ jsx5(Button5, { onClick: () => void refreshAvailability(), variant: "ghost", children: t("checkAgain") })
+      /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), variant: "ghost", children: t("checkAgain") })
     ] })
   ] }) });
 }
 function Body({ pin }) {
-  const t = usePluginI18n6(PLUGIN_ID);
-  const selected = useValue6($tab);
-  const available = useValue6($available);
+  const t = usePluginI18n7(PLUGIN_ID);
+  const selected = useValue7($tab);
+  const available = useValue7($available);
   const operator = available && available.account === false;
   const hidden = operator && (selected === "account" || selected === "mine");
   const tab = hidden ? "library" : selected;
   useEffect3(() => {
     if (hidden) $tab.set("library");
   }, [hidden]);
-  const tabs = /* @__PURE__ */ jsx5(
+  const tabs = /* @__PURE__ */ jsx6(
     SegmentedControl,
     {
       sizing: "content",
@@ -1275,13 +1400,13 @@ function Body({ pin }) {
     }
   );
   useEffect3(() => () => releasePlayback(), [tab]);
-  return /* @__PURE__ */ jsxs5(Frame, { profile: pin.profile, tabs, children: [
-    available && available.setup && (tab === "library" || tab === "setup") && /* @__PURE__ */ jsx5(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
-    tab === "setup" && /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx5(SettingsPage, { embedded: true }) }),
-    tab === "library" && /* @__PURE__ */ jsx5(Library, { pin }),
-    tab === "mine" && /* @__PURE__ */ jsx5(MyVoices, { pin }),
-    /* @__PURE__ */ jsx5(CreateTab, { active: tab === "create", pin }),
-    tab === "account" && /* @__PURE__ */ jsx5(AccountTab, { pin })
+  return /* @__PURE__ */ jsxs6(Frame, { profile: pin.profile, tabs, children: [
+    available && available.setup && (tab === "library" || tab === "mine" || tab === "setup") && /* @__PURE__ */ jsx6(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
+    tab === "setup" && /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(SettingsPage, { embedded: true }) }),
+    tab === "library" && /* @__PURE__ */ jsx6(Library, { pin }),
+    tab === "mine" && /* @__PURE__ */ jsx6(MyVoices, { pin }),
+    /* @__PURE__ */ jsx6(CreateTab, { active: tab === "create", pin }),
+    tab === "account" && /* @__PURE__ */ jsx6(AccountTab, { pin })
   ] });
 }
 function useDebounced(value, ms) {
@@ -1293,7 +1418,7 @@ function useDebounced(value, ms) {
   return settled;
 }
 function useFavourites(pin) {
-  useValue6($favouritesRevision);
+  useValue7($favouritesRevision);
   const list = readFavourites(pin);
   const toggle = (voice) => {
     const current = readFavourites(pin);
@@ -1305,7 +1430,7 @@ function useFavourites(pin) {
   return { has: (id) => list.some((f) => f.id === id), list, toggle };
 }
 function Library({ pin }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const billedNote = useAccountText("billedNote", "operatorBilledNote");
   const [text, setText] = useState4("");
   const [language, setLanguage] = useState4("any");
@@ -1323,32 +1448,32 @@ function Library({ pin }) {
   });
   const list = favouritesOnly ? favourites.list : voices.data?.items;
   const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total);
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
-    /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsx5("div", { style: { flex: "1 1 190px", minWidth: 0 }, children: /* @__PURE__ */ jsx5(SearchField, { "aria-label": t("search"), variant: "box", escapeClears: true, onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
-      /* @__PURE__ */ jsx5("div", { style: { width: 160, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs5(Select2, { onValueChange: setLanguage, value: language, children: [
-        /* @__PURE__ */ jsx5(SelectTrigger2, { "aria-label": t("language"), children: /* @__PURE__ */ jsx5(SelectValue2, {}) }),
-        /* @__PURE__ */ jsxs5(SelectContent2, { children: [
-          /* @__PURE__ */ jsx5(SelectItem2, { value: "any", children: t("anyLanguage") }),
-          LANGUAGES.map((code) => /* @__PURE__ */ jsx5(SelectItem2, { value: code, children: t(`languages.${code}`) }, code))
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
+    /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsx6("div", { style: { flex: "1 1 190px", minWidth: 0 }, children: /* @__PURE__ */ jsx6(SearchField, { "aria-label": t("search"), variant: "box", escapeClears: true, onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
+      /* @__PURE__ */ jsx6("div", { style: { width: 160, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs6(Select2, { onValueChange: setLanguage, value: language, children: [
+        /* @__PURE__ */ jsx6(SelectTrigger2, { "aria-label": t("language"), children: /* @__PURE__ */ jsx6(SelectValue2, {}) }),
+        /* @__PURE__ */ jsxs6(SelectContent2, { children: [
+          /* @__PURE__ */ jsx6(SelectItem2, { value: "any", children: t("anyLanguage") }),
+          LANGUAGES.map((code) => /* @__PURE__ */ jsx6(SelectItem2, { value: code, children: t(`languages.${code}`) }, code))
         ] })
       ] }) }),
-      /* @__PURE__ */ jsxs5(Button5, { "aria-pressed": favouritesOnly, onClick: () => setFavouritesOnly(!favouritesOnly), size: "xs", variant: favouritesOnly ? "secondary" : "ghost", children: [
-        /* @__PURE__ */ jsx5(Codicon4, { name: favouritesOnly ? "star-full" : "star-empty" }),
+      /* @__PURE__ */ jsxs6(Button5, { "aria-pressed": favouritesOnly, onClick: () => setFavouritesOnly(!favouritesOnly), size: "xs", variant: favouritesOnly ? "secondary" : "ghost", children: [
+        /* @__PURE__ */ jsx6(Codicon4, { name: favouritesOnly ? "star-full" : "star-empty" }),
         t("favouritesOnly")
       ] })
     ] }),
-    /* @__PURE__ */ jsx5(PreviewTextField, { pin }),
-    /* @__PURE__ */ jsx5(BilledNote, { text: billedNote }),
-    !favouritesOnly && voices.error ? /* @__PURE__ */ jsx5(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !list ? /* @__PURE__ */ jsx5(Rows, {}) : list.length === 0 ? favouritesOnly ? /* @__PURE__ */ jsx5(EmptyState, { description: t("noFavouritesHint"), title: t("noFavourites") }) : /* @__PURE__ */ jsx5(EmptyState, { title: t("noVoices") }) : /* @__PURE__ */ jsx5(VoiceList, { favourites, pin, voices: list }),
-    !favouritesOnly && /* @__PURE__ */ jsx5(Pager, { more, page, setPage })
+    /* @__PURE__ */ jsx6(PreviewTextField, { pin }),
+    /* @__PURE__ */ jsx6(BilledNote, { text: billedNote }),
+    !favouritesOnly && voices.error ? /* @__PURE__ */ jsx6(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !list ? /* @__PURE__ */ jsx6(Rows, {}) : list.length === 0 ? favouritesOnly ? /* @__PURE__ */ jsx6(EmptyState, { description: t("noFavouritesHint"), title: t("noFavourites") }) : /* @__PURE__ */ jsx6(EmptyState, { title: t("noVoices") }) : /* @__PURE__ */ jsx6(VoiceList, { favourites, pin, voices: list }),
+    !favouritesOnly && /* @__PURE__ */ jsx6(Pager, { more, page, setPage })
   ] });
 }
 function PreviewTextField({ pin }) {
-  const t = usePluginI18n6(PLUGIN_ID);
-  const text = useValue6($previewText)[agentKey(pin)] ?? "";
-  return /* @__PURE__ */ jsxs5("div", { className: "fish-preview", style: { display: "grid", gap: 4 }, children: [
-    /* @__PURE__ */ jsx5(
+  const t = usePluginI18n7(PLUGIN_ID);
+  const text = useValue7($previewText)[agentKey(pin)] ?? "";
+  return /* @__PURE__ */ jsxs6("div", { className: "fish-preview", style: { display: "grid", gap: 4 }, children: [
+    /* @__PURE__ */ jsx6(
       Input3,
       {
         "aria-label": t("previewText"),
@@ -1357,7 +1482,7 @@ function PreviewTextField({ pin }) {
         value: text
       }
     ),
-    /* @__PURE__ */ jsx5("span", { style: { ...muted, fontSize: 12 }, children: t("previewTextHint", LIMITS.previewText) })
+    /* @__PURE__ */ jsx6("span", { style: { ...muted, fontSize: 12 }, children: t("previewTextHint", LIMITS.previewText) })
   ] });
 }
 var PAGE_SIZE = 20;
@@ -1369,16 +1494,16 @@ var hasMore = (items, page, total) => {
   return (items ?? 0) >= PAGE_SIZE && page < LAST_PAGE;
 };
 function Pager({ page, more, setPage }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   if (page <= 1 && !more) return null;
-  return /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }, children: [
-    /* @__PURE__ */ jsx5(Button5, { disabled: page <= 1, onClick: () => setPage(page - 1), size: "xs", variant: "ghost", children: t("prev") }),
-    /* @__PURE__ */ jsx5("span", { style: { ...muted, fontSize: 12 }, children: t("pageOf", page) }),
-    /* @__PURE__ */ jsx5(Button5, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
+  return /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }, children: [
+    /* @__PURE__ */ jsx6(Button5, { disabled: page <= 1, onClick: () => setPage(page - 1), size: "xs", variant: "ghost", children: t("prev") }),
+    /* @__PURE__ */ jsx6("span", { style: { ...muted, fontSize: 12 }, children: t("pageOf", page) }),
+    /* @__PURE__ */ jsx6(Button5, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
   ] });
 }
 var inFlightPreviews = /* @__PURE__ */ new Map();
-var $previewText = atom4({});
+var $previewText = atom5({});
 var previewTextFor = (pin) => ($previewText.get()[agentKey(pin)] ?? "").trim();
 var previewBase = (pin, voiceId) => `preview:${agentKey(pin)}:${voiceId}`;
 var previewKey = (base, text) => {
@@ -1388,9 +1513,9 @@ var previewKey = (base, text) => {
 };
 var previewCached = (pin, voiceId) => !!cachedPreview(previewKey(previewBase(pin, voiceId), previewTextFor(pin)));
 var playingFor = (playing, base) => playing === base || !!playing?.startsWith(`${base}:`) || !!playing?.startsWith(`${base}#`);
-var $usePending = atom4({});
+var $usePending = atom5({});
 async function previewVoice(pin, voiceId) {
-  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
   const text = previewTextFor(pin);
   const base = previewBase(pin, voiceId);
   const key = previewKey(base, text);
@@ -1421,24 +1546,24 @@ async function previewVoice(pin, voiceId) {
   }
 }
 function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const billedNote = useAccountText("billedNote", "operatorBilledNote");
-  const playing = useValue6($playing);
-  useValue6($previewRevision);
-  useValue6($previewText);
+  const playing = useValue7($playing);
+  useValue7($previewRevision);
+  useValue7($previewText);
   const [busy, setBusy] = useState4(null);
-  const available = useValue6($available);
+  const available = useValue7($available);
   const setup = available ? available.setup : void 0;
   const saved = available && (setup ? setup.voice : available.lastSave?.voice);
   const active = available && (setup ? setup.fish_tts : available.lastSave?.active);
-  const pendingUse = useValue6($usePending)[agentKey(pin)];
+  const pendingUse = useValue7($usePending)[agentKey(pin)];
   const run = async (id, action) => {
-    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     setBusy(id);
     try {
       await action();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(error) });
+      if (samePin(currentPin(), pin)) host8.notify({ kind: "error", message: errorText(error) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
     }
@@ -1461,22 +1586,22 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
           res.operator_pinned || res.setup?.tts_managed ? "useProviderByOperator" : res.setup ? "switchSpeech" : "useOtherProvider",
           res.setup ? providerName(res.provider) : res.provider
         )}` : res.provider === void 0 && res.message && res.message !== "Saved." ? ` ${res.message.replace(/^Saved\.\s*/, "")}` : "";
-        host7.notify({ kind: "success", message: (speaks ? i18n.t("usedVoice", voice.title, pin.profile) : i18n.t("savedVoice", voice.title)) + note });
+        host8.notify({ kind: "success", message: (speaks ? i18n.t("usedVoice", voice.title, pin.profile) : i18n.t("savedVoice", voice.title)) + note });
       });
     } finally {
       const { [agent]: mine, ...rest } = $usePending.get();
       if (mine === voice.id) $usePending.set(rest);
     }
   };
-  return /* @__PURE__ */ jsx5("div", { style: { border: "1px solid var(--ui-stroke-tertiary)", borderRadius: 6 }, children: voices.map((voice, i) => {
+  return /* @__PURE__ */ jsx6("div", { style: { border: "1px solid var(--ui-stroke-tertiary)", borderRadius: 6 }, children: voices.map((voice, i) => {
     const isPlaying = playingFor(playing, previewBase(pin, voice.id));
     const replay = previewCached(pin, voice.id);
     const selected = saved === voice.id;
-    const parts = [voice.author, (voice.languages ?? []).join(", "), voice.task_count ? t("uses", voice.task_count) : "", voice.description].filter(Boolean).map((part, j, all) => /* @__PURE__ */ jsxs5("span", { children: [
+    const parts = [voice.author, (voice.languages ?? []).join(", "), voice.task_count ? t("uses", voice.task_count) : "", voice.description].filter(Boolean).map((part, j, all) => /* @__PURE__ */ jsxs6("span", { children: [
       j ? j === all.length - 1 && voice.description ? " \u2014 " : " \xB7 " : "",
-      /* @__PURE__ */ jsx5("bdi", { children: part })
+      /* @__PURE__ */ jsx6("bdi", { children: part })
     ] }, j));
-    return /* @__PURE__ */ jsxs5(
+    return /* @__PURE__ */ jsxs6(
       "div",
       {
         className: "fish-row",
@@ -1489,13 +1614,13 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
           padding: "10px 12px"
         },
         children: [
-          /* @__PURE__ */ jsx5(Avatar, { title: voice.title }),
-          /* @__PURE__ */ jsxs5("div", { style: { minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx5("div", { style: { fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsx5("bdi", { children: voice.title }) }),
-            /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: parts })
+          /* @__PURE__ */ jsx6(Avatar, { title: voice.title }),
+          /* @__PURE__ */ jsxs6("div", { style: { minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx6("div", { style: { fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsx6("bdi", { children: voice.title }) }),
+            /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: parts })
           ] }),
-          /* @__PURE__ */ jsxs5("div", { className: "fish-actions", style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6 }, children: [
-            /* @__PURE__ */ jsxs5(
+          /* @__PURE__ */ jsxs6("div", { className: "fish-actions", style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+            /* @__PURE__ */ jsxs6(
               Button5,
               {
                 "aria-label": t(isPlaying ? "stopVoice" : replay ? "replayVoice" : "previewVoice", voice.title),
@@ -1505,12 +1630,12 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
                 title: isPlaying ? t("stop") : replay ? t("replayVoice", voice.title) : billedNote,
                 variant: "secondary",
                 children: [
-                  /* @__PURE__ */ jsx5(Codicon4, { name: isPlaying ? "debug-stop" : "play" }),
+                  /* @__PURE__ */ jsx6(Codicon4, { name: isPlaying ? "debug-stop" : "play" }),
                   t(isPlaying ? "stop" : replay ? "replay" : "preview")
                 ]
               }
             ),
-            /* @__PURE__ */ jsxs5(
+            /* @__PURE__ */ jsxs6(
               Button5,
               {
                 disabled: selected || setup?.voice_managed || pendingUse !== void 0 && pendingUse !== voice.id,
@@ -1521,12 +1646,12 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
                 size: "xs",
                 variant: selected ? "ghost" : "default",
                 children: [
-                  selected && active && /* @__PURE__ */ jsx5(Codicon4, { name: "check" }),
+                  selected && active && /* @__PURE__ */ jsx6(Codicon4, { name: "check" }),
                   t(selected ? active ? "inUse" : "savedForFish" : "use")
                 ]
               }
             ),
-            favourites && /* @__PURE__ */ jsx5(
+            favourites && /* @__PURE__ */ jsx6(
               Button5,
               {
                 "aria-label": t(favourites.has(voice.id) ? "unfavouriteVoice" : "favouriteVoice", voice.title),
@@ -1534,11 +1659,11 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
                 size: "icon-xs",
                 style: { color: favourites.has(voice.id) ? "var(--ui-orange)" : void 0 },
                 variant: "ghost",
-                children: /* @__PURE__ */ jsx5(Codicon4, { name: favourites.has(voice.id) ? "star-full" : "star-empty" })
+                children: /* @__PURE__ */ jsx6(Codicon4, { name: favourites.has(voice.id) ? "star-full" : "star-empty" })
               }
             ),
-            onEdit && /* @__PURE__ */ jsx5(Button5, { "aria-label": t("editVoice", voice.title), onClick: () => onEdit(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx5(Codicon4, { name: "edit" }) }),
-            onDelete && /* @__PURE__ */ jsx5(Button5, { "aria-label": t("deleteVoice", voice.title), onClick: () => onDelete(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx5(Codicon4, { name: "trash" }) })
+            onEdit && /* @__PURE__ */ jsx6(Button5, { "aria-label": t("editVoice", voice.title), onClick: () => onEdit(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx6(Codicon4, { name: "edit" }) }),
+            onDelete && /* @__PURE__ */ jsx6(Button5, { "aria-label": t("deleteVoice", voice.title), onClick: () => onDelete(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx6(Codicon4, { name: "trash" }) })
           ] })
         ]
       },
@@ -1548,7 +1673,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
 }
 function Avatar({ title }) {
   const hue = [...title].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 360;
-  return /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsx6(
     "div",
     {
       "aria-hidden": true,
@@ -1569,7 +1694,7 @@ function Avatar({ title }) {
   );
 }
 function MyVoices({ pin }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const billedNote = useAccountText("billedNote", "operatorBilledNote");
   const client = useQueryClient2();
   const [page, setPage] = useState4(1);
@@ -1582,17 +1707,17 @@ function MyVoices({ pin }) {
   });
   const [target, setTarget] = useState4(null);
   const [editing, setEditing] = useState4(null);
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
-    /* @__PURE__ */ jsx5(PreviewTextField, { pin }),
-    /* @__PURE__ */ jsx5(BilledNote, { text: billedNote }),
-    voices.error ? /* @__PURE__ */ jsx5(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !voices.data ? /* @__PURE__ */ jsx5(Rows, { n: 3 }) : voices.data.items.length === 0 ? /* @__PURE__ */ jsx5(EmptyState, { description: t("mineEmptyHint"), title: t("mineEmpty") }) : /* @__PURE__ */ jsx5(VoiceList, { onDelete: setTarget, onEdit: setEditing, pin, voices: voices.data.items }),
-    /* @__PURE__ */ jsx5(Pager, { more: hasMore(voices.data?.items.length, page, voices.data?.total), page, setPage }),
-    /* @__PURE__ */ jsx5(DeleteDialog, { pin, onClose: () => setTarget(null), onDeleted: () => void client.invalidateQueries({ queryKey }), voice: target }),
-    editing && /* @__PURE__ */ jsx5(EditDialog, { pin, voice: editing, onClose: () => setEditing(null), onUpdated: () => void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin)] }) }, editing.id)
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
+    /* @__PURE__ */ jsx6(PreviewTextField, { pin }),
+    /* @__PURE__ */ jsx6(BilledNote, { text: billedNote }),
+    voices.error ? /* @__PURE__ */ jsx6(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !voices.data ? /* @__PURE__ */ jsx6(Rows, { n: 3 }) : voices.data.items.length === 0 ? /* @__PURE__ */ jsx6(EmptyState, { description: t("mineEmptyHint"), title: t("mineEmpty") }) : /* @__PURE__ */ jsx6(VoiceList, { onDelete: setTarget, onEdit: setEditing, pin, voices: voices.data.items }),
+    /* @__PURE__ */ jsx6(Pager, { more: hasMore(voices.data?.items.length, page, voices.data?.total), page, setPage }),
+    /* @__PURE__ */ jsx6(DeleteDialog, { pin, onClose: () => setTarget(null), onDeleted: () => void client.invalidateQueries({ queryKey }), voice: target }),
+    editing && /* @__PURE__ */ jsx6(EditDialog, { pin, voice: editing, onClose: () => setEditing(null), onUpdated: () => void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin)] }) }, editing.id)
   ] });
 }
 function EditDialog({ pin, voice, onClose, onUpdated }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const [original, setOriginal] = useState4(voice);
   const [title, setTitle] = useState4(voice.title ?? "");
   const [description, setDescription] = useState4("");
@@ -1625,7 +1750,7 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
   const tooLong = "description" in fields && [...description].length > LIMITS.description;
   const disabled = loading || busy || !title.trim() || tooLong || !Object.keys(fields).length;
   const save = async () => {
-    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     if (disabled) return;
     setBusy(true);
     try {
@@ -1635,7 +1760,7 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
       if (favourites.some((f) => f.id === voice.id)) writeFavourites(pin, favourites.map((f) => f.id === voice.id ? { ...f, title: updatedTitle } : f));
       onUpdated();
       if (!samePin(currentPin(), pin)) return;
-      host7.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
+      host8.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
       onClose();
     } catch (error2) {
       if (samePin(currentPin(), pin)) setError(error2);
@@ -1643,69 +1768,69 @@ function EditDialog({ pin, voice, onClose, onUpdated }) {
       if (samePin(currentPin(), pin)) setBusy(false);
     }
   };
-  return /* @__PURE__ */ jsx5(Dialog, { open: true, onOpenChange: (open) => !open && !busy && onClose(), children: /* @__PURE__ */ jsxs5(DialogContent, { children: [
-    /* @__PURE__ */ jsx5(DialogHeader, { children: /* @__PURE__ */ jsx5(DialogTitle, { children: /* @__PURE__ */ jsx5("bdi", { children: t("editTitle", voice.title) }) }) }),
-    loading && /* @__PURE__ */ jsx5(Rows, { n: 1 }),
-    loadError !== null && /* @__PURE__ */ jsx5("p", { role: "alert", children: errorText(loadError) }),
-    error !== null && /* @__PURE__ */ jsx5("p", { role: "alert", children: errorText(error) }),
-    /* @__PURE__ */ jsxs5("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+  return /* @__PURE__ */ jsx6(Dialog, { open: true, onOpenChange: (open) => !open && !busy && onClose(), children: /* @__PURE__ */ jsxs6(DialogContent, { children: [
+    /* @__PURE__ */ jsx6(DialogHeader, { children: /* @__PURE__ */ jsx6(DialogTitle, { children: /* @__PURE__ */ jsx6("bdi", { children: t("editTitle", voice.title) }) }) }),
+    loading && /* @__PURE__ */ jsx6(Rows, { n: 1 }),
+    loadError !== null && /* @__PURE__ */ jsx6("p", { role: "alert", children: errorText(loadError) }),
+    error !== null && /* @__PURE__ */ jsx6("p", { role: "alert", children: errorText(error) }),
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
       t("voiceTitle"),
-      /* @__PURE__ */ jsx5(Input3, { required: true, disabled: loading || busy, value: title, onChange: (e) => {
+      /* @__PURE__ */ jsx6(Input3, { required: true, disabled: loading || busy, value: title, onChange: (e) => {
         setError(null);
         setTitle(clamp(e.target.value, LIMITS.title));
       } })
     ] }),
-    /* @__PURE__ */ jsxs5("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
       t("descriptionOptional"),
-      /* @__PURE__ */ jsx5(Textarea2, { disabled: !loaded || busy, value: description, onChange: (e) => {
+      /* @__PURE__ */ jsx6(Textarea2, { disabled: !loaded || busy, value: description, onChange: (e) => {
         setError(null);
         setDescription(e.target.value);
       } })
     ] }),
-    tooLong && /* @__PURE__ */ jsx5("p", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, margin: 0 }, children: t("descriptionTooLong", LIMITS.description) }),
-    /* @__PURE__ */ jsxs5(DialogFooter, { children: [
-      /* @__PURE__ */ jsx5(Button5, { disabled: busy, onClick: onClose, variant: "ghost", children: t("cancel") }),
-      /* @__PURE__ */ jsx5(Button5, { disabled, loading: busy, onClick: () => void save(), children: t("save") })
+    tooLong && /* @__PURE__ */ jsx6("p", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, margin: 0 }, children: t("descriptionTooLong", LIMITS.description) }),
+    /* @__PURE__ */ jsxs6(DialogFooter, { children: [
+      /* @__PURE__ */ jsx6(Button5, { disabled: busy, onClick: onClose, variant: "ghost", children: t("cancel") }),
+      /* @__PURE__ */ jsx6(Button5, { disabled, loading: busy, onClick: () => void save(), children: t("save") })
     ] })
   ] }) });
 }
 function DeleteDialog({ pin, voice, onClose, onDeleted }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const [typed, setTyped] = useState4("");
   const [busy, setBusy] = useState4(false);
   useEffect3(() => setTyped(""), [voice]);
   const confirm = async () => {
     if (!voice) return;
-    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     setBusy(true);
     try {
       await call(`/voices/${encodeURIComponent(voice.id)}`, { method: "DELETE", timeoutMs: 6e4 });
       forgetFavourite(pin, voice.id);
       if (!samePin(currentPin(), pin)) return;
-      host7.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
+      host8.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
       onDeleted();
       onClose();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(error) });
+      if (samePin(currentPin(), pin)) host8.notify({ kind: "error", message: errorText(error) });
     } finally {
       if (samePin(currentPin(), pin)) setBusy(false);
     }
   };
-  return /* @__PURE__ */ jsx5(Dialog, { onOpenChange: (open) => !open && onClose(), open: voice !== null, children: /* @__PURE__ */ jsxs5(DialogContent, { children: [
-    /* @__PURE__ */ jsx5(DialogHeader, { children: /* @__PURE__ */ jsx5(DialogTitle, { children: voice ? t("deleteTitle", voice.title) : "" }) }),
-    /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0 }, children: t("deleteBody") }),
-    /* @__PURE__ */ jsxs5("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+  return /* @__PURE__ */ jsx6(Dialog, { onOpenChange: (open) => !open && onClose(), open: voice !== null, children: /* @__PURE__ */ jsxs6(DialogContent, { children: [
+    /* @__PURE__ */ jsx6(DialogHeader, { children: /* @__PURE__ */ jsx6(DialogTitle, { children: voice ? t("deleteTitle", voice.title) : "" }) }),
+    /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0 }, children: t("deleteBody") }),
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
       voice ? t("deleteConfirmLabel", voice.title) : "",
-      /* @__PURE__ */ jsx5(Input3, { "aria-label": voice ? t("deleteConfirmLabel", voice.title) : "", onChange: (e) => setTyped(e.target.value), value: typed })
+      /* @__PURE__ */ jsx6(Input3, { "aria-label": voice ? t("deleteConfirmLabel", voice.title) : "", onChange: (e) => setTyped(e.target.value), value: typed })
     ] }),
-    /* @__PURE__ */ jsxs5(DialogFooter, { children: [
-      /* @__PURE__ */ jsx5(Button5, { onClick: onClose, variant: "ghost", children: t("cancel") }),
-      /* @__PURE__ */ jsx5(Button5, { disabled: !voice || typed !== voice.title, loading: busy, onClick: () => void confirm(), variant: "destructive", children: t("delete") })
+    /* @__PURE__ */ jsxs6(DialogFooter, { children: [
+      /* @__PURE__ */ jsx6(Button5, { onClick: onClose, variant: "ghost", children: t("cancel") }),
+      /* @__PURE__ */ jsx6(Button5, { disabled: !voice || typed !== voice.title, loading: busy, onClick: () => void confirm(), variant: "destructive", children: t("delete") })
     ] })
   ] }) });
 }
 function AccountTab({ pin }) {
-  const t = usePluginI18n6(PLUGIN_ID);
+  const t = usePluginI18n7(PLUGIN_ID);
   const account = useQuery2({
     queryFn: () => readFor(pin, "/account"),
     queryKey: ["fish-audio", agentKey(pin), "account"],
@@ -1716,33 +1841,33 @@ function AccountTab({ pin }) {
     if (account.data && samePin(currentPin(), pin)) $account.set(account.data);
   }, [account.data]);
   const open = (url) => void pluginCtx().os.openExternal(url);
-  if (account.error) return /* @__PURE__ */ jsx5("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx5(LoadError, { error: account.error, onRetry: () => void account.refetch() }) });
+  if (account.error) return /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(LoadError, { error: account.error, onRetry: () => void account.refetch() }) });
   const data = account.data;
-  if (!data) return /* @__PURE__ */ jsx5(Rows, { n: 2 });
+  if (!data) return /* @__PURE__ */ jsx6(Rows, { n: 2 });
   const plan = data.package;
-  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", maxWidth: 820, padding: pad }, children: [
-    /* @__PURE__ */ jsxs5("div", { style: card, children: [
-      /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12 }, children: t("apiCredit") }),
-      /* @__PURE__ */ jsx5("div", { style: { color: data.low ? "var(--ui-orange)" : void 0, fontSize: 28, fontVariantNumeric: "tabular-nums", fontWeight: 600, margin: "4px 0 8px" }, children: t("usd", data.credit) }),
-      data.low && /* @__PURE__ */ jsx5("p", { style: { color: "var(--ui-orange)", fontSize: 12, margin: "0 0 8px" }, children: t("lowCredit") }),
-      /* @__PURE__ */ jsxs5("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
-        /* @__PURE__ */ jsx5("div", { children: t("topUpsLine", data.cumulative_top_up) }),
-        data.has_free_credit && /* @__PURE__ */ jsx5("div", { children: t("freeCredit") })
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", maxWidth: 820, padding: pad }, children: [
+    /* @__PURE__ */ jsxs6("div", { style: card, children: [
+      /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12 }, children: t("apiCredit") }),
+      /* @__PURE__ */ jsx6("div", { style: { color: data.low ? "var(--ui-orange)" : void 0, fontSize: 28, fontVariantNumeric: "tabular-nums", fontWeight: 600, margin: "4px 0 8px" }, children: t("usd", data.credit) }),
+      data.low && /* @__PURE__ */ jsx6("p", { style: { color: "var(--ui-orange)", fontSize: 12, margin: "0 0 8px" }, children: t("lowCredit") }),
+      /* @__PURE__ */ jsxs6("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
+        /* @__PURE__ */ jsx6("div", { children: t("topUpsLine", data.cumulative_top_up) }),
+        data.has_free_credit && /* @__PURE__ */ jsx6("div", { children: t("freeCredit") })
       ] }),
-      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }, children: [
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => open(data.links.top_up), children: t("topUp") }),
-        /* @__PURE__ */ jsx5(Button5, { onClick: () => open(data.links.keys), variant: "ghost", children: t("apiKeys") })
+      /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }, children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.top_up), children: t("topUp") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.keys), variant: "ghost", children: t("apiKeys") })
       ] })
     ] }),
-    /* @__PURE__ */ jsxs5("div", { style: card, children: [
-      /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12 }, children: t("plan") }),
-      /* @__PURE__ */ jsx5("div", { style: { fontSize: 20, fontWeight: 600, margin: "4px 0 8px", textTransform: !data.package_unavailable && plan?.type ? "capitalize" : "none" }, children: data.package_unavailable ? t("planUnavailable") : plan?.type ?? t("noPlan") }),
-      plan && /* @__PURE__ */ jsxs5("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
-        typeof plan.total === "number" && /* @__PURE__ */ jsx5("div", { children: t("planBalance", Number(plan.balance ?? 0), plan.total) }),
-        plan.finished_at && /* @__PURE__ */ jsx5("div", { children: t(renews(plan) ? "renews" : "periodEnds", String(plan.finished_at).slice(0, 10)) })
+    /* @__PURE__ */ jsxs6("div", { style: card, children: [
+      /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12 }, children: t("plan") }),
+      /* @__PURE__ */ jsx6("div", { style: { fontSize: 20, fontWeight: 600, margin: "4px 0 8px", textTransform: !data.package_unavailable && plan?.type ? "capitalize" : "none" }, children: data.package_unavailable ? t("planUnavailable") : plan?.type ?? t("noPlan") }),
+      plan && /* @__PURE__ */ jsxs6("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
+        typeof plan.total === "number" && /* @__PURE__ */ jsx6("div", { children: t("planBalance", Number(plan.balance ?? 0), plan.total) }),
+        plan.finished_at && /* @__PURE__ */ jsx6("div", { children: t(renews(plan) ? "renews" : "periodEnds", String(plan.finished_at).slice(0, 10)) })
       ] }),
-      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5 }, children: t("creditsSeparate") }),
-      /* @__PURE__ */ jsx5(Button5, { onClick: () => open(data.links.plans), variant: "secondary", children: t("plans") })
+      /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5 }, children: t("creditsSeparate") }),
+      /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.plans), variant: "secondary", children: t("plans") })
     ] })
   ] });
 }
@@ -1772,6 +1897,8 @@ var en = {
   disabled: "Off",
   chained: "Chained",
   hermesVoice: "Hermes voice settings",
+  afterVerification: "After your API key is verified",
+  replacesProvider: (provider) => `replaces ${provider}`,
   selectSpeech: "Use Fish for speech",
   selectDictation: "Use Fish for dictation",
   speechEnabled: "Fish Audio now speaks replies.",
@@ -1785,7 +1912,7 @@ var en = {
   switchAgent: "Select the same agent and machine in the chat and the sidebar to manage voices.",
   savedForFish: "Saved for Fish",
   savedVoice: (title) => `Saved ${title} for Fish Audio.`,
-  switchSpeech: (provider) => `${provider} still speaks replies. Switch to Fish Audio in Voice settings.`,
+  switchSpeech: (provider) => `${provider} still speaks replies.`,
   replay: "Replay",
   replayVoice: (title) => `Replay ${title} from cache`,
   playbackFailed: "Couldn\u2019t play this sample. Check your audio output and try again.",
@@ -2013,6 +2140,8 @@ var zh = {
   disabled: "\u5DF2\u505C\u7528",
   chained: "\u4E32\u8054",
   hermesVoice: "Hermes \u8BED\u97F3\u8BBE\u7F6E",
+  afterVerification: "\u9A8C\u8BC1 API \u5BC6\u94A5\u540E",
+  replacesProvider: (provider) => `\u66FF\u6362 ${provider}`,
   selectSpeech: "\u7528 Fish \u6717\u8BFB",
   selectDictation: "\u7528 Fish \u542C\u5199",
   speechEnabled: "\u73B0\u5DF2\u4F7F\u7528 Fish Audio \u6717\u8BFB\u56DE\u590D\u3002",
@@ -2026,7 +2155,7 @@ var zh = {
   switchAgent: "\u8981\u7BA1\u7406\u58F0\u97F3\uFF0C\u8BF7\u5728\u804A\u5929\u548C\u4FA7\u8FB9\u680F\u4E2D\u9009\u62E9\u540C\u4E00\u4E2A\u667A\u80FD\u4F53\u548C\u8BBE\u5907\u3002",
   savedForFish: "\u5DF2\u4E3A Fish \u4FDD\u5B58",
   savedVoice: (title) => `\u5DF2\u4E3A Fish Audio \u4FDD\u5B58 ${title}\u3002`,
-  switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002\u8BF7\u5728\u8BED\u97F3\u8BBE\u7F6E\u4E2D\u5207\u6362\u5230 Fish Audio\u3002`,
+  switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002`,
   replay: "\u91CD\u64AD",
   replayVoice: (title) => `\u4ECE\u7F13\u5B58\u91CD\u64AD ${title}`,
   playbackFailed: "\u65E0\u6CD5\u64AD\u653E\u8BE5\u793A\u4F8B\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u8F93\u51FA\u540E\u91CD\u8BD5\u3002",
@@ -2249,6 +2378,8 @@ var zhHant = {
   disabled: "\u5DF2\u505C\u7528",
   chained: "\u4E32\u63A5",
   hermesVoice: "Hermes \u8A9E\u97F3\u8A2D\u5B9A",
+  afterVerification: "\u9A57\u8B49 API \u91D1\u9470\u5F8C",
+  replacesProvider: (provider) => `\u53D6\u4EE3 ${provider}`,
   selectSpeech: "\u4F7F\u7528 Fish \u6717\u8B80",
   selectDictation: "\u4F7F\u7528 Fish \u807D\u5BEB",
   speechEnabled: "\u5DF2\u6539\u7528 Fish Audio \u6717\u8B80\u56DE\u8986\u3002",
@@ -2262,7 +2393,7 @@ var zhHant = {
   switchAgent: "\u82E5\u8981\u7BA1\u7406\u8072\u97F3\uFF0C\u8ACB\u5728\u804A\u5929\u8207\u5074\u908A\u6B04\u4E2D\u9078\u64C7\u76F8\u540C\u7684\u4EE3\u7406\u7A0B\u5F0F\u8207\u88DD\u7F6E\u3002",
   savedForFish: "\u5DF2\u70BA Fish \u5132\u5B58",
   savedVoice: (title) => `\u5DF2\u70BA Fish Audio \u5132\u5B58 ${title}\u3002`,
-  switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002\u8ACB\u5728\u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u5207\u63DB\u81F3 Fish Audio\u3002`,
+  switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002`,
   replay: "\u91CD\u64AD",
   replayVoice: (title) => `\u5F9E\u5FEB\u53D6\u91CD\u64AD ${title}`,
   playbackFailed: "\u7121\u6CD5\u64AD\u653E\u6B64\u7BC4\u4F8B\u3002\u8ACB\u6AA2\u67E5\u97F3\u8A0A\u8F38\u51FA\u4E26\u91CD\u8A66\u3002",
@@ -2485,6 +2616,8 @@ var ja = {
   disabled: "\u30AA\u30D5",
   chained: "\u9023\u643A\u30E2\u30FC\u30C9",
   hermesVoice: "Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A",
+  afterVerification: "API \u30AD\u30FC\u306E\u78BA\u8A8D\u5F8C",
+  replacesProvider: (provider) => `${provider} \u304B\u3089\u5207\u308A\u66FF\u3048`,
   selectSpeech: "Fish \u3067\u8AAD\u307F\u4E0A\u3052\u308B",
   selectDictation: "Fish \u3067\u97F3\u58F0\u5165\u529B",
   speechEnabled: "Fish Audio \u304C\u8FD4\u4FE1\u3092\u8AAD\u307F\u4E0A\u3052\u307E\u3059\u3002",
@@ -2498,7 +2631,7 @@ var ja = {
   switchAgent: "\u97F3\u58F0\u3092\u7BA1\u7406\u3059\u308B\u306B\u306F\u3001\u30C1\u30E3\u30C3\u30C8\u3068\u30B5\u30A4\u30C9\u30D0\u30FC\u3067\u540C\u3058\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u3068\u30DE\u30B7\u30F3\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   savedForFish: "Fish \u7528\u306B\u4FDD\u5B58\u6E08\u307F",
   savedVoice: (title) => `\u300C${title}\u300D\u3092 Fish Audio \u7528\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002`,
-  switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002\u97F3\u58F0\u8A2D\u5B9A\u3067 Fish Audio \u306B\u5207\u308A\u66FF\u3048\u3066\u304F\u3060\u3055\u3044\u3002`,
+  switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002`,
   replay: "\u518D\u751F",
   replayVoice: (title) => `\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u300C${title}\u300D\u3092\u518D\u751F`,
   playbackFailed: "\u30B5\u30F3\u30D7\u30EB\u3092\u518D\u751F\u3067\u304D\u307E\u305B\u3093\u3002\u97F3\u58F0\u51FA\u529B\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
@@ -2723,6 +2856,8 @@ var ar = {
   disabled: "\u0645\u062A\u0648\u0642\u0641",
   chained: "\u0645\u062A\u0633\u0644\u0633\u0644",
   hermesVoice: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes",
+  afterVerification: "\u0628\u0639\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0645\u0641\u062A\u0627\u062D API",
+  replacesProvider: (provider) => `\u0628\u062F\u0644\u0627\u064B \u0645\u0646 ${isolate(provider)}`,
   selectSpeech: "\u0627\u0633\u062A\u062E\u062F\u0627\u0645 Fish \u0644\u0644\u0646\u0637\u0642",
   selectDictation: "\u0627\u0633\u062A\u062E\u062F\u0627\u0645 Fish \u0644\u0644\u0625\u0645\u0644\u0627\u0621",
   speechEnabled: "\u064A\u0642\u0631\u0623 Fish Audio \u0627\u0644\u0631\u062F\u0648\u062F \u0627\u0644\u0622\u0646.",
@@ -2736,7 +2871,7 @@ var ar = {
   switchAgent: "\u0644\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0623\u0635\u0648\u0627\u062A\u060C \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0643\u064A\u0644 \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u0646\u0641\u0633\u064A\u0647\u0645\u0627 \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0648\u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u062C\u0627\u0646\u0628\u064A.",
   savedForFish: "\u0645\u062D\u0641\u0648\u0638 \u0644\u0640 Fish",
   savedVoice: (title) => `\u062D\u064F\u0641\u0638 ${isolate(title)} \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0647 \u0645\u0639 Fish Audio.`,
-  switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F. \u0627\u062E\u062A\u0631 Fish Audio \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0635\u0648\u062A.`,
+  switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F.`,
   replay: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
   replayVoice: (title) => `\u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 ${isolate(title)} \u0645\u0646 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0645\u0624\u0642\u062A\u0629`,
   playbackFailed: "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629. \u062A\u062D\u0642\u0651\u0642 \u0645\u0646 \u0645\u062E\u0631\u062C \u0627\u0644\u0635\u0648\u062A \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
@@ -2959,6 +3094,8 @@ var ru = {
   disabled: "\u0412\u044B\u043A\u043B.",
   chained: "\u041F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435",
   hermesVoice: "\u0413\u043E\u043B\u043E\u0441 Hermes",
+  afterVerification: "\u041F\u043E\u0441\u043B\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 API-\u043A\u043B\u044E\u0447\u0430",
+  replacesProvider: (provider) => `\u0432\u043C\u0435\u0441\u0442\u043E ${provider}`,
   selectSpeech: "\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u0447\u0435\u0440\u0435\u0437 Fish",
   selectDictation: "\u0414\u0438\u043A\u0442\u043E\u0432\u043A\u0430 \u0447\u0435\u0440\u0435\u0437 Fish",
   speechEnabled: "\u0422\u0435\u043F\u0435\u0440\u044C \u043E\u0442\u0432\u0435\u0442\u044B \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 Fish Audio.",
@@ -2972,7 +3109,7 @@ var ru = {
   switchAgent: "\u0427\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0433\u043E\u043B\u043E\u0441\u0430\u043C\u0438, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0434\u043D\u043E\u0433\u043E \u0438 \u0442\u043E\u0433\u043E \u0436\u0435 \u0430\u0433\u0435\u043D\u0442\u0430 \u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0447\u0430\u0442\u0435 \u0438 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438.",
   savedForFish: "\u0414\u043B\u044F Fish",
   savedVoice: (title) => `\u0413\u043E\u043B\u043E\u0441 ${title} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0434\u043B\u044F Fish Audio.`,
-  switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 Fish Audio \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 \u0433\u043E\u043B\u043E\u0441\u0430.`,
+  switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}.`,
   replay: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
   replayVoice: (title) => `\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 ${title} \u0438\u0437 \u043A\u0435\u0448\u0430`,
   playbackFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u043E\u0431\u0440\u0430\u0437\u0435\u0446. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0443\u0434\u0438\u043E\u0432\u044B\u0445\u043E\u0434 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
@@ -3195,6 +3332,8 @@ var fr = {
   disabled: "D\xE9sactiv\xE9",
   chained: "Encha\xEEn\xE9",
   hermesVoice: "Voix de Hermes",
+  afterVerification: "Apr\xE8s v\xE9rification de votre cl\xE9 API",
+  replacesProvider: (provider) => `remplace ${provider}`,
   selectSpeech: "Fish pour la synth\xE8se",
   selectDictation: "Fish pour la dict\xE9e",
   speechEnabled: "Fish Audio lit d\xE9sormais les r\xE9ponses.",
@@ -3208,7 +3347,7 @@ var fr = {
   switchAgent: "S\xE9lectionnez le m\xEAme agent et la m\xEAme machine dans le chat et la barre lat\xE9rale pour g\xE9rer les voix.",
   savedForFish: "Pour Fish",
   savedVoice: (title) => `Voix ${title} enregistr\xE9e pour Fish Audio.`,
-  switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses. Choisissez Fish Audio dans les r\xE9glages vocaux.`,
+  switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses.`,
   replay: "R\xE9\xE9couter",
   replayVoice: (title) => `R\xE9\xE9couter ${title} depuis le cache`,
   playbackFailed: "Lecture impossible. V\xE9rifiez votre sortie audio et r\xE9essayez.",
@@ -3431,6 +3570,8 @@ var de = {
   disabled: "Aus",
   chained: "Verkettet",
   hermesVoice: "Hermes-Sprachoptionen",
+  afterVerification: "Nach der Pr\xFCfung des API-Schl\xFCssels",
+  replacesProvider: (provider) => `ersetzt ${provider}`,
   selectSpeech: "Fish f\xFCr Sprachausgabe",
   selectDictation: "Fish f\xFCr Diktate",
   speechEnabled: "Fish Audio spricht jetzt die Antworten.",
@@ -3444,7 +3585,7 @@ var de = {
   switchAgent: "W\xE4hle im Chat und in der Seitenleiste denselben Agenten auf demselben Ger\xE4t aus.",
   savedForFish: "F\xFCr Fish gespeichert",
   savedVoice: (title) => `${title} f\xFCr Fish Audio gespeichert.`,
-  switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten. Wechsle in den Spracheinstellungen zu Fish Audio.`,
+  switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten.`,
   replay: "Erneut abspielen",
   replayVoice: (title) => `${title} aus dem Cache abspielen`,
   playbackFailed: "Die Wiedergabe ist fehlgeschlagen. Pr\xFCfe die Audioausgabe und versuche es erneut.",
@@ -3667,6 +3808,8 @@ var es = {
   disabled: "Desactivado",
   chained: "Encadenado",
   hermesVoice: "Voz de Hermes",
+  afterVerification: "Una vez verificada tu clave de API",
+  replacesProvider: (provider) => `sustituye a ${provider}`,
   selectSpeech: "Usar Fish para la voz",
   selectDictation: "Usar Fish para dictar",
   speechEnabled: "Fish Audio ya lee las respuestas.",
@@ -3680,7 +3823,7 @@ var es = {
   switchAgent: "Elige el mismo agente y equipo en el chat y la barra lateral para gestionar las voces.",
   savedForFish: "Guardada para Fish",
   savedVoice: (title) => `Se guard\xF3 ${title} para Fish Audio.`,
-  switchSpeech: (provider) => `${provider} sigue leyendo las respuestas. Cambia a Fish Audio en Ajustes de voz.`,
+  switchSpeech: (provider) => `${provider} sigue leyendo las respuestas.`,
   replay: "Reproducir de nuevo",
   replayVoice: (title) => `Reproducir ${title} desde la cach\xE9`,
   playbackFailed: "No se pudo reproducir la muestra. Comprueba la salida de audio y vuelve a intentarlo.",
@@ -3885,18 +4028,18 @@ var es = {
 };
 
 // src/desktop/plugin.tsx
-import { jsx as jsx6 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 var PROBE_INTERVAL_MS = 6e4;
 var ACCOUNT_REFRESH_MS = 5 * 6e4;
 function openTab(tab) {
   $tab.set(tab);
-  host8.navigate(PAGE_PATH);
+  host9.navigate(PAGE_PATH);
 }
 function CreditChip() {
-  const t = usePluginI18n7(PLUGIN_ID);
-  const account = useValue7($account);
+  const t = usePluginI18n8(PLUGIN_ID);
+  const account = useValue8($account);
   if (!account) return null;
-  return /* @__PURE__ */ jsx6(
+  return /* @__PURE__ */ jsx7(
     "button",
     {
       "aria-label": t("chipTip"),
@@ -3921,6 +4064,7 @@ function CreditChip() {
   );
 }
 function registerAvailabilityGate(ctx) {
+  const activation = activationGate();
   let removers = null;
   let accountRemovers = null;
   let retries = 0;
@@ -3956,7 +4100,7 @@ function registerAvailabilityGate(ctx) {
     }
     if (available && account && !accountRemovers) {
       accountRemovers = [
-        ctx.register({ id: "credit", area: STATUSBAR_AREAS.right, order: 70, render: () => /* @__PURE__ */ jsx6(CreditChip, {}) }),
+        ctx.register({ id: "credit", area: STATUSBAR_AREAS.right, order: 70, render: () => /* @__PURE__ */ jsx7(CreditChip, {}) }),
         ctx.register({
           id: "palette-account",
           area: PALETTE_AREA,
@@ -3968,7 +4112,7 @@ function registerAvailabilityGate(ctx) {
       accountRemovers = null;
     }
   };
-  const probe = (force = false) => {
+  const probe = (force = false, settingsSaved = false) => {
     if (disposed || ambiguousRoute()) return Promise.resolve();
     if (force) {
       forcePending = true;
@@ -3976,7 +4120,7 @@ function registerAvailabilityGate(ctx) {
     }
     const mine = ++generation;
     return ctx.rest("/available").then(
-      (res) => {
+      async (res) => {
         if (mine !== generation || disposed) return;
         cancelRetry?.();
         cancelRetry = void 0;
@@ -3985,16 +4129,27 @@ function registerAvailabilityGate(ctx) {
         const free_model = res?.free_model === "active" || res?.free_model === "ending" || res?.free_model === "ended" ? res.free_model : void 0;
         const previous = $available.get();
         const lastSave = previous && previous.lastSave;
+        if (ambiguousRoute() || !samePin(pin, currentPin())) return;
+        const activating = activation.observe(res ?? {}, settingsSaved);
+        const activated = activating && await activating;
+        if (mine !== generation || disposed) return;
+        const setup = activated?.setup ?? res?.setup;
         $available.set({
           key: res?.key === true,
           version: String(res?.version ?? ""),
           account: res?.account !== false,
           ...free_model && { free_model },
-          ...res?.setup ? { setup: res.setup } : res?.key && lastSave ? { lastSave } : {}
+          ...setup ? { setup } : res?.key && lastSave ? { lastSave } : {}
         });
         show(true, res?.key === true && res?.account !== false);
         if (res?.key !== true || res?.account === false) {
           $account.set(null);
+          return;
+        }
+        if (activating) {
+          forcePending = false;
+          accountAt = Date.now();
+          $account.set(activated?.account ?? null);
           return;
         }
         if (!forcePending && $account.get() !== null && Date.now() - accountAt < ACCOUNT_REFRESH_MS) return;
@@ -4029,6 +4184,7 @@ function registerAvailabilityGate(ctx) {
         cancelRetry?.();
         cancelRetry = void 0;
         $availableError.set(null);
+        activation.reset();
         $available.set(false);
         $account.set(null);
         show(false);
@@ -4060,6 +4216,7 @@ function registerAvailabilityGate(ctx) {
     pin = next;
     ambiguous = conflict;
     generation++;
+    activation.reset();
     endAgentOperations();
     releasePlayback();
     cancelRetry?.();
@@ -4071,7 +4228,7 @@ function registerAvailabilityGate(ctx) {
     show(false);
     void probe(true);
   };
-  const stops = [host8.state.profile.listen(onAgentChange), host8.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
+  const stops = [host9.state.profile.listen(onAgentChange), host9.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
     if (disposed) return;
     removeSetup();
     removeSetup = registerSetup();
@@ -4080,12 +4237,13 @@ function registerAvailabilityGate(ctx) {
     show(false);
     show(true, accountShown);
   }), stopInterval];
-  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host8.state;
+  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host9.state;
   if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange));
   if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange));
   if (gateway) stops.push(gateway.listen((state) => {
     if (state === "open") void probe();
   }));
+  if (ctx.onEvent) stops.push(ctx.onEvent("plugin.fish-audio.settings.changed", () => void probe(false, true)));
   const onReturn = () => {
     if (window.location.hash.startsWith("#" + PAGE_PATH)) void probe();
   };
@@ -4099,6 +4257,7 @@ function registerAvailabilityGate(ctx) {
       removeSetup();
     }
     disposed = true;
+    activation.reset();
     cancelRetry?.();
     stops.forEach((stop2) => stop2());
   };
@@ -4106,7 +4265,7 @@ function registerAvailabilityGate(ctx) {
   return { probe, end };
 }
 function registerSettingsPage(ctx) {
-  const remove = ctx.registerSettingsPage?.({ id: "fish-audio", title: "Fish Audio", icon: "unmute", render: () => /* @__PURE__ */ jsx6(SettingsPage, {}) });
+  const remove = ctx.registerSettingsPage?.({ id: "fish-audio", title: "Fish Audio", icon: "unmute", render: () => /* @__PURE__ */ jsx7(SettingsPage, {}) });
   if (!remove) return () => void 0;
   let disposed = false;
   const end = () => {
@@ -4130,7 +4289,7 @@ var plugin = {
       id: "page",
       area: ROUTES_AREA,
       data: { path: PAGE_PATH },
-      render: () => /* @__PURE__ */ jsx6(VoicesPage, {})
+      render: () => /* @__PURE__ */ jsx7(VoicesPage, {})
     });
     const endPage = registerSettingsPage(ctx);
     const gate = registerAvailabilityGate(ctx);

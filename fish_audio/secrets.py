@@ -3,7 +3,8 @@ import os
 import re
 
 
-def fish_api_key() -> str:
+def fish_api_key(*, strict_scope: bool = False) -> str:
+    """Onboarding must distinguish a missing key from a failed profile scope."""
     try:
         from agent.secret_scope import UnscopedSecretError, get_secret
     except ImportError:
@@ -11,6 +12,8 @@ def fish_api_key() -> str:
     try:
         return (get_secret("FISH_API_KEY") or "").strip()
     except UnscopedSecretError:
+        if strict_scope:
+            raise
         return ""
 
 

@@ -14,7 +14,13 @@ import { RouteTilePane } from '@/app/chat/route-tile'
 installShellAttribute()
 const params = new URLSearchParams(location.search)
 if (params.has('locale')) $activeGatewayProfile.set('studio-'.repeat(8) + 'narrator')
-const setup = { voice: null, model: null, speed: 1, tts: 'edge', fish_tts: false, stt: 'auto', fish_stt: false, mode: 'chained' }
+const setup = { voice: null, model: null, speed: 1, tts: 'edge', fish_tts: false, tts_explicit: !params.has('keyless'),
+  tts_managed: false, stt: 'auto', fish_stt: false, stt_managed: false, mode: 'chained' }
+let keyed = !params.has('keyless')
+window.connectFish = () => {
+  keyed = true
+  location.hash = '#/fish-audio'
+}
 const items = ['Clara', 'Milo', 'Nora', 'Owen', 'Harper', 'Madison'].map((title, index) => ({
   id: String(index + 1).padStart(32, '0'), title: index === 5 ? title.repeat(20) : title, languages: ['en'], author: 'Studio',
   task_count: (index + 1) * 2240, description: 'Natural and warm, with a conversational pace.'
@@ -34,7 +40,12 @@ window.hermesDesktop = {
     switch (route) {
       case '/available':
         if (params.has('missing')) throw new Error('404: Not Found')
-        return { key: !params.has('keyless'), version: '1.17.2', account: !params.has('managed'), setup: { ...setup } }
+        return { key: keyed, activation: true, version: '1.17.2', account: !params.has('managed'), setup: { ...setup } }
+      case '/activate':
+        if (!keyed || body.speech !== 'default' || body.expected_tts !== 'edge' || body.dictation !== false) throw Error('Unexpected activation')
+        setup.tts = 'fish-audio'
+        setup.fish_tts = true
+        return { ok: true, setup: { ...setup }, account: { ok: true, credit: '5.00', low: false } }
       case '/account': return { ok: true, credit: '5.00', low: false, links: {} }
       case '/voices': return { ok: true, items, total: items.length }
       case '/preview':

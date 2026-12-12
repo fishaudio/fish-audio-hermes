@@ -65,7 +65,7 @@ def checklist(key, base):
     speech_say = "This agent speaks with Fish Audio."
     if not fish:
         switch = ("`/fish use <voice>` makes Fish the provider." if not pinned and not status["tts_explicit"] else
-                  "Choose Use Fish for speech in Desktop Voices ▸ Voice settings, or run `hermes config set tts.provider fish-audio` "
+                  "Choose Use Fish for speech in Desktop Voices ▸ Library, or run `hermes config set tts.provider fish-audio` "
                   "on the Hermes machine, then restart the gateway.")
         if pinned:
             switch = commands.use_message(provider, True).removeprefix("Saved. ")

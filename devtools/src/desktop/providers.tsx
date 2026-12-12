@@ -49,24 +49,31 @@ export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup
     if (provider === 'gpt-live') return 'GPT-Live'
     return providerName(provider)
   }
+  const providerControl = (service: Service) => {
+    if (setup[`${service}_managed`]) {
+      return <span style={muted}>{expanded ? t('settings.managed') : t('useProviderByOperator', display(setup.tts))}</span>
+    }
+    if (setup[`fish_${service}`] || setup[service] === 'disabled') return null
+    return (
+      <Button disabled={!!pending} size={expanded ? 'xs' : 'sm'} variant={expanded ? 'secondary' : 'default'}
+        onClick={() => { setError(null); setPending({ service, previous: setup[service] }) }}>
+        {t(service === 'tts' ? 'selectSpeech' : 'selectDictation')}
+      </Button>
+    )
+  }
   const item = (key: Service | 'mode', title: string) => {
-    const managed = key !== 'mode' && setup[`${key}_managed`]
     const fish = key !== 'mode' && setup[`fish_${key}`]
     return (
       <div style={{ display: 'grid', alignContent: 'start', justifyItems: 'start', gap: 4 }}>
         <span style={muted}>{title}</span>
         <strong style={{ fontWeight: 550 }}><bdi>{fish ? 'Fish Audio' : display(setup[key])}</bdi></strong>
-        {expanded && (managed ? <span style={muted}>{t('settings.managed')}</span>
-          : key === 'mode' ? <Button size="xs" variant="secondary" onClick={() => openSettings(pin, 'voice')}>{t('hermesVoice')}</Button>
-          : !fish && setup[key] !== 'disabled' && (
-            <Button disabled={!!pending} size="xs" variant="secondary"
-              onClick={() => { setError(null); setPending({ service: key, previous: setup[key] }) }}>
-              {t(key === 'tts' ? 'selectSpeech' : 'selectDictation')}
-            </Button>
-          ))}
+        {expanded && (key === 'mode'
+          ? <Button size="xs" variant="secondary" onClick={() => openSettings(pin, 'voice')}>{t('hermesVoice')}</Button>
+          : providerControl(key))}
       </div>
     )
   }
+  const shortcut = !expanded && !pending && !setup.fish_tts && providerControl('tts')
   return (
     <section aria-label={t('voiceSettings')} style={{ ...card, padding: '12px 14px', margin: '0 var(--fish-gutter) 16px', fontSize: 12 }}>
       <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, ' + (expanded ? 196 : 92) + 'px), 1fr))' }}>
@@ -74,10 +81,14 @@ export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup
         {item('stt', t('dictation'))}
         {item('mode', t('conversation'))}
       </div>
-      {!expanded && !setup.fish_tts && setup.voice &&
-        <p style={{ ...muted, margin: '8px 0 0' }}>{t(setup.tts_managed ? 'useProviderByOperator' : 'switchSpeech', display(setup.tts))}</p>}
-      {expanded && setup.mode === 'gpt-live' && <p style={{ ...muted, marginBottom: 0 }}>{t('gptLiveHint')}</p>}
-      {expanded && pending && (
+      {shortcut && (
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
+          {shortcut}
+          {setup.voice && !setup.tts_managed && <span style={muted}>{t('switchSpeech', display(setup.tts))}</span>}
+        </div>
+      )}
+      {(expanded || pending) && setup.mode === 'gpt-live' && <p style={{ ...muted, marginBottom: 0 }}>{t('gptLiveHint')}</p>}
+      {pending && (
         <div style={{ paddingTop: 12 }} role="group" aria-label={t('confirm')}>
           <p style={{ margin: '0 0 8px' }}>
             {t(pending.service === 'tts' ? 'replaceSpeech' : 'replaceDictation', display(pending.previous), pin.profile)}
@@ -89,7 +100,7 @@ export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup
           </div>
         </div>
       )}
-      {expanded && error != null && <p role="alert">
+      {error != null && <p role="alert">
         {error instanceof ApiError && ['provider_changed', 'stt_disabled'].includes(error.kind) ? t('providerChanged') : errorText(error)}
       </p>}
     </section>
