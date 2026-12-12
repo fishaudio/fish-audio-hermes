@@ -56,11 +56,18 @@ def test_speech_and_optional_steps(config, provider):
     assert steps[2]["ok"] and steps[2]["optional"] and "Fish's default voice" in steps[2]["say"]
     assert "· For Fish transcription" in reply and "✓ In Hermes Desktop" in reply
     if provider == "edge":
+        assert "Use Fish for speech" in reply and "Use Fish for dictation" in reply
         assert "currently speaks with edge" in reply and "hermes config set tts.provider fish-audio" in reply
     elif provider is None:
         assert "`/fish use <voice>` makes Fish the provider" in reply
     else:
         assert reply.endswith("Ready. Hear your voice: `/fish preview`")
+
+
+def test_disabled_transcription_does_not_offer_a_switch(config):
+    config[0]["stt"] = {"enabled": False, "provider": "fish-audio"}
+    reply = commands.handle("setup")
+    assert "Transcription is turned off" in reply and "Use Fish for dictation" not in reply
 
 
 @pytest.mark.parametrize("key", ["", "test-key"])

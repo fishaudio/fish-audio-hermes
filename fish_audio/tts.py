@@ -17,6 +17,11 @@ def setup_message():
     return "Ask the operator of this agent to finish the Fish Audio setup." if settings.operator_account() else SETUP_MESSAGE
 
 
+def setup_schema(badge, tag):
+    return {"name": "Fish Audio", "badge": badge, "tag": tag,
+            "env_vars": [{"key": "FISH_API_KEY", "prompt": "Fish Audio API key", "url": "https://fish.audio/app/api-keys"}]}
+
+
 PRICE_KEYS = {"kind", "use", "usd", "unit"}
 
 class FishAudioTTSProvider(TTSProvider):
@@ -44,8 +49,7 @@ class FishAudioTTSProvider(TTSProvider):
             return False
 
     def get_setup_schema(self):
-        return {"name": "Fish Audio", "badge": "free model", "tag": "Expressive voices, voice cloning, 80+ languages",
-                "env_vars": [{"key": "FISH_API_KEY", "prompt": "Fish Audio API key", "url": "https://fish.audio/app/api-keys"}]}
+        return setup_schema("free model", "Expressive voices, voice cloning, 80+ languages")
 
     def list_models(self):  # The provider list stays the model picker view; prices live in fish_account.
         return [{k: v for k, v in row.items() if k not in PRICE_KEYS} for row in MODELS]

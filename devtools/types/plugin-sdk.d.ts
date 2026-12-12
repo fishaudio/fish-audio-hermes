@@ -94,10 +94,15 @@ declare module '@hermes/plugin-sdk' {
       connectionId: ReadableAtom<null | string>
       profile: ReadableAtom<string>
       focusedSessionOwner: ReadableAtom<FocusedSessionOwner | null>
+      focusedStoredSessionId?: ReadableAtom<null | string>
+      activeOverviewKey?: ReadableAtom<null | string>
+      gatewayProfile?: ReadableAtom<string>
+      gateway?: ReadableAtom<string>
       activeSessionId: ReadableAtom<null | string>
     }
     notify(note: { kind?: 'info' | 'success' | 'warning' | 'error'; title?: string; message: string }): void
     navigate(path: string): void
+    connections?(): Promise<Array<{ id: string; label: string }>>
   }
 
   export const ROUTES_AREA: 'routes'

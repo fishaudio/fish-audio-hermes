@@ -78,7 +78,7 @@ describe('Voices page', () => {
   it('shows the not-installed note on a definite 404', () => {
     $available.set(false)
     mount(async () => ({ ok: true }))
-    expect(screen.getByText(/isn't set up on this agent's machine/)).toBeTruthy()
+    expect(screen.getByText(en.checkPlugin)).toBeTruthy()
   })
 
   it('switches tabs from the tab list', async () => {

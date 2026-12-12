@@ -37,8 +37,10 @@ import {
   type Account,
   type AgentPin,
   agentKey,
+  ambiguousRoute,
   ApiError,
   call,
+  currentAgentEpoch,
   currentPin,
   errorText,
   patchVoice,
@@ -47,24 +49,29 @@ import {
   query,
   refreshAvailability,
   samePin,
+  useAgentPin,
   type Voice,
+  type VoiceSetup,
   type VoicesResponse
 } from './api'
 import { $playing, cachedPreview, play, playbackEpoch, releasePlayback, rememberPreview, stop } from './audio'
 import { CreateTab } from './create'
 import { $favouritesRevision, forgetFavourite, readFavourites, writeFavourites } from './favourites'
-import { keySettingsPath, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
+import { hasAgentSettings, openSettings, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
+import { SettingsPage } from './settings-page'
+import { providerName, ProviderSummary } from './providers'
 import { BilledNote, card, LoadError, muted, Rows } from './ui'
 
-const pad = '0 24px'
+const pad = '0 var(--fish-gutter, 24px)'
 
 /** A read for the captured agent: refused when another agent is selected now, dropped when it changed meanwhile,
  *  so one agent's results never land in another agent's query cache. */
 export function readFor<T>(pin: AgentPin, path: string): Promise<T> {
   const changed = () => new ApiError('agent_changed', pluginCtx().i18n.t('agentChangedNothingSent'))
-  if (!samePin(currentPin(), pin)) return Promise.reject(changed())
+  const epoch = currentAgentEpoch()
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return Promise.reject(changed())
   return call<T>(path).then(res => {
-    if (!samePin(currentPin(), pin)) throw changed()
+    if (epoch !== currentAgentEpoch() || !samePin(currentPin(), pin)) throw changed()
     return res
   })
 }
@@ -77,13 +84,22 @@ export function VoicesPage() {
   const t = usePluginI18n(PLUGIN_ID)
   const available = useValue($available)
   const availableError = useValue($availableError)
-  const profile = useValue(host.state.profile)
-  const connectionId = useValue(host.state.connectionId)
-  const pin: AgentPin = { connectionId, profile }
+  const pin = useAgentPin()
+  const { profile } = pin
+  useEffect(() => { if ($available.get() !== null) void refreshAvailability(false) }, [])
+  if (ambiguousRoute()) {
+    return <Frame profile={profile}><p style={{ ...muted, padding: pad }}>{t('switchAgent')}</p></Frame>
+  }
   if (available === false) {
     return (
       <Frame profile={profile}>
-        <p style={{ ...muted, fontSize: 13, lineHeight: 1.5, maxWidth: 560, padding: pad }}>{t('notSetUp', profile)}</p>
+        <div style={{ padding: pad, maxWidth: 580 }}>
+          <p style={{ ...muted, fontSize: 13, lineHeight: 1.5 }}>{t('checkPlugin')}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Button onClick={() => openSettings(pin, 'plugins')}>{t('openPlugins')}</Button>
+            <Button onClick={() => void refreshAvailability()} variant="secondary">{t('checkAgain')}</Button>
+          </div>
+        </div>
       </Frame>
     )
   }
@@ -112,20 +128,45 @@ export function VoicesPage() {
     )
   }
   // Keyed by agent: switching agents resets searches, uploads and design candidates.
-  return <Body key={agentKey(pin)} pin={pin} />
+  return <Body key={agentKey(pin) + ':' + currentAgentEpoch()} pin={pin} />
 }
 
 function Frame({ children, profile, tabs }: { children: ReactNode; profile: string; tabs?: ReactNode }) {
   const t = usePluginI18n(PLUGIN_ID)
+  const { connectionId } = useAgentPin()
+  const selectedTab = useValue($tab)
+  const [machine, setMachine] = useState<{ id: string; label: string }>()
+  useEffect(() => {
+    let active = true
+    if (connectionId) void host.connections?.().then(rows => {
+      const match = rows.find(row => row.id === connectionId)
+      if (active && match) setMachine({ id: match.id, label: match.label })
+    }, () => undefined)
+    return () => { active = false }
+  }, [connectionId])
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <header style={{ alignItems: 'center', display: 'flex', gap: 10, padding: '20px 24px 12px' }}>
-        <Codicon name="unmute" size={18} />
-        <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{t('title')}</h1>
-        <Badge variant="muted">{t('poweredBy')}</Badge>
-        <span style={{ ...muted, fontSize: 12 }}>{t('forAgent', profile)}</span>
-        <div style={{ flex: 1 }} />
-        {tabs}
+    <div data-fish-voices="" style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, width: '100%', overflowWrap: 'anywhere' }}>
+      <style>{`
+        [data-fish-voices] > * { --fish-gutter: 24px }
+        [data-fish-voices] button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary) }
+      `}</style>
+      <header style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12, padding: '16px var(--fish-gutter) 12px' }}>
+        <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Codicon name="unmute" size={18} />
+          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{t('title')}</h1>
+          <Badge variant="muted">{t('poweredBy')}</Badge>
+          {tabs && <Button aria-pressed={selectedTab === 'setup'} variant={selectedTab === 'setup' ? 'secondary' : 'ghost'}
+            style={{ marginInlineStart: 'auto' }} size="xs" onClick={() => $tab.set('setup')}>
+            <Codicon name="settings-gear" />{t('voiceSettings')}
+          </Button>}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          {tabs}
+          <span style={{ ...muted, fontSize: 12, marginInlineStart: 'auto', minWidth: 0, maxWidth: '100%' }}>
+            <bdi>{profile || 'default'}</bdi>
+            {connectionId && <> · <bdi>{machine?.id === connectionId ? machine.label : connectionId}</bdi></>}
+          </span>
+        </div>
       </header>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 24 }}>{children}</div>
     </div>
@@ -135,6 +176,7 @@ function Frame({ children, profile, tabs }: { children: ReactNode; profile: stri
 // freeModel is required (undefined allowed) so every caller passes the /available phase; an omitted prop advertised the free model after it ended.
 export function Onboarding({ profile, operator, freeModel }: { profile: string; operator: boolean; freeModel: string | undefined }) {
   const t = usePluginI18n(PLUGIN_ID)
+  const pin = useAgentPin()
   const open = (url: string) => void pluginCtx().os.openExternal(url)
   return (
     <div style={{ padding: pad }}>
@@ -143,10 +185,10 @@ export function Onboarding({ profile, operator, freeModel }: { profile: string; 
         <p style={{ ...muted, fontSize: 13, lineHeight: 1.5, margin: '0 0 12px' }}>{operator ? t('operatorOnboardBody') : <>{t('onboardBody', profile)}{freeModel !== 'ended' && <> {t('onboardFreeModel')}</>}</>}</p>
         {!operator && <ol style={{ fontSize: 13, lineHeight: 1.8, listStyle: 'decimal', margin: '0 0 14px', paddingInlineStart: 20 }}>
           <li>{t('onboardStep1')}</li>
-          <li>{t('onboardStep2')}</li>
+          <li>{t(hasAgentSettings() ? 'onboardAgentKey' : 'onboardStep2')}</li>
         </ol>}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {!operator && <><Button onClick={() => host.navigate(keySettingsPath(profile))}>{t('enterKey')}</Button>
+          {!operator && <><Button onClick={() => openSettings(pin, 'key')}>{t('enterKey')}</Button>
           <Button onClick={() => open(LINKS.keys)} variant="secondary">
             {t('getKey')}
           </Button></>}
@@ -178,6 +220,9 @@ function Body({ pin }: { pin: AgentPin }) {
   useEffect(() => () => releasePlayback(), [])
   return (
     <Frame profile={pin.profile} tabs={tabs}>
+      {available && available.setup && (tab === 'library' || tab === 'setup') &&
+        <ProviderSummary key={tab} pin={pin} setup={available.setup} expanded={tab === 'setup'} />}
+      {tab === 'setup' && <div style={{ padding: pad }}><SettingsPage embedded /></div>}
       {tab === 'library' && <Library pin={pin} />}
       {tab === 'mine' && <MyVoices pin={pin} />}
       {tab === 'create' && <CreateTab pin={pin} />}
@@ -360,7 +405,10 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
   const billedNote = useAccountText('billedNote', 'operatorBilledNote')
   const playing = useValue($playing)
   const [busy, setBusy] = useState<null | string>(null)
-  const [used, setUsed] = useState<null | string>(null)
+  const available = useValue($available)
+  const setup = available ? available.setup : undefined
+  const saved = available && (setup ? setup.voice : available.lastSave?.voice)
+  const active = available && (setup ? setup.fish_tts : available.lastSave?.active)
   const pendingUse = useValue($usePending)[agentKey(pin)]
   const run = async (id: string, action: () => Promise<unknown>) => {
     if (!samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
@@ -370,24 +418,31 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
     } catch (error) {
       if (samePin(currentPin(), pin)) host.notify({ kind: 'error', message: errorText(error) })
     } finally {
-      if (samePin(currentPin(), pin)) setBusy(null)
+      if (samePin(currentPin(), pin)) setBusy(previous => previous === id ? null : previous)
     }
   }
   const use = async (voice: Voice) => {
     const agent = agentKey(pin)
-    if ($usePending.get()[agent]) return
+    if ($usePending.get()[agent] || setup?.voice_managed || ambiguousRoute()) return
+    const epoch = currentAgentEpoch()
     $usePending.set({ ...$usePending.get(), [agent]: voice.id })
     try {
       await run(`use:${voice.id}`, async () => {
-        const res = await post<{ message: string; provider?: string | null; operator_pinned?: boolean }>('/use', { voice: voice.id })
-        if (!samePin(currentPin(), pin)) return
-        setUsed(voice.id)
+        const res = await post<{ message: string; provider?: string | null; operator_pinned?: boolean; setup?: VoiceSetup }>('/use', { voice: voice.id })
+        const current = $available.get()
+        if (!current || !samePin(currentPin(), pin) || epoch !== currentAgentEpoch()) return
+        const speaks = res.setup ? res.setup.fish_tts && res.setup.voice === voice.id
+          : res.provider === null || (res.provider === undefined && res.message === 'Saved.')
+        $available.set(res.setup ? { ...current, setup: res.setup }
+          : { ...current, setup: undefined, lastSave: { voice: voice.id, active: speaks } })
+        void refreshAvailability(false)
         const i18n = pluginCtx().i18n
         // Gateways before 1.2.0 send only an English message.
         const note = res.provider
-          ? ` ${i18n.t(res.operator_pinned ? 'useProviderByOperator' : 'useOtherProvider', res.provider)}`
+          ? ` ${i18n.t(res.operator_pinned || res.setup?.tts_managed ? 'useProviderByOperator' : res.setup ? 'switchSpeech' : 'useOtherProvider',
+            res.setup ? providerName(res.provider) : res.provider)}`
           : res.provider === undefined && res.message && res.message !== 'Saved.' ? ` ${res.message.replace(/^Saved\.\s*/, '')}` : ''
-        host.notify({ kind: 'success', message: i18n.t('usedVoice', voice.title, pin.profile) + note })
+        host.notify({ kind: 'success', message: (speaks ? i18n.t('usedVoice', voice.title, pin.profile) : i18n.t('savedVoice', voice.title)) + note })
       })
     } finally {
       const { [agent]: mine, ...rest } = $usePending.get()
@@ -398,6 +453,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
     <div style={{ border: '1px solid var(--ui-stroke-tertiary)', borderRadius: 6 }}>
       {voices.map((voice, i) => {
         const isPlaying = playingFor(playing, previewBase(pin, voice.id))
+        const selected = saved === voice.id
         // Each part is its own bidi island, so Latin names, counts and descriptions keep their order in Arabic.
         const parts = [voice.author, (voice.languages ?? []).join(', '), voice.task_count ? t('uses', voice.task_count) : '', voice.description]
           .filter(Boolean)
@@ -410,6 +466,7 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
         return (
           <div
             key={voice.id}
+            data-fish-voice={voice.id}
             style={{
               alignItems: 'center',
               borderTop: i ? '1px solid var(--ui-stroke-tertiary)' : 0,
@@ -442,13 +499,16 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
                 {isPlaying ? t('stop') : t('preview')}
               </Button>
               <Button
-                disabled={used === voice.id || (pendingUse !== undefined && pendingUse !== voice.id)}
+                disabled={selected || setup?.voice_managed || (pendingUse !== undefined && pendingUse !== voice.id)}
+                data-selected={selected ? 'true' : undefined}
+                title={setup?.voice_managed ? t('settings.managed') : undefined}
                 loading={pendingUse === voice.id}
                 onClick={() => void use(voice)}
                 size="xs"
-                variant={used === voice.id ? 'ghost' : 'default'}
+                variant={selected ? 'ghost' : 'default'}
               >
-                {used === voice.id ? t('inUse') : t('use')}
+                {selected && active && <Codicon name="check" />}
+                {t(selected ? active ? 'inUse' : 'savedForFish' : 'use')}
               </Button>
               {favourites && (
                 <Button
