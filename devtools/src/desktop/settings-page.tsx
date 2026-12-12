@@ -22,6 +22,7 @@ import {
   $available,
   $availableError,
   addAlias,
+  ambiguousRoute,
   type AgentPin,
   agentKey,
   currentAgentEpoch,
@@ -33,6 +34,7 @@ import {
   refreshAvailability,
   removeAlias,
   samePin,
+  useAgentPin,
   type SettingsKey,
   type SettingsResponse,
   type Voice
@@ -40,13 +42,11 @@ import {
 import { $favouritesRevision, readFavourites } from './favourites'
 import { Onboarding, readFor } from './page'
 import { openTab } from './plugin'
-import { LINKS, PAGE_PATH, PLUGIN_ID } from './strings'
+import { LINKS, openSettings, PLUGIN_ID } from './strings'
 import { muted, Rows } from './ui'
 
 /** The first gateway half that serves /settings and /aliases. */
 export const SETTINGS_VERSION = '1.4.0'
-/** Where plugins are installed and enabled (Settings ▸ Plugins redirects here on older hosts too). */
-const PLUGINS_PATH = '/capabilities?tab=plugins&plugin=fish-audio'
 const DEFAULT_MODEL = '__fish_default__'
 const HEX32 = /^[0-9a-f]{32}$/
 const NAME = /^\p{L}[\p{L}\p{M}\p{N}_-]{0,31}$/u
@@ -77,20 +77,21 @@ function VoiceTitle({ pin, id, known, fetch = true }: { pin: AgentPin; id: strin
   return <bdi>{known || voice.data?.voice?.title || shortId(id)}</bdi>
 }
 
-export function SettingsPage() {
+export function SettingsPage({ embedded = false }: { embedded?: boolean }) {
   const t = usePluginI18n(PLUGIN_ID)
   const available = useValue($available)
   const availableError = useValue($availableError)
-  const profile = useValue(host.state.profile)
-  const connectionId = useValue(host.state.connectionId)
-  const pin: AgentPin = { connectionId, profile }
+  const pin = useAgentPin()
+  const { profile } = pin
+  if (ambiguousRoute()) return <p>{t('switchAgent')}</p>
   let body: ReactNode
   if (available === false) {
     body = (
-      <Notice text={t('notSetUp', profile)}>
-        <Button onClick={() => host.navigate(PLUGINS_PATH)} size="xs" variant="secondary">
+      <Notice text={t('checkPlugin')}>
+        <Button onClick={() => openSettings(pin, 'plugins')} size="xs" variant="secondary">
           {t('openPlugins')}
         </Button>
+        <Button onClick={() => void refreshAvailability()} size="xs" variant="ghost">{t('checkAgain')}</Button>
       </Notice>
     )
   } else if (available === null) {
@@ -106,7 +107,7 @@ export function SettingsPage() {
   } else if (!gatewayAtLeast(SETTINGS_VERSION)) {
     body = (
       <Notice text={t('settings.restart')}>
-        <Button onClick={() => host.navigate(PAGE_PATH)} size="xs" variant="secondary">
+        <Button onClick={() => openTab('library')} size="xs" variant="secondary">
           {t('settings.voicesPage')}
         </Button>
       </Notice>
@@ -115,11 +116,11 @@ export function SettingsPage() {
     body = <Onboarding operator={available.account === false} profile={profile} freeModel={available.free_model} />
   } else {
     // Keyed by agent: a switch starts a fresh read, and nothing typed for one agent is sent to another.
-    body = <Sections key={agentKey(pin)} operator={available.account === false} pin={pin} />
+    body = <Sections key={agentKey(pin) + ':' + currentAgentEpoch()} operator={available.account === false} pin={pin} />
   }
   return (
     <div style={{ display: 'grid', gap: 8 }}>
-      <p style={{ ...muted, fontSize: 12, margin: 0 }}>{t('forAgent', profile)}</p>
+      {!embedded && <p style={{ ...muted, fontSize: 12, margin: 0 }}>{t('forAgent', profile)}</p>}
       {body}
     </div>
   )
@@ -145,6 +146,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
   const t = usePluginI18n(PLUGIN_ID)
+  const available = useValue($available)
+  const setup = available ? available.setup : undefined
   const [state, setState] = useState<null | SettingsResponse>(null)
   const [error, setError] = useState<unknown>(null)
   const [busy, setBusy] = useState<null | string>(null)
@@ -177,7 +180,7 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
     return () => void generation.current++
   }, [])
 
-  const current = state?.voice ?? null
+  const current = state?.voice ?? setup?.voice ?? null
   const favouriteTitle = (id: string) => favourites.find(f => f.id === id)?.title
 
   /** One write at a time. Each re-checks the agent before sending and after the answer: an answer that arrives after
@@ -197,11 +200,18 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
     } catch (failure) {
       if (samePin(currentPin(), pin)) host.notify({ kind: 'error', message: errorText(failure) })
     } finally {
-      if (samePin(currentPin(), pin)) setBusy(null)
+      if (samePin(currentPin(), pin)) setBusy(previous => previous === id ? null : previous)
     }
   }
   const saved = (message: string) => host.notify({ kind: 'success', message })
   const applySettings = (res: SettingsResponse) => {
+    const current = $available.get()
+    if (current) {
+      const { voice, model, speed } = res
+      $available.set({ ...current, lastSave: undefined,
+        setup: current.setup && { ...current.setup, voice, model, speed } })
+      void refreshAvailability(false)
+    }
     setState(res)
     if (!speedDirty.current && typeof res.speed === 'number') setSpeed(res.speed)
   }
@@ -265,7 +275,7 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
               <Button disabled={managed('voice')} onClick={() => openTab('library')} size="xs" variant="secondary">
                 {t('settings.change')}
               </Button>
-              {current && (
+              {state.voice && (
                 <Button
                   disabled={managed('voice') || locked}
                   loading={busy === 'reset'}
@@ -283,7 +293,7 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
           }
           below={managedNote('voice')}
           description={current ? <VoiceTitle id={current} known={favouriteTitle(current)} pin={pin} /> : t('settings.defaultVoice')}
-          title={t('settings.currentVoice')}
+          title={t(current && setup && !setup.fish_tts ? 'savedForFish' : 'settings.currentVoice')}
         />
       </Section>
       <Section title={t('settings.modelSection')}>
@@ -306,7 +316,7 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
             </div>
           }
           below={managedNote('model')}
-          description={t('settings.modelHint')}
+          description={setup && !setup.fish_tts ? undefined : t('settings.modelHint')}
           title={t('settings.model')}
         />
       </Section>
@@ -410,9 +420,10 @@ function Sections({ pin, operator }: { pin: AgentPin; operator: boolean }) {
       </Section>
       <Section title={t('settings.linksSection')}>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-          <Button onClick={() => host.navigate(PAGE_PATH)} size="xs" variant="secondary">
+          <Button onClick={() => openTab('library')} size="xs" variant="secondary">
             {t('settings.voicesPage')}
           </Button>
+          {!operator && <Button onClick={() => openSettings(pin, 'key')} size="xs" variant="ghost">{t('enterKey')}</Button>}
           {!operator && (
             <Button onClick={() => void pluginCtx().os.openExternal(LINKS.account)} size="xs" variant="ghost">
               <Codicon name="link-external" />

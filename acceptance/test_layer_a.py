@@ -438,6 +438,33 @@ def test_settings_tool(real, voice, request):
         set_config(real, before)
 
 
+@pytest.mark.row('A-VOICE-SETUP')
+def test_voice_setup(real, voice, request):
+    base = '/api/plugins/fish-audio'
+    before = config(real)
+    try:
+        changed = copy.deepcopy(before)
+        changed.setdefault('tts', {})['provider'] = 'edge'
+        changed['tts'].setdefault('fish-audio', {}).pop('voice', None)
+        changed.setdefault('stt', {})['provider'] = 'local'
+        set_config(real, changed)
+        real.restart()
+        saved = real.request(base + '/use', {'voice': voice})['setup']
+        assert saved['voice'] == voice and saved['tts'] == 'edge' and saved['fish_tts'] is False
+        assert config(real)['tts']['provider'] == 'edge'
+        selection = real.request(base + '/settings', {
+            'select_provider': 'tts', 'expected_provider': 'edge', 'confirm': True})
+        assert selection['ok'] and selection['setup']['tts'] == 'fish-audio' and selection['setup']['fish_tts'] is True
+        real.restart()
+        active = real.request(base + '/available')['setup']
+        assert active['voice'] == voice and active['tts'] == 'fish-audio' and active['fish_tts'] is True
+        assert saved['stt'] == active['stt'] == 'local' and config(real)['stt'] == changed['stt']
+        evidence(request, real, {'saved': saved, 'after_restart': active})
+    finally:
+        set_config(real, before)
+        real.restart()
+
+
 @pytest.mark.row('A-READING-SPEED')
 def test_reading_speed(real, request):
     before = config(real)

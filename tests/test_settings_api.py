@@ -68,6 +68,202 @@ def test_settings_write_and_reset(env):
     assert "voice" not in env.active().config["tts"]["fish-audio"]
 
 
+ACTIVATE = {"speech": "default", "expected_tts": "edge", "dictation": False, "expected_stt": "auto"}
+WALLET_PATH = "/wallet/self/api-credit?check_free_credit=true"
+
+
+@pytest.mark.parametrize("speech,tts,dictation,stt", [
+    ("default", {}, False, "local"), ("default", {}, True, None),
+    ("default", {"provider": None}, False, None), ("default", {"provider": ""}, False, None),
+    ("replace", {"provider": "edge"}, False, None), ("replace", {"provider": "openai"}, True, "local"),
+    ("keep", {"provider": "openai"}, True, "auto"), ("keep", {"provider": "fish-audio"}, True, None),
+])
+def test_activate_verifies_wallet_then_saves_only_selected_providers_once(env, speech, tts, dictation, stt):
+    a = env.active()
+    cfg = a.config
+    cfg["tts"] = {**tts, "fish-audio": {"voice": VOICE}}
+    cfg["voice"] = {"voice_chat_mode": "gpt-live"}
+    if stt:
+        cfg["stt"] = {"provider": stt, "enabled": True}
+    expected = copy.deepcopy(cfg)
+    if speech != "keep":
+        expected["tts"]["provider"] = "fish-audio"
+    if dictation:
+        expected.setdefault("stt", {})["provider"] = "fish-audio"
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(a.base + WALLET_PATH, headers={"Authorization": "Bearer " + a.key}).respond(
+            json={"credit": "0", "cumulative_top_up": "0"})
+        mock.get(a.base + "/wallet/self/package").respond(204)
+        result = env.post("/activate", speech=speech, expected_tts=tts.get("provider") or "edge",
+                          dictation=dictation, expected_stt=stt or "auto")
+        assert result.pop("account")["credit"] == "0"
+        assert result == {"ok": True, "setup": env.get("/available")["setup"]}
+        assert len(mock.calls) == 2
+    assert cfg == expected and a.saves == 1 and env.profiles["b"].saves == 0
+
+
+@pytest.mark.parametrize("patch", [
+    {"speech": "keep"}, {"speech": ["default"]}, {"speech": "both"}, {"dictation": 1},
+    {"expected_tts": " "}, {"expected_stt": None}, {"voice": VOICE}, {"confirm": True},
+])
+def test_activate_rejects_invalid_choices_without_wallet_request(env, patch):
+    with respx.mock as mock:
+        assert env.post("/activate", **{**ACTIVATE, **patch})["kind"] == "invalid"
+        assert not mock.calls and env.active().saves == 0
+
+
+def test_activate_skips_malformed_or_already_selected_providers(env):
+    cfg = env.active().config
+    with respx.mock as mock:
+        assert env.post("/activate", speech="default")["kind"] == "invalid"
+        for provider in ("fish-audio", "evaos-fishaudio", "disabled"):
+            cfg["tts"]["provider"] = provider
+            action = {**ACTIVATE, "speech": "replace", "expected_tts": provider}
+            assert env.post("/activate", **action)["kind"] == "provider_changed"
+        cfg["tts"] = "invalid"
+        assert env.post("/activate", **ACTIVATE)["kind"] == "invalid"
+        assert not mock.calls and env.active().saves == 0
+
+
+def test_activate_preserves_explicit_default_managed_providers_and_disabled_dictation(env, managed_layer):
+    a = env.active()
+    cfg = a.config
+    cfg["tts"] = {"provider": "edge"}
+    both = {**ACTIVATE, "speech": "replace", "dictation": True}
+    with respx.mock as mock:
+        assert env.post("/activate", **ACTIVATE)["kind"] == "provider_changed"
+        for section in ("tts", "stt"):
+            managed_layer({section: {"provider": both["expected_" + section]}})
+            assert env.post("/activate", **both)["kind"] == "managed"
+        managed_layer({})
+        cfg["stt"] = {"enabled": "off"}
+        assert env.post("/activate", **both)["kind"] == "stt_disabled"
+        cfg["plugins"]["entries"]["fish-audio"]["settings"]["operator_account"] = True
+        assert env.post("/activate", **both)["kind"] == "operator_account"
+        assert not mock.calls and a.saves == 0
+
+
+@pytest.mark.parametrize("error,status,payload", [
+    ("credential", 401, {"message": "invalid"}), ("availability", 200, []), ("availability", 503, {}),
+])
+def test_activate_requires_visible_valid_key(env, monkeypatch, error, status, payload):
+    a = env.active()
+    del a.config["tts"]["provider"]
+    with respx.mock(assert_all_called=True) as mock:
+        mock.get(a.base + WALLET_PATH).respond(status, json=payload)
+        assert env.post("/activate", **ACTIVATE)["kind"] == error
+        monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
+        assert env.post("/activate", **ACTIVATE)["kind"] == "no_key"
+        assert len(mock.calls) == 1 and a.saves == 0
+
+
+@pytest.mark.parametrize("changed,error", [
+    ("home", "agent_changed"), ("key", "agent_changed"), ("base", "agent_changed"),
+    ("tts", "provider_changed"), ("stt", "provider_changed"), ("enabled", "stt_disabled"),
+    ("managed", "managed"), ("operator", "operator_account"),
+])
+def test_activate_rechecks_after_verification_before_writing_either_provider(env, managed_layer, monkeypatch, changed, error):
+    a = env.active()
+    del a.config["tts"]["provider"]
+    transport = a.config["plugins"]["entries"]["fish-audio"]["settings"]
+
+    def verify(key, base, *, strict):
+        assert strict
+        if changed == "home":
+            b = env.switch("b")
+            b.key, b.config = a.key, copy.deepcopy(a.config)
+        elif changed == "key":
+            a.key = env.profiles["b"].key
+        elif changed == "base":
+            transport["base_url"] = env.profiles["b"].base
+        elif changed == "managed":
+            managed_layer({"stt": {"provider": "auto"}})
+        elif changed == "operator":
+            transport["operator_account"] = True
+        elif changed == "enabled":
+            a.config["stt"] = {"enabled": False}
+        else:
+            # Explicit Edge now looks exactly like the old implicit Edge in the merged config.
+            a.config[changed] = {"provider": "edge" if changed == "tts" else "local"}
+        return object()
+
+    monkeypatch.setattr(env.api._fa("account"), "get_wallet", verify)
+    assert env.post("/activate", **{**ACTIVATE, "dictation": True})["kind"] == error
+    assert all(p.saves == 0 for p in env.profiles.values())
+
+
+@pytest.mark.parametrize("section,current", [("tts", "edge"), ("tts", None), ("stt", "local"), ("stt", None)])
+def test_select_provider_changes_only_confirmed_profile_field(env, section, current):
+    cfg = env.active().config
+    cfg["tts"] = {"provider": "edge", "fish-audio": {"voice": VOICE}}
+    cfg["stt"] = {"provider": "local", "enabled": True}
+    cfg["voice"] = {"voice_chat_mode": "gpt-live"}
+    if current is None:
+        del cfg[section]["provider"]
+    expected_cfg = copy.deepcopy(cfg)
+    expected_cfg[section]["provider"] = "fish-audio"
+    other = copy.deepcopy(env.profiles["b"].config)
+    with respx.mock as mock:
+        provider = env.get("/available")["setup"][section]
+        result = env.post("/settings", select_provider=section, expected_provider=provider, confirm=True)
+        assert result == {"ok": True, "setup": env.get("/available")["setup"]}
+        assert result["setup"][section] == "fish-audio" and result["setup"]["fish_" + section]
+        assert not mock.calls
+    assert cfg == expected_cfg and env.active().saves == 1
+    assert env.profiles["b"].config == other and env.profiles["b"].saves == 0
+
+
+@pytest.mark.parametrize("body", [
+    {"select_provider": "tts", "expected_provider": "edge"},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": 1},
+    {"select_provider": "stt", "expected_provider": "auto", "confirm": False},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": True, "speed": 1.2},
+    {"select_provider": "tts", "expected_provider": "edge", "confirm": True, "voice": None},
+    {"select_provider": "voice", "expected_provider": "edge", "confirm": True},
+    {"select_provider": ["tts", "stt"], "expected_provider": "edge", "confirm": True},
+    {"select_provider": "tts", "confirm": True},
+])
+def test_select_provider_requires_exact_confirmation(env, body):
+    env.active().config["tts"]["provider"] = "edge"
+    assert env.post("/settings", **body)["kind"] == "invalid"
+    assert env.active().saves == 0
+
+
+@pytest.mark.parametrize("section", ["tts", "stt"])
+def test_select_provider_refuses_stale_confirmation_managed_and_keyless(env, managed_layer, monkeypatch, section):
+    cfg = env.active().config
+    cfg[section] = {"provider": "local"}
+    action = {"select_provider": section, "expected_provider": "local", "confirm": True}
+    cfg[section]["provider"] = "openai"
+    assert env.post("/settings", **action)["kind"] == "provider_changed"
+    cfg[section]["provider"] = "local"
+    managed_layer({section: {"provider": "local"}})
+    assert env.post("/settings", **action)["kind"] == "managed"
+    managed_layer({})
+    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
+    assert env.post("/settings", **action)["kind"] == "no_key"
+    assert env.active().saves == 0
+
+
+def test_select_provider_verifies_the_effective_setting_after_save(env, monkeypatch):
+    from hermes_cli import config
+
+    cfg = env.active().config
+    cfg["tts"]["provider"] = "edge"
+    monkeypatch.setattr(config, "save_config", lambda *args, **kwargs: None)
+    result = env.post("/settings", select_provider="tts", expected_provider="edge", confirm=True)
+    assert result["kind"] == "provider_changed" and cfg["tts"]["provider"] == "edge"
+
+
+@pytest.mark.parametrize("disabled", [False, "off", "false", 0])
+def test_select_provider_does_not_enable_transcription(env, disabled):
+    env.active().config["stt"] = {"enabled": disabled, "provider": "local"}
+    assert env.get("/available")["setup"]["stt"] == "disabled"
+    response = env.post("/settings", select_provider="stt", expected_provider="local", confirm=True)
+    assert response["kind"] == "stt_disabled"
+    assert env.active().saves == 0
+
+
 @pytest.mark.parametrize("body", [{"voice": "abc"}, {"model": "unknown"}, {"model": []}, {"extra": None}])
 def test_settings_invalid_flat_envelope(env, body):
     before = copy.deepcopy(env.active().config)
@@ -128,7 +324,7 @@ def test_alias_routes_and_use_exact(env, name, raw):
         assert env.post("/aliases", name=name, voice=raw) == {"ok": True, "aliases": rows, "updated": True}
         assert env.get("/settings") == expected(env, aliases=rows)
         assert env.post("/use", voice=raw) == {"ok": True, "voice": VOICE, "message": "Saved.",
-            "provider": None, "operator_pinned": False}
+            "provider": None, "operator_pinned": False, "setup": env.get("/available")["setup"]}
     from urllib.parse import quote
     assert env.delete("/aliases/" + quote(raw, safe="")) == {"ok": True, "aliases": []}
     assert env.delete("/aliases/" + quote(raw, safe="")) == {"ok": False, "kind": "not_found", "message": "No saved voice name found."}

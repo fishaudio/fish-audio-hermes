@@ -198,11 +198,15 @@ def available() -> dict:
     if message := _fa("_dependencies").dependency_error():
         raise HTTPException(status_code=503, detail=message)
     try:
-        key = bool(_fa("secrets").fish_api_key())
+        key = _fa("secrets").fish_api_key(strict_scope=True)
+        activation = True
     except Exception:
-        key = False
-    return {"ok": True, "plugin": PLUGIN_NAME, "version": VERSION, "key": key, "account": not _fa("settings").operator_account(),
-            "free_model": "active"}  # Kept for older Desktop clients.
+        # A temporarily unavailable secret backend is not evidence of a new profile.
+        key, activation = "", False
+    return {"ok": True, "plugin": PLUGIN_NAME, "version": VERSION, "key": bool(key), "account": not _fa("settings").operator_account(),
+            "activation": activation,
+            "free_model": "active",  # Kept for older Desktop clients.
+            "setup": _scrub(_fa("setup_check").profile_status(), key)}
 
 
 @router.get("/voices")
@@ -280,7 +284,7 @@ def use_voice(body: Use):
     provider, by_operator = commands.use_result(voice, key, base)
     # provider/operator_pinned let Desktop word the note in its own language; message stays for older clients.
     return {"ok": True, "voice": voice, "message": commands.use_message(provider, by_operator),
-            "provider": provider, "operator_pinned": by_operator}
+            "provider": provider, "operator_pinned": by_operator, "setup": _fa("setup_check").profile_status()}
 
 
 def _alias_rows(saved):
@@ -293,25 +297,111 @@ def get_settings():
     settings = _fa("settings")
     nested = settings._mapping(settings._mapping(settings._config().get("tts")).get("fish-audio"))
     allow_free = settings.transport_settings().get("allow_free_model") is not False
-    # Report what synthesis uses: the resolvers ignore a malformed voice and an unknown model (Fish default applies),
-    # and allow_free_model: false sends the paid default in place of a free choice.
-    voice, model = nested.get("voice"), nested.get("model")
-    speed = nested.get("speed", 1.0)
-    model = _fa("models").canonical_model(model) if isinstance(model, str) else None
-    model = model if model in _fa("models").MODEL_IDS else None
-    if not allow_free and _fa("models").is_free_model(model):
-        model = _fa("models").DEFAULT_MODEL
-    return {"ok": True, "voice": voice if _fa("tool_support").voice_id(voice) else None, "model": model,
-            "speed": max(0.5, min(2.0, speed)) if settings._number(speed) else 1.0,
+    voice = nested.get("voice")
+    return {"ok": True, "voice": voice if _fa("tool_support").voice_id(voice) else None,
+            **settings.configured_model_speed(nested, allow_free),
             "models": [{"id": row["id"], "display": row["display"], "deprecated": row.get("deprecated", False)}
                        for row in _fa("models").MODELS if allow_free or not _fa("models").is_free_model(row["id"])],
             "aliases": _alias_rows(settings.aliases()),
             "managed": [leaf for leaf in ("voice", "model", "speed", "aliases") if settings.managed_leaf("tts", "fish-audio", leaf)]}
 
 
+def _check_provider(cfg, status, section, expected):
+    """Compare both the effective provider and the raw value a write would replace."""
+    if status[section + "_managed"]:
+        raise Refusal("managed", "This setting is set by the operator of this agent.")
+    block = cfg.get(section, {})
+    if not isinstance(block, dict):
+        raise Refusal("invalid", "Check the provider settings in your Hermes configuration.")
+    if section == "stt" and (status["stt"] == "disabled" or not _fa("setup_check").transcription_enabled(block)):
+        raise Refusal("stt_disabled", "Enable transcription in Hermes before choosing a provider.")
+    if status[section] != expected or block.get("provider") not in (None, "", expected):
+        raise Refusal("provider_changed", "The provider changed. Check the current settings and try again.")
+
+
+@router.post("/activate")
+@_protocol
+def activate(body: dict):
+    """Complete a Desktop onboarding choice after Hermes has saved the key for this profile."""
+    speech, dictation = body.get("speech"), body.get("dictation")
+    if (body.keys() != {"speech", "expected_tts", "dictation", "expected_stt"}
+            or speech not in ("default", "replace", "keep") or type(dictation) is not bool
+            or (speech == "keep" and not dictation)
+            or any(not isinstance(body[k], str) or not body[k].strip() for k in ("expected_tts", "expected_stt"))):
+        raise Refusal("invalid", "Choose the speech or dictation provider to switch during setup.")
+    from hermes_cli import config
+    setup = _fa("setup_check")
+    selected = {}
+    if speech != "keep":
+        selected["tts"] = body["expected_tts"]
+    if dictation:
+        selected["stt"] = body["expected_stt"]
+    home = _home()
+    key, base = _scope()
+
+    def check(cfg):
+        if _fa("settings").operator_account():
+            raise Refusal("operator_account", "Ask the operator of this agent to finish the Fish Audio setup.")
+        if getattr(config, "is_managed", lambda: False)():
+            raise Refusal("managed", "This setting is set by the operator of this agent.")
+        status = setup.profile_status()
+        for section, expected in selected.items():
+            _check_provider(cfg, status, section, expected)
+            if status["fish_" + section] or status[section] == "disabled":
+                raise Refusal("provider_changed", "The provider changed. Check the current settings and try again.")
+        # Hermes reports Edge even when the user never chose a speech provider. An explicit
+        # Edge selection is a real choice and requires the separate replacement action.
+        if speech == "default" and (status["tts"] != "edge" or cfg.get("tts", {}).get("provider") not in (None, "")):
+            raise Refusal("provider_changed", "The provider changed. Check the current settings and try again.")
+
+    check(config.read_raw_config())
+    # Never hold the config lock during the network request or rely on a cached wallet.
+    wallet = _fa("account").get_wallet(key, base, strict=True)
+    if wallet is None:
+        raise Refusal("availability", "Fish Audio returned an unreadable wallet. Try again later.")
+
+    def change(cfg):
+        if _home() != home or _scope() != (key, base):
+            raise Refusal("agent_changed", "The agent or account changed. Start setup again.")
+        check(cfg)
+        for section in selected:
+            cfg.setdefault(section, {})["provider"] = PLUGIN_NAME
+
+    _fa("commands").write_config(change)
+    saved = setup.profile_status()
+    if any(saved[section] != PLUGIN_NAME for section in selected):
+        raise Refusal("provider_changed", "The provider did not switch to Fish Audio. Check the current settings.")
+    # Populate the Desktop credit chip from the verified wallet instead of fetching it twice.
+    return {"ok": True, "setup": saved, "account": _account_summary(key, base, wallet)}
+
+
+def _select_provider(body):
+    """Explicit Desktop confirmation selects just one provider. Never enable a disabled microphone."""
+    section, expected = body.get("select_provider"), body.get("expected_provider")
+    if (body.keys() != {"select_provider", "expected_provider", "confirm"} or body.get("confirm") is not True
+            or section not in ("tts", "stt") or not isinstance(expected, str) or not expected.strip()):
+        raise Refusal("invalid", "Confirm the current speech or transcription provider before switching to Fish Audio.")
+    _scope()
+    setup = _fa("setup_check")
+
+    def change(cfg):
+        # Check both the merged profile (including operator policy) and the raw value about to be replaced
+        # inside the config writer's lock. A stale confirmation must never replace another selection.
+        _check_provider(cfg, setup.profile_status(), section, expected)
+        cfg.setdefault(section, {})["provider"] = PLUGIN_NAME
+
+    _fa("commands").write_config(change)
+    saved = setup.profile_status()
+    if saved[section] != PLUGIN_NAME:
+        raise Refusal("provider_changed", "The provider did not switch to Fish Audio. Check the current settings.")
+    return {"ok": True, "setup": saved}
+
+
 @router.post("/settings")
 @_protocol
 def save_settings(body: dict):
+    if "select_provider" in body:
+        return _select_provider(body)
     if isinstance(body.get("model"), str):
         body = {**body, "model": _fa("models").canonical_model(body["model"])}
     speed = body.get("speed")
@@ -420,13 +510,16 @@ def account():
         return {"ok": False, "kind": "operator_account",
                 "message": "Billing for this agent's voice service is handled by its operator."}
     key, base = _scope()
-    module = _fa("account")
-    wallet = module.get_wallet(key, base, strict=True)
+    wallet = _fa("account").get_wallet(key, base, strict=True)
     if wallet is None:
         raise Refusal("availability", "Fish Audio returned an unreadable wallet. Try again later.")
+    return _account_summary(key, base, wallet)
+
+
+def _account_summary(key, base, wallet):
     package_unavailable = False
     try:
-        package = module.get_package(key, base, strict=True) or {}
+        package = _fa("account").get_package(key, base, strict=True) or {}
     except Exception:
         package, package_unavailable = {}, True
     package = {k: v for k, v in package.items() if

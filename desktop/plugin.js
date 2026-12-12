@@ -2,74 +2,38 @@
 
 // src/desktop/plugin.tsx
 import {
-  host as host5,
+  host as host9,
   PALETTE_AREA,
   ROUTES_AREA,
   SIDEBAR_NAV_AREA,
   STATUSBAR_AREAS,
-  usePluginI18n as usePluginI18n6,
-  useValue as useValue5
+  usePluginI18n as usePluginI18n8,
+  useValue as useValue8
 } from "@hermes/plugin-sdk";
 
 // src/desktop/audio.ts
-import { atom } from "@hermes/plugin-sdk";
-var $playing = atom(null);
-var element = null;
-var objectUrl = null;
-function base64ToBlob(data, mime) {
-  const binary = atob(data);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return new Blob([bytes], { type: mime });
-}
-function bytesToBase64(bytes) {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return btoa(binary);
-}
-function play(key, data, mime) {
-  stop();
-  objectUrl = URL.createObjectURL(base64ToBlob(data, mime));
-  const audio = new Audio(objectUrl);
-  element = audio;
-  audio.onended = () => stop(key);
-  $playing.set(key);
-  void audio.play().catch(() => stop(key));
-}
-var epoch = 0;
-var playbackEpoch = () => epoch;
-function releasePlayback() {
-  epoch++;
-  stop();
-}
-function stop(key) {
-  if (key !== void 0 && $playing.get() !== key) return;
-  element?.pause();
-  element = null;
-  if (objectUrl) URL.revokeObjectURL(objectUrl);
-  objectUrl = null;
-  if ($playing.get() !== null) $playing.set(null);
-}
-var previews = /* @__PURE__ */ new Map();
-function cachedPreview(key) {
-  return previews.get(key);
-}
-function rememberPreview(key, value) {
-  previews.delete(key);
-  previews.set(key, value);
-  while (previews.size > 24) previews.delete(previews.keys().next().value);
-}
+import { atom as atom2, host as host3 } from "@hermes/plugin-sdk";
 
 // src/desktop/api.ts
-import { atom as atom2, host } from "@hermes/plugin-sdk";
+import { atom, host as host2, useValue as useValue2 } from "@hermes/plugin-sdk";
 
 // src/desktop/strings.ts
-import { usePluginI18n, useValue } from "@hermes/plugin-sdk";
+import { host, usePluginI18n, useValue } from "@hermes/plugin-sdk";
 var PLUGIN_ID = "fish-audio";
 var PAGE_PATH = "/fish-audio";
-function keySettingsPath(profile) {
-  const base = "/settings?tab=plugins&agent=fish-audio&plugin=fish-audio";
-  return profile ? `${base}&profile=${encodeURIComponent(profile)}` : base;
+var hasAgentSettings = () => !!host.state.activeOverviewKey;
+function openSettings(pin, section) {
+  if (!samePin(pin, currentPin()) || ambiguousRoute()) {
+    return host.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+  }
+  const scope = new URLSearchParams({ agentProfile: pin.profile || "default" });
+  if (pin.connectionId) scope.set("connection", pin.connectionId);
+  const legacy = pin.profile ? `&profile=${encodeURIComponent(pin.profile)}` : "";
+  if (section === "plugins") {
+    return host.navigate(hasAgentSettings() ? `/settings?panel=capabilities&tab=plugins&${scope}` : "/capabilities?tab=plugins&plugin=fish-audio");
+  }
+  const path = section === "key" ? "/settings?tab=plugins&agent=fish-audio" : "/settings?tab=config:voice&full=1";
+  host.navigate(hasAgentSettings() ? `${path}&${scope}` : path + (section === "key" ? "&plugin=fish-audio" : "") + legacy);
 }
 function useAccountText(normal, operator) {
   const t = usePluginI18n(PLUGIN_ID);
@@ -84,15 +48,15 @@ var LINKS = {
 var LANGUAGES = ["en", "zh", "ja", "ko", "es", "fr", "de", "it", "pt", "ru", "ar", "nl", "pl"];
 
 // src/desktop/api.ts
-var $available = atom2(null);
-var $account = atom2(null);
-var $availableError = atom2(null);
+var $available = atom(null);
+var $account = atom(null);
+var $availableError = atom(null);
 var agentEpoch = 0;
 var currentAgentEpoch = () => agentEpoch;
 var endAgentOperations = () => {
   agentEpoch++;
 };
-var $tab = atom2("library");
+var $tab = atom("library");
 var ApiError = class extends Error {
   constructor(kind, message, detail) {
     super(message);
@@ -107,7 +71,7 @@ var refresher = null;
 function setRefresher(probe) {
   refresher = probe;
 }
-var refreshAvailability = () => refresher?.(true);
+var refreshAvailability = (wallet = true) => refresher?.(wallet);
 function bindContext(ctx) {
   bound = ctx;
 }
@@ -116,6 +80,7 @@ function pluginCtx() {
   return bound;
 }
 async function call(path, opts) {
+  if (ambiguousRoute()) throw new ApiError("agent_changed", pluginCtx().i18n.t("switchAgent"));
   const res = await pluginCtx().rest(path, opts);
   if (res && res.ok === false) throw new ApiError(res.kind ?? "error", res.message ?? "", res.detail);
   return res;
@@ -185,7 +150,24 @@ function errorText(error) {
   }
   return error.message || t("errors.error");
 }
-var currentPin = () => ({ connectionId: host.state.connectionId.get(), profile: host.state.profile.get() });
+function currentPin() {
+  const { connectionId, profile, focusedSessionOwner, gatewayProfile } = host2.state;
+  const owner = gatewayProfile && focusedSessionOwner?.get();
+  return { connectionId: owner?.connectionId || connectionId.get(), profile: profile.get() };
+}
+function useAgentPin() {
+  useValue2(host2.state.connectionId);
+  useValue2(host2.state.profile);
+  useValue2(host2.state.focusedSessionOwner ?? host2.state.connectionId);
+  useValue2(host2.state.focusedStoredSessionId ?? host2.state.activeSessionId);
+  return currentPin();
+}
+function ambiguousRoute() {
+  if (!host2.state.focusedStoredSessionId?.get()) return false;
+  const owner = host2.state.focusedSessionOwner?.get();
+  const pin = currentPin();
+  return !owner || owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId;
+}
 var samePin = (a, b) => a.connectionId === b.connectionId && a.profile === b.profile;
 function patchVoice(pin, id, fields) {
   if (!samePin(currentPin(), pin)) return Promise.reject(new ApiError("agent_changed", pluginCtx().i18n.t("agentChangedNothingSent")));
@@ -212,66 +194,73 @@ function gatewayAtLeast(min) {
   return available ? versionAtLeast(available.version, min) : false;
 }
 
-// src/desktop/limits.ts
-var clamp = (value, limit) => value.length <= limit ? value : Array.from(value).slice(0, limit).join("");
-var LIMITS = { title: 100, description: 500, instruction: 2e3, sampleText: 150, aliasName: 32, aliasVoice: 128, search: 100, previewText: 200 };
+// src/desktop/audio.ts
+var $playing = atom2(null);
+var element = null;
+var objectUrl = null;
+function base64ToBlob(data, mime) {
+  const binary = atob(data);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 32768) binary += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(binary);
+}
+function play(key, data, mime) {
+  stop();
+  const mine = epoch;
+  const failed = () => {
+    if (mine !== epoch) return;
+    stop();
+    host3.notify({ kind: "error", message: pluginCtx().i18n.t("playbackFailed") });
+  };
+  try {
+    objectUrl = URL.createObjectURL(base64ToBlob(data, mime));
+    const audio = new Audio(objectUrl);
+    element = audio;
+    audio.onended = () => {
+      if (mine === epoch) stop();
+    };
+    audio.onerror = failed;
+    $playing.set(key);
+    void audio.play().catch(failed);
+  } catch {
+    failed();
+  }
+}
+var epoch = 0;
+var playbackEpoch = () => epoch;
+var releasePlayback = () => stop();
+function stop(key) {
+  if (key !== void 0 && $playing.get() !== key) return;
+  epoch++;
+  element?.pause();
+  element = null;
+  if (objectUrl) URL.revokeObjectURL(objectUrl);
+  objectUrl = null;
+  if ($playing.get() !== null) $playing.set(null);
+}
+var previews = /* @__PURE__ */ new Map();
+var $previewRevision = atom2(0);
+function cachedPreview(key) {
+  return previews.get(key);
+}
+function rememberPreview(key, value) {
+  previews.delete(key);
+  previews.set(key, value);
+  while (previews.size > 24) previews.delete(previews.keys().next().value);
+  $previewRevision.set($previewRevision.get() + 1);
+}
 
-// src/desktop/page.tsx
-import {
-  atom as atom4,
-  Badge,
-  Button as Button3,
-  Codicon as Codicon3,
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EmptyState,
-  ErrorState as ErrorState2,
-  host as host3,
-  Input as Input2,
-  SearchField,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Textarea as Textarea2,
-  SegmentedControl,
-  useQuery,
-  useQueryClient as useQueryClient2,
-  usePluginI18n as usePluginI18n4,
-  useValue as useValue3
-} from "@hermes/plugin-sdk";
-import { useEffect, useState as useState2 } from "react";
+// src/desktop/activation.tsx
+import { atom as atom3, Checkbox, host as host5, usePluginI18n as usePluginI18n4, useValue as useValue4 } from "@hermes/plugin-sdk";
 
-// src/desktop/create.tsx
-import { Button as Button2, Checkbox, Codicon as Codicon2, host as host2, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n3, useValue as useValue2 } from "@hermes/plugin-sdk";
-import { useRef, useState } from "react";
-
-// src/desktop/favourites.ts
-import { atom as atom3 } from "@hermes/plugin-sdk";
-var favouritesKey = (pin) => `favourites:${agentKey(pin)}`;
-var $favouritesRevision = atom3(0);
-function readFavourites(pin) {
-  return pluginCtx().storage.get(favouritesKey(pin), []);
-}
-function writeFavourites(pin, list) {
-  pluginCtx().storage.set(favouritesKey(pin), list);
-  $favouritesRevision.set($favouritesRevision.get() + 1);
-}
-function forgetFavourite(pin, id) {
-  const list = readFavourites(pin);
-  if (list.some((f) => f.id === id)) writeFavourites(pin, list.filter((f) => f.id !== id));
-}
-function keepCreated(pin, voice) {
-  const available = $available.get();
-  if (!available || available.account !== false) return false;
-  const list = readFavourites(pin);
-  if (!list.some((f) => f.id === voice.id)) writeFavourites(pin, [...list, { id: voice.id, title: voice.title }]);
-  return true;
-}
+// src/desktop/providers.tsx
+import { Button as Button2, host as host4, usePluginI18n as usePluginI18n3, useValue as useValue3 } from "@hermes/plugin-sdk";
+import { useState } from "react";
 
 // src/desktop/ui.tsx
 import { Button, Codicon, ErrorState, Skeleton, usePluginI18n as usePluginI18n2 } from "@hermes/plugin-sdk";
@@ -295,6 +284,272 @@ function BilledNote({ text }) {
 function LoadError({ error, onRetry }) {
   const t = usePluginI18n2(PLUGIN_ID);
   return /* @__PURE__ */ jsx(ErrorState, { description: errorText(error), title: t("loadFailed"), children: /* @__PURE__ */ jsx(Button, { onClick: onRetry, size: "xs", variant: "secondary", children: t("retry") }) });
+}
+
+// src/desktop/providers.tsx
+import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
+var providerName = (provider) => provider === "edge" ? "Edge" : provider;
+function ProviderSummary({ pin, setup, expanded }) {
+  const t = usePluginI18n3(PLUGIN_ID);
+  const available = useValue3($available);
+  const [pending, setPending] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const epoch2 = currentAgentEpoch();
+  const current = () => epoch2 === currentAgentEpoch() && samePin(pin, currentPin()) && !ambiguousRoute();
+  const change = async () => {
+    if (!pending || busy || !current()) return;
+    setBusy(true);
+    const { service, previous } = pending;
+    try {
+      const response = await post("/settings", {
+        select_provider: service,
+        expected_provider: previous,
+        confirm: true
+      });
+      const state = $available.get();
+      if (!current() || !state) return;
+      $available.set({ ...state, setup: response.setup });
+      host4.notify({ kind: "success", message: pluginCtx().i18n.t(service === "tts" ? "speechEnabled" : "dictationEnabled") });
+    } catch (failure) {
+      if (current()) setError(failure);
+    } finally {
+      if (current()) {
+        setPending(null);
+        setBusy(false);
+        void refreshAvailability(false);
+      }
+    }
+  };
+  const display = (provider) => {
+    if (provider === "auto" || provider === "disabled" || provider === "chained") return t(provider);
+    if (provider === "gpt-live") return "GPT-Live";
+    return providerName(provider);
+  };
+  const providerControl = (service) => {
+    if (setup[`${service}_managed`]) {
+      return /* @__PURE__ */ jsx2("span", { style: muted, children: expanded ? t("settings.managed") : t("useProviderByOperator", display(setup.tts)) });
+    }
+    if (setup[`fish_${service}`] || setup[service] === "disabled") return null;
+    return /* @__PURE__ */ jsx2(
+      Button2,
+      {
+        disabled: !!pending,
+        size: expanded ? "xs" : "sm",
+        variant: expanded ? "secondary" : "default",
+        onClick: () => {
+          setError(null);
+          setPending({ service, previous: setup[service] });
+        },
+        children: t(service === "tts" ? "selectSpeech" : "selectDictation")
+      }
+    );
+  };
+  const item = (key, title) => {
+    const fish = key !== "mode" && setup[`fish_${key}`];
+    return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", alignContent: "start", justifyItems: "start", gap: 4 }, children: [
+      /* @__PURE__ */ jsx2("span", { style: muted, children: title }),
+      /* @__PURE__ */ jsx2("strong", { style: { fontWeight: 550 }, children: /* @__PURE__ */ jsx2("bdi", { children: fish ? "Fish Audio" : display(setup[key]) }) }),
+      expanded && (key === "mode" ? /* @__PURE__ */ jsx2(Button2, { size: "xs", variant: "secondary", onClick: () => openSettings(pin, "voice"), children: t("hermesVoice") }) : providerControl(key))
+    ] });
+  };
+  const shortcut = !expanded && !pending && !setup.fish_tts && providerControl("tts");
+  return /* @__PURE__ */ jsxs2("section", { "aria-label": t("voiceSettings"), style: { ...card, padding: "12px 14px", margin: "0 var(--fish-gutter) 16px", fontSize: 12 }, children: [
+    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, " + (expanded ? 196 : 92) + "px), 1fr))" }, children: [
+      item("tts", t("speech")),
+      item("stt", t("dictation")),
+      item("mode", t("conversation"))
+    ] }),
+    shortcut && /* @__PURE__ */ jsxs2("div", { style: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, marginTop: 10 }, children: [
+      shortcut,
+      setup.voice && !setup.tts_managed && /* @__PURE__ */ jsx2("span", { style: muted, children: t("switchSpeech", display(setup.tts)) })
+    ] }),
+    (expanded || pending) && setup.mode === "gpt-live" && /* @__PURE__ */ jsx2("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
+    pending && /* @__PURE__ */ jsxs2("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
+      /* @__PURE__ */ jsxs2("p", { style: { margin: "0 0 8px" }, children: [
+        t(pending.service === "tts" ? "replaceSpeech" : "replaceDictation", display(pending.previous), pin.profile),
+        available && available.account && /* @__PURE__ */ jsxs2(Fragment, { children: [
+          " ",
+          t("providerCost")
+        ] })
+      ] }),
+      /* @__PURE__ */ jsxs2("div", { style: { display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+        /* @__PURE__ */ jsx2(Button2, { loading: busy, size: "xs", onClick: () => void change(), children: t("confirm") }),
+        /* @__PURE__ */ jsx2(Button2, { disabled: busy, size: "xs", variant: "ghost", onClick: () => setPending(null), children: t("cancel") })
+      ] })
+    ] }),
+    error != null && /* @__PURE__ */ jsx2("p", { role: "alert", children: error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error) })
+  ] });
+}
+
+// src/desktop/activation.tsx
+import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
+var $choices = atom3(null);
+var automatic = (s) => s.tts === "edge" && s.tts_explicit === false;
+var selectable = (s, service) => !s[`fish_${service}`] && !s[`${service}_managed`] && s[service] !== "disabled";
+function ActivationOptions() {
+  const t = usePluginI18n4(PLUGIN_ID);
+  const choices = useValue4($choices);
+  if (!choices) return null;
+  const { setup } = choices;
+  const option = (key, label2, provider) => /* @__PURE__ */ jsxs3("label", { style: { display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }, children: [
+    /* @__PURE__ */ jsx3(
+      Checkbox,
+      {
+        "aria-label": label2,
+        checked: choices[key],
+        style: choices[key] ? void 0 : { borderColor: "var(--ui-text-tertiary)" },
+        onCheckedChange: (checked) => {
+          if ($choices.get() === choices) $choices.set({ ...choices, [key]: checked === true, editedAt: Date.now() });
+        }
+      }
+    ),
+    /* @__PURE__ */ jsxs3("span", { children: [
+      label2,
+      provider && /* @__PURE__ */ jsxs3("span", { style: muted, children: [
+        " \xB7 ",
+        t("replacesProvider", providerName(provider))
+      ] })
+    ] })
+  ] });
+  return /* @__PURE__ */ jsxs3("fieldset", { style: { border: 0, padding: 0, margin: "0 0 14px", display: "grid", gap: 8, fontSize: 13, minWidth: 0 }, children: [
+    /* @__PURE__ */ jsx3("legend", { style: { padding: "0 0 8px", fontWeight: 550 }, children: t("afterVerification") }),
+    selectable(setup, "tts") && option("speech", t("selectSpeech"), automatic(setup) ? null : setup.tts),
+    selectable(setup, "stt") && option("dictation", t("selectDictation"), setup.stt === "auto" ? null : setup.stt),
+    /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("providerCost") }),
+    setup.mode === "gpt-live" && /* @__PURE__ */ jsx3("span", { style: muted, children: t("gptLiveHint") })
+  ] });
+}
+var CHOICE_LIFETIME = 15 * 6e4;
+function activationGate() {
+  const seen = /* @__PURE__ */ new Set();
+  let pending;
+  let correction;
+  let generation = 0;
+  const reset = () => {
+    generation++;
+    pending = void 0;
+    correction = void 0;
+    $choices.set(null);
+  };
+  const observe = (state, settingsSaved) => {
+    const pin = currentPin();
+    const id = JSON.stringify([pin.connectionId, pin.profile]);
+    const first = !seen.has(id);
+    seen.add(id);
+    const setup = state.setup;
+    if (state.activation !== true || !setup || state.account !== true || typeof state.key !== "boolean") {
+      reset();
+      return;
+    }
+    const previous = $choices.get();
+    if (!state.key) {
+      if (!selectable(setup, "tts") && !selectable(setup, "stt")) {
+        reset();
+        return;
+      }
+      const old = previous?.setup;
+      if (old && old.tts === setup.tts && old.stt === setup.stt && old.tts_explicit === setup.tts_explicit && old.tts_managed === setup.tts_managed && old.stt_managed === setup.stt_managed && old.mode === setup.mode) return;
+      reset();
+      $choices.set({ setup, speech: first && selectable(setup, "tts") && automatic(setup), dictation: false });
+      return;
+    }
+    if (pending) return pending;
+    const choice = previous ?? (settingsSaved ? correction : void 0);
+    if (!choice) return;
+    $choices.set(null);
+    correction = void 0;
+    if (!choice.speech && !choice.dictation) return;
+    if (choice.editedAt && Date.now() - choice.editedAt > CHOICE_LIFETIME) return;
+    const mine = generation;
+    const current = () => generation === mine && samePin(pin, currentPin()) && !ambiguousRoute();
+    const t = pluginCtx().i18n.t;
+    const started = Date.now();
+    pending = post("/activate", {
+      speech: choice.speech ? automatic(choice.setup) ? "default" : "replace" : "keep",
+      expected_tts: choice.setup.tts,
+      expected_stt: choice.setup.stt,
+      dictation: choice.dictation
+    }).then((result) => {
+      if (!current()) return;
+      const message = [choice.speech && t("speechEnabled"), choice.dictation && t("dictationEnabled")].filter(Boolean).join(" ");
+      host5.notify({ kind: "success", message });
+      return result;
+    }, (error) => {
+      if (!current()) return;
+      if (error instanceof ApiError && error.kind === "credential") {
+        correction = { ...choice, editedAt: choice.editedAt ?? started };
+      }
+      const message = error instanceof ApiError && ["provider_changed", "stt_disabled"].includes(error.kind) ? t("providerChanged") : errorText(error);
+      host5.notify({ kind: "error", message });
+      return void 0;
+    }).finally(() => {
+      if (generation === mine) pending = void 0;
+    });
+    return pending;
+  };
+  return { reset, observe };
+}
+
+// src/desktop/limits.ts
+var clamp = (value, limit) => value.length <= limit ? value : Array.from(value).slice(0, limit).join("");
+var LIMITS = { title: 100, description: 500, instruction: 2e3, sampleText: 150, aliasName: 32, aliasVoice: 128, search: 100, previewText: 200 };
+
+// src/desktop/page.tsx
+import {
+  atom as atom5,
+  Badge,
+  Button as Button5,
+  Codicon as Codicon4,
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  EmptyState,
+  ErrorState as ErrorState3,
+  host as host8,
+  Input as Input3,
+  SearchField,
+  Select as Select2,
+  SelectContent as SelectContent2,
+  SelectItem as SelectItem2,
+  SelectTrigger as SelectTrigger2,
+  SelectValue as SelectValue2,
+  Textarea as Textarea2,
+  SegmentedControl,
+  useQuery as useQuery2,
+  useQueryClient as useQueryClient2,
+  usePluginI18n as usePluginI18n7,
+  useValue as useValue7
+} from "@hermes/plugin-sdk";
+import { useEffect as useEffect3, useState as useState4 } from "react";
+
+// src/desktop/create.tsx
+import { Button as Button3, Checkbox as Checkbox2, Codicon as Codicon2, host as host6, Input, Textarea, useQueryClient, usePluginI18n as usePluginI18n5, useValue as useValue5 } from "@hermes/plugin-sdk";
+import { useEffect, useRef, useState as useState2 } from "react";
+
+// src/desktop/favourites.ts
+import { atom as atom4 } from "@hermes/plugin-sdk";
+var favouritesKey = (pin) => `favourites:${agentKey(pin)}`;
+var $favouritesRevision = atom4(0);
+function readFavourites(pin) {
+  return pluginCtx().storage.get(favouritesKey(pin), []);
+}
+function writeFavourites(pin, list) {
+  pluginCtx().storage.set(favouritesKey(pin), list);
+  $favouritesRevision.set($favouritesRevision.get() + 1);
+}
+function forgetFavourite(pin, id) {
+  const list = readFavourites(pin);
+  if (list.some((f) => f.id === id)) writeFavourites(pin, list.filter((f) => f.id !== id));
+}
+function keepCreated(pin, voice) {
+  const available = $available.get();
+  if (!available || available.account !== false) return false;
+  const list = readFavourites(pin);
+  if (!list.some((f) => f.id === voice.id)) writeFavourites(pin, [...list, { id: voice.id, title: voice.title }]);
+  return true;
 }
 
 // src/desktop/upload.ts
@@ -353,25 +608,27 @@ async function cloneVoice(files, meta, pin, deps, onProgress) {
 }
 
 // src/desktop/create.tsx
-import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
-var label = { display: "grid", fontSize: 12, gap: 6 };
-function CreateTab({ pin }) {
-  return /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))", padding: "0 24px" }, children: [
-    /* @__PURE__ */ jsx2(DesignCard, { pin }),
-    /* @__PURE__ */ jsx2(CloneCard, { pin })
+import { Fragment as Fragment2, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+var label = { display: "grid", fontSize: 12, gap: 6, minWidth: 0 };
+var panel = { ...card, minWidth: 0, overflowWrap: "anywhere" };
+var DESIGN_TTL_MS = 60 * 6e4;
+function CreateTab(props) {
+  return /* @__PURE__ */ jsxs4("div", { style: { display: props.active ? "grid" : "none", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))", padding: "0 var(--fish-gutter, 24px)" }, children: [
+    /* @__PURE__ */ jsx4(DesignCard, { ...props }),
+    /* @__PURE__ */ jsx4(CloneCard, { ...props })
   ] });
 }
-function CloneCard({ pin }) {
-  const t = usePluginI18n3(PLUGIN_ID);
+function CloneCard({ active, pin }) {
+  const t = usePluginI18n5(PLUGIN_ID);
   const billedNote = useAccountText("cloneBilled", "operatorCloneBilled");
   const client = useQueryClient();
   const input = useRef(null);
-  const [files, setFiles] = useState([]);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [consent, setConsent] = useState(false);
-  const [status, setStatus] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [files, setFiles] = useState2([]);
+  const [title, setTitle] = useState2("");
+  const [description, setDescription] = useState2("");
+  const [consent, setConsent] = useState2(false);
+  const [status, setStatus] = useState2(null);
+  const [busy, setBusy] = useState2(false);
   const pick = (event) => {
     const chosen = Array.from(event.target.files ?? []);
     event.target.value = "";
@@ -384,9 +641,11 @@ function CloneCard({ pin }) {
     setFiles(chosen);
   };
   const inFlight = useRef(false);
+  const owner = currentAgentEpoch();
+  const current = () => currentAgentEpoch() === owner && !ambiguousRoute() && samePin(currentPin(), pin);
   const submit = async () => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return setStatus({ key: "agentChangedNothingSent", args: [] });
+    if (!current()) return setStatus({ key: "agentChangedNothingSent", args: [] });
     inFlight.current = true;
     setBusy(true);
     try {
@@ -397,7 +656,7 @@ function CloneCard({ pin }) {
         { current: currentPin, epoch: currentAgentEpoch, rest: (path, opts) => pluginCtx().rest(path, opts) },
         (n, sent, total) => setStatus({ key: "uploading", args: [n, files.length, Math.round(sent / Math.max(1, total) * 100)] })
       );
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setStatus({ key: keepCreated(pin, voice) ? "operatorCloned" : "cloned", args: [voice.title] });
       notifySavedName(voice);
       setFiles([]);
@@ -407,37 +666,38 @@ function CloneCard({ pin }) {
       void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin), "mine"] });
       void refreshAvailability();
     } catch (error) {
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setStatus(error instanceof AgentChanged ? { key: "agentChanged", args: [] } : errorText(error));
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(false);
+      if (current()) setBusy(false);
     }
   };
+  if (!active) return null;
   const ready = files.length > 0 && title.trim().length > 0 && consent && !busy;
-  return /* @__PURE__ */ jsxs2("section", { style: card, children: [
-    /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
-    /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("cloneBody") }),
-    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
-      /* @__PURE__ */ jsx2("input", { accept: "audio/*,.mp3,.wav,.ogg,.webm,.flac,.m4a,.mp4", hidden: true, multiple: true, onChange: pick, ref: input, type: "file" }),
-      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-        /* @__PURE__ */ jsxs2(Button2, { disabled: busy, onClick: () => input.current?.click(), size: "xs", variant: "secondary", children: [
-          /* @__PURE__ */ jsx2(Codicon2, { name: "cloud-upload" }),
+  return /* @__PURE__ */ jsxs4("section", { style: panel, children: [
+    /* @__PURE__ */ jsx4("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("cloneTitle") }),
+    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("cloneBody") }),
+    /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 10 }, children: [
+      /* @__PURE__ */ jsx4("input", { accept: "audio/*,.mp3,.wav,.ogg,.webm,.flac,.m4a,.mp4", hidden: true, multiple: true, onChange: pick, ref: input, type: "file" }),
+      /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsxs4(Button3, { disabled: busy, onClick: () => input.current?.click(), size: "xs", variant: "secondary", children: [
+          /* @__PURE__ */ jsx4(Codicon2, { name: "cloud-upload" }),
           t("chooseFiles")
         ] }),
-        /* @__PURE__ */ jsx2("span", { style: { ...muted, fontSize: 12 }, children: files.map((file) => file.name).join(", ") })
+        /* @__PURE__ */ jsx4("span", { style: { ...muted, fontSize: 12 }, children: files.map((file) => file.name).join(", ") })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: label, children: [
+      /* @__PURE__ */ jsxs4("label", { style: label, children: [
         t("voiceTitle"),
-        /* @__PURE__ */ jsx2(Input, { disabled: busy, onChange: (e) => setTitle(clamp(e.target.value, LIMITS.title)), value: title })
+        /* @__PURE__ */ jsx4(Input, { disabled: busy, onChange: (e) => setTitle(clamp(e.target.value, LIMITS.title)), value: title })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: label, children: [
+      /* @__PURE__ */ jsxs4("label", { style: label, children: [
         t("descriptionOptional"),
-        /* @__PURE__ */ jsx2(Input, { disabled: busy, onChange: (e) => setDescription(clamp(e.target.value, LIMITS.description)), value: description })
+        /* @__PURE__ */ jsx4(Input, { disabled: busy, onChange: (e) => setDescription(clamp(e.target.value, LIMITS.description)), value: description })
       ] }),
-      /* @__PURE__ */ jsxs2("label", { style: { alignItems: "flex-start", display: "flex", fontSize: 12, gap: 8, lineHeight: 1.4 }, children: [
-        /* @__PURE__ */ jsx2(
-          Checkbox,
+      /* @__PURE__ */ jsxs4("label", { style: { alignItems: "flex-start", display: "flex", fontSize: 12, gap: 8, lineHeight: 1.4 }, children: [
+        /* @__PURE__ */ jsx4(
+          Checkbox2,
           {
             "aria-label": t("consent"),
             checked: consent,
@@ -446,74 +706,104 @@ function CloneCard({ pin }) {
             style: consent ? void 0 : { borderColor: "var(--ui-text-tertiary)" }
           }
         ),
-        /* @__PURE__ */ jsx2("span", { children: t("consent") })
+        /* @__PURE__ */ jsx4("span", { children: t("consent") })
       ] }),
-      /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
-      /* @__PURE__ */ jsxs2("div", { style: { alignItems: "center", display: "flex", gap: 10 }, children: [
-        /* @__PURE__ */ jsx2(Button2, { disabled: !ready, loading: busy, onClick: () => void submit(), children: t("clone") }),
-        status && /* @__PURE__ */ jsx2("span", { role: "status", style: { ...muted, fontSize: 12 }, children: typeof status === "string" ? status : t(status.key, ...status.args) })
+      /* @__PURE__ */ jsx4(BilledNote, { text: billedNote }),
+      /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
+        /* @__PURE__ */ jsx4(Button3, { disabled: !ready, loading: busy, onClick: () => void submit(), children: t("clone") }),
+        status && /* @__PURE__ */ jsx4("span", { role: "status", style: { ...muted, fontSize: 12 }, children: typeof status === "string" ? status : t(status.key, ...status.args) })
       ] })
     ] })
   ] });
 }
-function DesignCard({ pin }) {
-  const t = usePluginI18n3(PLUGIN_ID);
+function DesignCard({ active, pin }) {
+  const t = usePluginI18n5(PLUGIN_ID);
   const billedNote = useAccountText("designBilled", "operatorDesignBilled");
-  const available = useValue2($available);
+  const available = useValue5($available);
   const savedKey = available && available.account === false ? "operatorSaved" : "saved";
   const client = useQueryClient();
-  const playing = useValue2($playing);
-  const [instruction, setInstruction] = useState("");
-  const [candidates, setCandidates] = useState([]);
-  const [names, setNames] = useState({});
-  const [saved, setSaved] = useState({});
-  const [busy, setBusy] = useState(null);
+  const playing = useValue5($playing);
+  const [instruction, setInstruction] = useState2("");
+  const [candidates, setCandidates] = useState2([]);
+  const [names, setNames] = useState2({});
+  const [saved, setSaved] = useState2({});
+  const [expiresAt, setExpiresAt] = useState2(0);
+  const [expired, setExpired] = useState2(false);
+  const [busy, setBusy] = useState2(null);
   const inFlight = useRef(false);
+  const owner = currentAgentEpoch();
+  const current = () => currentAgentEpoch() === owner && !ambiguousRoute() && samePin(currentPin(), pin);
+  const expire = () => {
+    for (const candidate of candidates) if (candidate) stop(`design:${candidate.design_token}`);
+    if (candidates.some((c) => c && !saved[c.design_token])) setExpired(true);
+    setExpiresAt(0);
+    setCandidates([]);
+    setNames({});
+    setSaved({});
+  };
+  useEffect(() => {
+    if (!expiresAt || busy) return;
+    const timer = setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expiresAt, busy, candidates, saved]);
   const design = async () => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return host2.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
     inFlight.current = true;
     setBusy("design");
     stop();
     try {
       const res = await post("/design", { instruction: instruction.trim(), n: 2 }, 18e4);
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setCandidates(res.candidates);
+      setExpiresAt(Date.now() + DESIGN_TTL_MS);
+      setExpired(false);
       setNames({});
       setSaved({});
       void refreshAvailability();
     } catch (error) {
-      if (samePin(currentPin(), pin)) host2.notify({ kind: "error", message: errorText(error) });
+      if (current()) host6.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(null);
+      if (current()) setBusy(null);
     }
   };
   const save = async (candidate) => {
     if (inFlight.current) return;
-    if (!samePin(currentPin(), pin)) return host2.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (!current()) return host6.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (Date.now() >= expiresAt) return expire();
     const title = (names[candidate.design_token] ?? "").trim();
     inFlight.current = true;
     setBusy(candidate.design_token);
     try {
       const res = await post("/design/save", { design_token: candidate.design_token, title }, 12e4);
-      if (!samePin(currentPin(), pin)) return;
+      if (!current()) return;
       setSaved({ ...saved, [candidate.design_token]: res.voice.title });
-      host2.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
+      host6.notify({ kind: "success", message: keepCreated(pin, res.voice) ? pluginCtx().i18n.t("operatorSaved", res.voice.title) : pluginCtx().i18n.t("saved", res.voice.title) });
       notifySavedName({ ...res.voice, saved_name: res.saved_name, saved_name_note: res.saved_name_note });
       void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin), "mine"] });
     } catch (error) {
-      if (samePin(currentPin(), pin)) host2.notify({ kind: "error", message: errorText(error) });
+      if (!current()) return;
+      if (error instanceof ApiError && error.kind === "invalid" && error.message.startsWith("Unknown or expired design")) {
+        stop(`design:${candidate.design_token}`);
+        setExpired(true);
+        setCandidates(candidates.map((c) => c === candidate ? null : c));
+        setNames((currentNames) => {
+          const { [candidate.design_token]: removed, ...rest } = currentNames;
+          return rest;
+        });
+      } else host6.notify({ kind: "error", message: errorText(error) });
     } finally {
       inFlight.current = false;
-      if (samePin(currentPin(), pin)) setBusy(null);
+      if (current()) setBusy(null);
     }
   };
-  return /* @__PURE__ */ jsxs2("section", { style: card, children: [
-    /* @__PURE__ */ jsx2("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
-    /* @__PURE__ */ jsx2("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
-    /* @__PURE__ */ jsxs2("div", { style: { display: "grid", gap: 10 }, children: [
-      /* @__PURE__ */ jsx2(
+  if (!active) return null;
+  return /* @__PURE__ */ jsxs4("section", { style: panel, children: [
+    /* @__PURE__ */ jsx4("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 4px" }, children: t("designTitle") }),
+    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "0 0 12px" }, children: t("designBody") }),
+    /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 10 }, children: [
+      /* @__PURE__ */ jsx4(
         Textarea,
         {
           "aria-label": t("designTitle"),
@@ -524,40 +814,43 @@ function DesignCard({ pin }) {
           value: instruction
         }
       ),
-      /* @__PURE__ */ jsx2(BilledNote, { text: billedNote }),
-      /* @__PURE__ */ jsx2("div", { children: /* @__PURE__ */ jsx2(Button2, { disabled: !instruction.trim() || busy !== null, loading: busy === "design", onClick: () => void design(), children: busy === "design" ? t("designing") : t("design") }) }),
+      /* @__PURE__ */ jsx4(BilledNote, { text: billedNote }),
+      /* @__PURE__ */ jsx4("div", { children: /* @__PURE__ */ jsx4(Button3, { disabled: !instruction.trim() || busy !== null, loading: busy === "design", onClick: () => void design(), children: busy === "design" ? t("designing") : t("design") }) }),
+      expired && /* @__PURE__ */ jsx4("span", { role: "status", style: { ...muted, fontSize: 12 }, children: t("designExpired") }),
       candidates.map((candidate, i) => {
+        if (!candidate) return null;
         const key = `design:${candidate.design_token}`;
-        return /* @__PURE__ */ jsxs2(
+        return /* @__PURE__ */ jsxs4(
           "div",
           {
             style: { alignItems: "center", borderTop: "1px solid var(--ui-stroke-tertiary)", display: "flex", flexWrap: "wrap", gap: 8, paddingTop: 10 },
             children: [
-              /* @__PURE__ */ jsxs2(
-                Button2,
+              /* @__PURE__ */ jsxs4(
+                Button3,
                 {
                   disabled: !candidate.audio,
-                  onClick: () => samePin(currentPin(), pin) && (playing === key ? stop() : candidate.audio && play(key, candidate.audio, candidate.mime)),
+                  onClick: () => current() && (playing === key ? stop() : candidate.audio && play(key, candidate.audio, candidate.mime)),
                   size: "xs",
                   variant: "secondary",
                   children: [
-                    /* @__PURE__ */ jsx2(Codicon2, { name: playing === key ? "debug-stop" : "play" }),
+                    /* @__PURE__ */ jsx4(Codicon2, { name: playing === key ? "debug-stop" : "play" }),
                     t("candidate", i + 1)
                   ]
                 }
               ),
-              saved[candidate.design_token] ? /* @__PURE__ */ jsx2("span", { style: { ...muted, fontSize: 12 }, children: t(savedKey, saved[candidate.design_token]) }) : /* @__PURE__ */ jsxs2(Fragment, { children: [
-                /* @__PURE__ */ jsx2("div", { style: { flex: 1, minWidth: 140 }, children: /* @__PURE__ */ jsx2(
+              saved[candidate.design_token] ? /* @__PURE__ */ jsx4("span", { style: { ...muted, fontSize: 12 }, children: t(savedKey, saved[candidate.design_token]) }) : /* @__PURE__ */ jsxs4(Fragment2, { children: [
+                /* @__PURE__ */ jsx4("div", { style: { flex: 1, minWidth: 140 }, children: /* @__PURE__ */ jsx4(
                   Input,
                   {
                     "aria-label": t("saveAsN", i + 1),
+                    disabled: busy === candidate.design_token,
                     onChange: (e) => setNames({ ...names, [candidate.design_token]: clamp(e.target.value, LIMITS.title) }),
                     placeholder: t("saveAs"),
                     value: names[candidate.design_token] ?? ""
                   }
                 ) }),
-                /* @__PURE__ */ jsx2(
-                  Button2,
+                /* @__PURE__ */ jsx4(
+                  Button3,
                   {
                     disabled: !(names[candidate.design_token] ?? "").trim() || busy !== null,
                     loading: busy === candidate.design_token,
@@ -576,553 +869,30 @@ function DesignCard({ pin }) {
   ] });
 }
 function notifySavedName(voice) {
-  if (voice.saved_name) host2.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
-  else if (voice.saved_name_note) host2.notify({ kind: "warning", message: voice.saved_name_note });
-}
-
-// src/desktop/page.tsx
-import { Fragment as Fragment2, jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
-var pad = "0 24px";
-function readFor(pin, path) {
-  const changed = () => new ApiError("agent_changed", pluginCtx().i18n.t("agentChangedNothingSent"));
-  if (!samePin(currentPin(), pin)) return Promise.reject(changed());
-  return call(path).then((res) => {
-    if (!samePin(currentPin(), pin)) throw changed();
-    return res;
-  });
-}
-var renews = (plan) => plan.cancel_at_period_end === false && ["active", "trialing"].includes(plan.subscription_status ?? "");
-function VoicesPage() {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const available = useValue3($available);
-  const availableError = useValue3($availableError);
-  const profile = useValue3(host3.state.profile);
-  const connectionId = useValue3(host3.state.connectionId);
-  const pin = { connectionId, profile };
-  if (available === false) {
-    return /* @__PURE__ */ jsx3(Frame, { profile, children: /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, maxWidth: 560, padding: pad }, children: t("notSetUp", profile) }) });
-  }
-  if (available === null) {
-    return /* @__PURE__ */ jsx3(Frame, { profile, children: availableError ? /* @__PURE__ */ jsx3("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx3(ErrorState2, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx3(Button3, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) }) : /* @__PURE__ */ jsx3(Rows, {}) });
-  }
-  if (!available.key) {
-    return /* @__PURE__ */ jsx3(Frame, { profile, children: /* @__PURE__ */ jsx3(Onboarding, { profile, operator: available.account === false, freeModel: available.free_model }) });
-  }
-  return /* @__PURE__ */ jsx3(Body, { pin }, agentKey(pin));
-}
-function Frame({ children, profile, tabs }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 }, children: [
-    /* @__PURE__ */ jsxs3("header", { style: { alignItems: "center", display: "flex", gap: 10, padding: "20px 24px 12px" }, children: [
-      /* @__PURE__ */ jsx3(Codicon3, { name: "unmute", size: 18 }),
-      /* @__PURE__ */ jsx3("h1", { style: { fontSize: 18, fontWeight: 600, margin: 0 }, children: t("title") }),
-      /* @__PURE__ */ jsx3(Badge, { variant: "muted", children: t("poweredBy") }),
-      /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("forAgent", profile) }),
-      /* @__PURE__ */ jsx3("div", { style: { flex: 1 } }),
-      tabs
-    ] }),
-    /* @__PURE__ */ jsx3("div", { style: { flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: 24 }, children })
-  ] });
-}
-function Onboarding({ profile, operator, freeModel }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const open = (url) => void pluginCtx().os.openExternal(url);
-  return /* @__PURE__ */ jsx3("div", { style: { padding: pad }, children: /* @__PURE__ */ jsxs3("div", { style: { ...card, maxWidth: 560 }, children: [
-    /* @__PURE__ */ jsx3("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 6px" }, children: operator ? t("operatorOnboardTitle") : t("onboardTitle") }),
-    /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: "0 0 12px" }, children: operator ? t("operatorOnboardBody") : /* @__PURE__ */ jsxs3(Fragment2, { children: [
-      t("onboardBody", profile),
-      freeModel !== "ended" && /* @__PURE__ */ jsxs3(Fragment2, { children: [
-        " ",
-        t("onboardFreeModel")
-      ] })
-    ] }) }),
-    !operator && /* @__PURE__ */ jsxs3("ol", { style: { fontSize: 13, lineHeight: 1.8, listStyle: "decimal", margin: "0 0 14px", paddingInlineStart: 20 }, children: [
-      /* @__PURE__ */ jsx3("li", { children: t("onboardStep1") }),
-      /* @__PURE__ */ jsx3("li", { children: t("onboardStep2") })
-    ] }),
-    /* @__PURE__ */ jsxs3("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-      !operator && /* @__PURE__ */ jsxs3(Fragment2, { children: [
-        /* @__PURE__ */ jsx3(Button3, { onClick: () => host3.navigate(keySettingsPath(profile)), children: t("enterKey") }),
-        /* @__PURE__ */ jsx3(Button3, { onClick: () => open(LINKS.keys), variant: "secondary", children: t("getKey") })
-      ] }),
-      /* @__PURE__ */ jsx3(Button3, { onClick: () => void refreshAvailability(), variant: "ghost", children: t("checkAgain") })
-    ] })
-  ] }) });
-}
-function Body({ pin }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const selected = useValue3($tab);
-  const available = useValue3($available);
-  const operator = available && available.account === false;
-  const hidden = operator && (selected === "account" || selected === "mine");
-  const tab = hidden ? "library" : selected;
-  useEffect(() => {
-    if (hidden) $tab.set("library");
-  }, [hidden]);
-  const tabs = /* @__PURE__ */ jsx3(
-    SegmentedControl,
-    {
-      onChange: (id) => $tab.set(id),
-      options: ["library", "mine", "create", "account"].filter((id) => !operator || id !== "account" && id !== "mine").map((id) => ({ id, label: t(`tabs.${id}`) })),
-      value: tab
-    }
-  );
-  useEffect(() => () => releasePlayback(), []);
-  return /* @__PURE__ */ jsxs3(Frame, { profile: pin.profile, tabs, children: [
-    tab === "library" && /* @__PURE__ */ jsx3(Library, { pin }),
-    tab === "mine" && /* @__PURE__ */ jsx3(MyVoices, { pin }),
-    tab === "create" && /* @__PURE__ */ jsx3(CreateTab, { pin }),
-    tab === "account" && /* @__PURE__ */ jsx3(AccountTab, { pin })
-  ] });
-}
-function useDebounced(value, ms) {
-  const [settled, setSettled] = useState2(value);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettled(value), ms);
-    return () => clearTimeout(timer);
-  }, [value, ms]);
-  return settled;
-}
-function useFavourites(pin) {
-  useValue3($favouritesRevision);
-  const list = readFavourites(pin);
-  const toggle = (voice) => {
-    const current = readFavourites(pin);
-    writeFavourites(
-      pin,
-      current.some((f) => f.id === voice.id) ? current.filter((f) => f.id !== voice.id) : [...current, { author: voice.author, id: voice.id, languages: voice.languages, title: voice.title }]
-    );
-  };
-  return { has: (id) => list.some((f) => f.id === id), list, toggle };
-}
-function Library({ pin }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const billedNote = useAccountText("billedNote", "operatorBilledNote");
-  const [text, setText] = useState2("");
-  const [language, setLanguage] = useState2("any");
-  const [page, setPage] = useState2(1);
-  const [favouritesOnly, setFavouritesOnly] = useState2(false);
-  const q = useDebounced(text.trim(), 350);
-  const favourites = useFavourites(pin);
-  useEffect(() => setPage(1), [q, language]);
-  const voices = useQuery({
-    enabled: !favouritesOnly,
-    queryFn: () => readFor(pin, query("/voices", { language: language === "any" ? void 0 : language, page, q })),
-    queryKey: ["fish-audio", agentKey(pin), "voices", q, language, page],
-    retry: false,
-    staleTime: 6e4
-  });
-  const list = favouritesOnly ? favourites.list : voices.data?.items;
-  const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total);
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 12, padding: pad }, children: [
-    /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
-      /* @__PURE__ */ jsx3("div", { style: { width: 280 }, children: /* @__PURE__ */ jsx3(SearchField, { "aria-label": t("search"), onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
-      /* @__PURE__ */ jsx3("div", { style: { width: 160 }, children: /* @__PURE__ */ jsxs3(Select, { onValueChange: setLanguage, value: language, children: [
-        /* @__PURE__ */ jsx3(SelectTrigger, { "aria-label": t("language"), children: /* @__PURE__ */ jsx3(SelectValue, {}) }),
-        /* @__PURE__ */ jsxs3(SelectContent, { children: [
-          /* @__PURE__ */ jsx3(SelectItem, { value: "any", children: t("anyLanguage") }),
-          LANGUAGES.map((code) => /* @__PURE__ */ jsx3(SelectItem, { value: code, children: t(`languages.${code}`) }, code))
-        ] })
-      ] }) }),
-      /* @__PURE__ */ jsxs3(Button3, { "aria-pressed": favouritesOnly, onClick: () => setFavouritesOnly(!favouritesOnly), size: "xs", variant: favouritesOnly ? "secondary" : "ghost", children: [
-        /* @__PURE__ */ jsx3(Codicon3, { name: favouritesOnly ? "star-full" : "star-empty" }),
-        t("favouritesOnly")
-      ] })
-    ] }),
-    /* @__PURE__ */ jsx3(PreviewTextField, { pin }),
-    /* @__PURE__ */ jsx3(BilledNote, { text: billedNote }),
-    !favouritesOnly && voices.error ? /* @__PURE__ */ jsx3(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !list ? /* @__PURE__ */ jsx3(Rows, {}) : list.length === 0 ? favouritesOnly ? /* @__PURE__ */ jsx3(EmptyState, { description: t("noFavouritesHint"), title: t("noFavourites") }) : /* @__PURE__ */ jsx3(EmptyState, { title: t("noVoices") }) : /* @__PURE__ */ jsx3(VoiceList, { favourites, pin, voices: list }),
-    !favouritesOnly && /* @__PURE__ */ jsx3(Pager, { more, page, setPage })
-  ] });
-}
-function PreviewTextField({ pin }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const text = useValue3($previewText)[agentKey(pin)] ?? "";
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 4, maxWidth: 560 }, children: [
-    /* @__PURE__ */ jsx3(
-      Input2,
-      {
-        "aria-label": t("previewText"),
-        onChange: (e) => $previewText.set({ ...$previewText.get(), [agentKey(pin)]: clamp(e.target.value, LIMITS.previewText) }),
-        placeholder: t("previewTextPlaceholder"),
-        value: text
-      }
-    ),
-    /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("previewTextHint", LIMITS.previewText) })
-  ] });
-}
-var PAGE_SIZE = 20;
-var LAST_PAGE = 50;
-var hasMore = (items, page, total) => {
-  if (typeof total === "number" && Number.isFinite(total) || typeof total === "string" && /^\d+$/.test(total)) {
-    return page * PAGE_SIZE < Number(total) && page < LAST_PAGE;
-  }
-  return (items ?? 0) >= PAGE_SIZE && page < LAST_PAGE;
-};
-function Pager({ page, more, setPage }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  if (page <= 1 && !more) return null;
-  return /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", gap: 8, justifyContent: "flex-end" }, children: [
-    /* @__PURE__ */ jsx3(Button3, { disabled: page <= 1, onClick: () => setPage(page - 1), size: "xs", variant: "ghost", children: t("prev") }),
-    /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("pageOf", page) }),
-    /* @__PURE__ */ jsx3(Button3, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
-  ] });
-}
-var inFlightPreviews = /* @__PURE__ */ new Set();
-var $previewText = atom4({});
-var previewTextFor = (pin) => ($previewText.get()[agentKey(pin)] ?? "").trim();
-var previewBase = (pin, voiceId) => `preview:${agentKey(pin)}:${voiceId}`;
-var playingFor = (playing, base) => playing === base || !!playing?.startsWith(`${base}:`);
-var $usePending = atom4({});
-async function previewVoice(pin, voiceId) {
-  if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
-  const text = previewTextFor(pin);
-  const base = previewBase(pin, voiceId);
-  const key = `${base}${text ? `:${text}` : ""}`;
-  if (playingFor($playing.get(), base)) return stop();
-  const cached = cachedPreview(key);
-  if (cached) return play(key, cached.audio, cached.mime);
-  if (inFlightPreviews.has(base)) return;
-  inFlightPreviews.add(base);
-  const epoch2 = playbackEpoch();
-  try {
-    const res = await post("/preview", text ? { voice: voiceId, text } : { voice: voiceId });
-    if (!samePin(currentPin(), pin)) return;
-    rememberPreview(key, res);
-    if (playbackEpoch() === epoch2) play(key, res.audio, res.mime);
-    void refreshAvailability();
-  } finally {
-    inFlightPreviews.delete(base);
-  }
-}
-function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const billedNote = useAccountText("billedNote", "operatorBilledNote");
-  const playing = useValue3($playing);
-  const [busy, setBusy] = useState2(null);
-  const [used, setUsed] = useState2(null);
-  const pendingUse = useValue3($usePending)[agentKey(pin)];
-  const run = async (id, action) => {
-    if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
-    setBusy(id);
-    try {
-      await action();
-    } catch (error) {
-      if (samePin(currentPin(), pin)) host3.notify({ kind: "error", message: errorText(error) });
-    } finally {
-      if (samePin(currentPin(), pin)) setBusy(null);
-    }
-  };
-  const use = async (voice) => {
-    const agent = agentKey(pin);
-    if ($usePending.get()[agent]) return;
-    $usePending.set({ ...$usePending.get(), [agent]: voice.id });
-    try {
-      await run(`use:${voice.id}`, async () => {
-        const res = await post("/use", { voice: voice.id });
-        if (!samePin(currentPin(), pin)) return;
-        setUsed(voice.id);
-        const i18n = pluginCtx().i18n;
-        const note = res.provider ? ` ${i18n.t(res.operator_pinned ? "useProviderByOperator" : "useOtherProvider", res.provider)}` : res.provider === void 0 && res.message && res.message !== "Saved." ? ` ${res.message.replace(/^Saved\.\s*/, "")}` : "";
-        host3.notify({ kind: "success", message: i18n.t("usedVoice", voice.title, pin.profile) + note });
-      });
-    } finally {
-      const { [agent]: mine, ...rest } = $usePending.get();
-      if (mine === voice.id) $usePending.set(rest);
-    }
-  };
-  return /* @__PURE__ */ jsx3("div", { style: { border: "1px solid var(--ui-stroke-tertiary)", borderRadius: 6 }, children: voices.map((voice, i) => {
-    const isPlaying = playingFor(playing, previewBase(pin, voice.id));
-    const parts = [voice.author, (voice.languages ?? []).join(", "), voice.task_count ? t("uses", voice.task_count) : "", voice.description].filter(Boolean).map((part, j, all) => /* @__PURE__ */ jsxs3("span", { children: [
-      j ? j === all.length - 1 && voice.description ? " \u2014 " : " \xB7 " : "",
-      /* @__PURE__ */ jsx3("bdi", { children: part })
-    ] }, j));
-    return /* @__PURE__ */ jsxs3(
-      "div",
-      {
-        style: {
-          alignItems: "center",
-          borderTop: i ? "1px solid var(--ui-stroke-tertiary)" : 0,
-          display: "grid",
-          gap: 12,
-          gridTemplateColumns: "36px minmax(0, 1fr) auto",
-          padding: "10px 12px"
-        },
-        children: [
-          /* @__PURE__ */ jsx3(Avatar, { title: voice.title }),
-          /* @__PURE__ */ jsxs3("div", { style: { minWidth: 0 }, children: [
-            /* @__PURE__ */ jsx3("div", { style: { fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsx3("bdi", { children: voice.title }) }),
-            /* @__PURE__ */ jsx3("div", { style: { ...muted, fontSize: 12, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: parts })
-          ] }),
-          /* @__PURE__ */ jsxs3("div", { style: { alignItems: "center", display: "flex", gap: 6 }, children: [
-            /* @__PURE__ */ jsxs3(
-              Button3,
-              {
-                "aria-label": t(isPlaying ? "stopVoice" : "previewVoice", voice.title),
-                loading: busy === `play:${voice.id}`,
-                onClick: () => void run(`play:${voice.id}`, () => previewVoice(pin, voice.id)),
-                size: "xs",
-                title: billedNote,
-                variant: "secondary",
-                children: [
-                  /* @__PURE__ */ jsx3(Codicon3, { name: isPlaying ? "debug-stop" : "play" }),
-                  isPlaying ? t("stop") : t("preview")
-                ]
-              }
-            ),
-            /* @__PURE__ */ jsx3(
-              Button3,
-              {
-                disabled: used === voice.id || pendingUse !== void 0 && pendingUse !== voice.id,
-                loading: pendingUse === voice.id,
-                onClick: () => void use(voice),
-                size: "xs",
-                variant: used === voice.id ? "ghost" : "default",
-                children: used === voice.id ? t("inUse") : t("use")
-              }
-            ),
-            favourites && /* @__PURE__ */ jsx3(
-              Button3,
-              {
-                "aria-label": t(favourites.has(voice.id) ? "unfavouriteVoice" : "favouriteVoice", voice.title),
-                onClick: () => favourites.toggle(voice),
-                size: "icon-xs",
-                style: { color: favourites.has(voice.id) ? "var(--ui-orange)" : void 0 },
-                variant: "ghost",
-                children: /* @__PURE__ */ jsx3(Codicon3, { name: favourites.has(voice.id) ? "star-full" : "star-empty" })
-              }
-            ),
-            onEdit && /* @__PURE__ */ jsx3(Button3, { "aria-label": t("editVoice", voice.title), onClick: () => onEdit(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx3(Codicon3, { name: "edit" }) }),
-            onDelete && /* @__PURE__ */ jsx3(Button3, { "aria-label": t("deleteVoice", voice.title), onClick: () => onDelete(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx3(Codicon3, { name: "trash" }) })
-          ] })
-        ]
-      },
-      voice.id
-    );
-  }) });
-}
-function Avatar({ title }) {
-  const hue = [...title].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 360;
-  return /* @__PURE__ */ jsx3(
-    "div",
-    {
-      "aria-hidden": true,
-      style: {
-        alignItems: "center",
-        background: `hsl(${hue} 55% 45% / 0.18)`,
-        borderRadius: "50%",
-        color: `hsl(${hue} 60% 55%)`,
-        display: "flex",
-        fontSize: 14,
-        fontWeight: 600,
-        height: 36,
-        justifyContent: "center",
-        width: 36
-      },
-      children: (title.trim()[0] ?? "?").toUpperCase()
-    }
-  );
-}
-function MyVoices({ pin }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const billedNote = useAccountText("billedNote", "operatorBilledNote");
-  const client = useQueryClient2();
-  const [page, setPage] = useState2(1);
-  const queryKey = ["fish-audio", agentKey(pin), "mine"];
-  const voices = useQuery({
-    queryFn: () => readFor(pin, query("/voices", { page, self: "true" })),
-    queryKey: [...queryKey, page],
-    retry: false,
-    staleTime: 3e4
-  });
-  const [target, setTarget] = useState2(null);
-  const [editing, setEditing] = useState2(null);
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 12, padding: pad }, children: [
-    /* @__PURE__ */ jsx3(PreviewTextField, { pin }),
-    /* @__PURE__ */ jsx3(BilledNote, { text: billedNote }),
-    voices.error ? /* @__PURE__ */ jsx3(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !voices.data ? /* @__PURE__ */ jsx3(Rows, { n: 3 }) : voices.data.items.length === 0 ? /* @__PURE__ */ jsx3(EmptyState, { description: t("mineEmptyHint"), title: t("mineEmpty") }) : /* @__PURE__ */ jsx3(VoiceList, { onDelete: setTarget, onEdit: setEditing, pin, voices: voices.data.items }),
-    /* @__PURE__ */ jsx3(Pager, { more: hasMore(voices.data?.items.length, page, voices.data?.total), page, setPage }),
-    /* @__PURE__ */ jsx3(DeleteDialog, { pin, onClose: () => setTarget(null), onDeleted: () => void client.invalidateQueries({ queryKey }), voice: target }),
-    editing && /* @__PURE__ */ jsx3(EditDialog, { pin, voice: editing, onClose: () => setEditing(null), onUpdated: () => void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin)] }) }, editing.id)
-  ] });
-}
-function EditDialog({ pin, voice, onClose, onUpdated }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const [original, setOriginal] = useState2(voice);
-  const [title, setTitle] = useState2(voice.title ?? "");
-  const [description, setDescription] = useState2("");
-  const [loading, setLoading] = useState2(true);
-  const [loaded, setLoaded] = useState2(false);
-  const [busy, setBusy] = useState2(false);
-  const [error, setError] = useState2(null);
-  const [loadError, setLoadError] = useState2(null);
-  useEffect(() => {
-    let active = true;
-    void readFor(pin, `/voices/${encodeURIComponent(voice.id)}`).then((res) => {
-      if (!active) return;
-      setOriginal(res.voice);
-      setTitle(res.voice.title ?? "");
-      setDescription(res.voice.description ?? "");
-      setLoaded(true);
-    }).catch((error2) => {
-      if (active) setLoadError(error2);
-    }).finally(() => {
-      if (active) setLoading(false);
-    });
-    return () => {
-      active = false;
-    };
-  }, [pin.connectionId, pin.profile, voice.id]);
-  const fields = {
-    ...title.trim() !== (original.title ?? "").trim() ? { title: title.trim() } : {},
-    ...loaded && description !== (original.description ?? "") ? { description } : {}
-  };
-  const tooLong = "description" in fields && [...description].length > LIMITS.description;
-  const disabled = loading || busy || !title.trim() || tooLong || !Object.keys(fields).length;
-  const save = async () => {
-    if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
-    if (disabled) return;
-    setBusy(true);
-    try {
-      const result = await patchVoice(pin, voice.id, fields);
-      const updatedTitle = result.title ?? original.title;
-      const favourites = readFavourites(pin);
-      if (favourites.some((f) => f.id === voice.id)) writeFavourites(pin, favourites.map((f) => f.id === voice.id ? { ...f, title: updatedTitle } : f));
-      onUpdated();
-      if (!samePin(currentPin(), pin)) return;
-      host3.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
-      onClose();
-    } catch (error2) {
-      if (samePin(currentPin(), pin)) setError(error2);
-    } finally {
-      if (samePin(currentPin(), pin)) setBusy(false);
-    }
-  };
-  return /* @__PURE__ */ jsx3(Dialog, { open: true, onOpenChange: (open) => !open && !busy && onClose(), children: /* @__PURE__ */ jsxs3(DialogContent, { children: [
-    /* @__PURE__ */ jsx3(DialogHeader, { children: /* @__PURE__ */ jsx3(DialogTitle, { children: /* @__PURE__ */ jsx3("bdi", { children: t("editTitle", voice.title) }) }) }),
-    loading && /* @__PURE__ */ jsx3(Rows, { n: 1 }),
-    loadError !== null && /* @__PURE__ */ jsx3("p", { role: "alert", children: errorText(loadError) }),
-    error !== null && /* @__PURE__ */ jsx3("p", { role: "alert", children: errorText(error) }),
-    /* @__PURE__ */ jsxs3("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
-      t("voiceTitle"),
-      /* @__PURE__ */ jsx3(Input2, { required: true, disabled: loading || busy, value: title, onChange: (e) => {
-        setError(null);
-        setTitle(clamp(e.target.value, LIMITS.title));
-      } })
-    ] }),
-    /* @__PURE__ */ jsxs3("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
-      t("descriptionOptional"),
-      /* @__PURE__ */ jsx3(Textarea2, { disabled: !loaded || busy, value: description, onChange: (e) => {
-        setError(null);
-        setDescription(e.target.value);
-      } })
-    ] }),
-    tooLong && /* @__PURE__ */ jsx3("p", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, margin: 0 }, children: t("descriptionTooLong", LIMITS.description) }),
-    /* @__PURE__ */ jsxs3(DialogFooter, { children: [
-      /* @__PURE__ */ jsx3(Button3, { disabled: busy, onClick: onClose, variant: "ghost", children: t("cancel") }),
-      /* @__PURE__ */ jsx3(Button3, { disabled, loading: busy, onClick: () => void save(), children: t("save") })
-    ] })
-  ] }) });
-}
-function DeleteDialog({ pin, voice, onClose, onDeleted }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const [typed, setTyped] = useState2("");
-  const [busy, setBusy] = useState2(false);
-  useEffect(() => setTyped(""), [voice]);
-  const confirm = async () => {
-    if (!voice) return;
-    if (!samePin(currentPin(), pin)) return host3.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
-    setBusy(true);
-    try {
-      await call(`/voices/${encodeURIComponent(voice.id)}`, { method: "DELETE", timeoutMs: 6e4 });
-      forgetFavourite(pin, voice.id);
-      if (!samePin(currentPin(), pin)) return;
-      host3.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
-      onDeleted();
-      onClose();
-    } catch (error) {
-      if (samePin(currentPin(), pin)) host3.notify({ kind: "error", message: errorText(error) });
-    } finally {
-      if (samePin(currentPin(), pin)) setBusy(false);
-    }
-  };
-  return /* @__PURE__ */ jsx3(Dialog, { onOpenChange: (open) => !open && onClose(), open: voice !== null, children: /* @__PURE__ */ jsxs3(DialogContent, { children: [
-    /* @__PURE__ */ jsx3(DialogHeader, { children: /* @__PURE__ */ jsx3(DialogTitle, { children: voice ? t("deleteTitle", voice.title) : "" }) }),
-    /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0 }, children: t("deleteBody") }),
-    /* @__PURE__ */ jsxs3("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
-      voice ? t("deleteConfirmLabel", voice.title) : "",
-      /* @__PURE__ */ jsx3(Input2, { "aria-label": voice ? t("deleteConfirmLabel", voice.title) : "", onChange: (e) => setTyped(e.target.value), value: typed })
-    ] }),
-    /* @__PURE__ */ jsxs3(DialogFooter, { children: [
-      /* @__PURE__ */ jsx3(Button3, { onClick: onClose, variant: "ghost", children: t("cancel") }),
-      /* @__PURE__ */ jsx3(Button3, { disabled: !voice || typed !== voice.title, loading: busy, onClick: () => void confirm(), variant: "destructive", children: t("delete") })
-    ] })
-  ] }) });
-}
-function AccountTab({ pin }) {
-  const t = usePluginI18n4(PLUGIN_ID);
-  const account = useQuery({
-    queryFn: () => readFor(pin, "/account"),
-    queryKey: ["fish-audio", agentKey(pin), "account"],
-    retry: false,
-    staleTime: 3e4
-  });
-  useEffect(() => {
-    if (account.data && samePin(currentPin(), pin)) $account.set(account.data);
-  }, [account.data]);
-  const open = (url) => void pluginCtx().os.openExternal(url);
-  if (account.error) return /* @__PURE__ */ jsx3("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx3(LoadError, { error: account.error, onRetry: () => void account.refetch() }) });
-  const data = account.data;
-  if (!data) return /* @__PURE__ */ jsx3(Rows, { n: 2 });
-  const plan = data.package;
-  return /* @__PURE__ */ jsxs3("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", maxWidth: 820, padding: pad }, children: [
-    /* @__PURE__ */ jsxs3("div", { style: card, children: [
-      /* @__PURE__ */ jsx3("div", { style: { ...muted, fontSize: 12 }, children: t("apiCredit") }),
-      /* @__PURE__ */ jsx3("div", { style: { color: data.low ? "var(--ui-orange)" : void 0, fontSize: 28, fontVariantNumeric: "tabular-nums", fontWeight: 600, margin: "4px 0 8px" }, children: t("usd", data.credit) }),
-      data.low && /* @__PURE__ */ jsx3("p", { style: { color: "var(--ui-orange)", fontSize: 12, margin: "0 0 8px" }, children: t("lowCredit") }),
-      /* @__PURE__ */ jsxs3("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
-        /* @__PURE__ */ jsx3("div", { children: t("topUpsLine", data.cumulative_top_up) }),
-        data.has_free_credit && /* @__PURE__ */ jsx3("div", { children: t("freeCredit") })
-      ] }),
-      /* @__PURE__ */ jsxs3("div", { style: { display: "flex", gap: 8, marginTop: 12 }, children: [
-        /* @__PURE__ */ jsx3(Button3, { onClick: () => open(data.links.top_up), children: t("topUp") }),
-        /* @__PURE__ */ jsx3(Button3, { onClick: () => open(data.links.keys), variant: "ghost", children: t("apiKeys") })
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxs3("div", { style: card, children: [
-      /* @__PURE__ */ jsx3("div", { style: { ...muted, fontSize: 12 }, children: t("plan") }),
-      /* @__PURE__ */ jsx3("div", { style: { fontSize: 20, fontWeight: 600, margin: "4px 0 8px", textTransform: !data.package_unavailable && plan?.type ? "capitalize" : "none" }, children: data.package_unavailable ? t("planUnavailable") : plan?.type ?? t("noPlan") }),
-      plan && /* @__PURE__ */ jsxs3("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
-        typeof plan.total === "number" && /* @__PURE__ */ jsx3("div", { children: t("planBalance", Number(plan.balance ?? 0), plan.total) }),
-        plan.finished_at && /* @__PURE__ */ jsx3("div", { children: t(renews(plan) ? "renews" : "periodEnds", String(plan.finished_at).slice(0, 10)) })
-      ] }),
-      /* @__PURE__ */ jsx3("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5 }, children: t("creditsSeparate") }),
-      /* @__PURE__ */ jsx3(Button3, { onClick: () => open(data.links.plans), variant: "secondary", children: t("plans") })
-    ] })
-  ] });
+  if (voice.saved_name) host6.notify({ kind: "info", message: pluginCtx().i18n.t("savedNameAdded", voice.saved_name, voice.title) });
+  else if (voice.saved_name_note) host6.notify({ kind: "warning", message: voice.saved_name_note });
 }
 
 // src/desktop/settings-page.tsx
 import {
   Button as Button4,
-  Codicon as Codicon4,
-  ErrorState as ErrorState3,
-  host as host4,
-  Input as Input3,
+  Codicon as Codicon3,
+  ErrorState as ErrorState2,
+  host as host7,
+  Input as Input2,
   ListRow,
-  Select as Select2,
-  SelectContent as SelectContent2,
-  SelectItem as SelectItem2,
-  SelectTrigger as SelectTrigger2,
-  SelectValue as SelectValue2,
-  useQuery as useQuery2,
-  usePluginI18n as usePluginI18n5,
-  useValue as useValue4
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  useQuery,
+  usePluginI18n as usePluginI18n6,
+  useValue as useValue6
 } from "@hermes/plugin-sdk";
 import { useEffect as useEffect2, useRef as useRef2, useState as useState3 } from "react";
-import { Fragment as Fragment3, jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
+import { Fragment as Fragment3, jsx as jsx5, jsxs as jsxs5 } from "react/jsx-runtime";
 var SETTINGS_VERSION = "1.4.0";
-var PLUGINS_PATH = "/capabilities?tab=plugins&plugin=fish-audio";
 var DEFAULT_MODEL = "__fish_default__";
 var HEX32 = /^[0-9a-f]{32}$/;
 var NAME = /^\p{L}[\p{L}\p{M}\p{N}_-]{0,31}$/u;
@@ -1136,53 +906,58 @@ var CONTROL_HEIGHT = 32;
 var control = { boxSizing: "border-box", height: CONTROL_HEIGHT, width: "100%" };
 var TITLE_FETCHES = 50;
 function VoiceTitle({ pin, id, known, fetch = true }) {
-  const voice = useQuery2({
+  const voice = useQuery({
     enabled: fetch && !known,
     queryFn: () => readFor(pin, `/voices/${encodeURIComponent(id)}`),
     queryKey: ["fish-audio", agentKey(pin), "voice", id],
     retry: false,
     staleTime: 3e5
   });
-  return /* @__PURE__ */ jsx4("bdi", { children: known || voice.data?.voice?.title || shortId(id) });
+  return /* @__PURE__ */ jsx5("bdi", { children: known || voice.data?.voice?.title || shortId(id) });
 }
-function SettingsPage() {
-  const t = usePluginI18n5(PLUGIN_ID);
-  const available = useValue4($available);
-  const availableError = useValue4($availableError);
-  const profile = useValue4(host4.state.profile);
-  const connectionId = useValue4(host4.state.connectionId);
-  const pin = { connectionId, profile };
+function SettingsPage({ embedded = false }) {
+  const t = usePluginI18n6(PLUGIN_ID);
+  const available = useValue6($available);
+  const availableError = useValue6($availableError);
+  const pin = useAgentPin();
+  const { profile } = pin;
+  if (ambiguousRoute()) return /* @__PURE__ */ jsx5("p", { children: t("switchAgent") });
   let body;
   if (available === false) {
-    body = /* @__PURE__ */ jsx4(Notice, { text: t("notSetUp", profile), children: /* @__PURE__ */ jsx4(Button4, { onClick: () => host4.navigate(PLUGINS_PATH), size: "xs", variant: "secondary", children: t("openPlugins") }) });
+    body = /* @__PURE__ */ jsxs5(Notice, { text: t("checkPlugin"), children: [
+      /* @__PURE__ */ jsx5(Button4, { onClick: () => openSettings(pin, "plugins"), size: "xs", variant: "secondary", children: t("openPlugins") }),
+      /* @__PURE__ */ jsx5(Button4, { onClick: () => void refreshAvailability(), size: "xs", variant: "ghost", children: t("checkAgain") })
+    ] });
   } else if (available === null) {
-    body = availableError ? /* @__PURE__ */ jsx4(ErrorState3, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx4(Button4, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) : /* @__PURE__ */ jsx4(Rows, { n: 3 });
+    body = availableError ? /* @__PURE__ */ jsx5(ErrorState2, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx5(Button4, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) : /* @__PURE__ */ jsx5(Rows, { n: 3 });
   } else if (!gatewayAtLeast(SETTINGS_VERSION)) {
-    body = /* @__PURE__ */ jsx4(Notice, { text: t("settings.restart"), children: /* @__PURE__ */ jsx4(Button4, { onClick: () => host4.navigate(PAGE_PATH), size: "xs", variant: "secondary", children: t("settings.voicesPage") }) });
+    body = /* @__PURE__ */ jsx5(Notice, { text: t("settings.restart"), children: /* @__PURE__ */ jsx5(Button4, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }) });
   } else if (!available.key) {
-    body = /* @__PURE__ */ jsx4(Onboarding, { operator: available.account === false, profile, freeModel: available.free_model });
+    body = /* @__PURE__ */ jsx5(Onboarding, { operator: available.account === false, profile, freeModel: available.free_model });
   } else {
-    body = /* @__PURE__ */ jsx4(Sections, { operator: available.account === false, pin }, agentKey(pin));
+    body = /* @__PURE__ */ jsx5(Sections, { operator: available.account === false, pin }, agentKey(pin) + ":" + currentAgentEpoch());
   }
-  return /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 8 }, children: [
-    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, margin: 0 }, children: t("forAgent", profile) }),
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 8 }, children: [
+    !embedded && /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, margin: 0 }, children: t("forAgent", profile) }),
     body
   ] });
 }
 function Notice({ text, children }) {
-  return /* @__PURE__ */ jsxs4("div", { style: { display: "grid", gap: 10, justifyItems: "start" }, children: [
-    /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0, maxWidth: 560 }, children: text }),
+  return /* @__PURE__ */ jsxs5("div", { style: { display: "grid", gap: 10, justifyItems: "start" }, children: [
+    /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0, maxWidth: 560 }, children: text }),
     children
   ] });
 }
 function Section({ title, children }) {
-  return /* @__PURE__ */ jsxs4("section", { style: { marginTop: 12 }, children: [
-    /* @__PURE__ */ jsx4("h3", { style: { color: "var(--ui-text-secondary)", fontSize: 12, fontWeight: 600, margin: 0 }, children: title }),
+  return /* @__PURE__ */ jsxs5("section", { style: { marginTop: 12 }, children: [
+    /* @__PURE__ */ jsx5("h3", { style: { color: "var(--ui-text-secondary)", fontSize: 12, fontWeight: 600, margin: 0 }, children: title }),
     children
   ] });
 }
 function Sections({ pin, operator }) {
-  const t = usePluginI18n5(PLUGIN_ID);
+  const t = usePluginI18n6(PLUGIN_ID);
+  const available = useValue6($available);
+  const setup = available ? available.setup : void 0;
   const [state, setState] = useState3(null);
   const [error, setError] = useState3(null);
   const [busy, setBusy] = useState3(null);
@@ -1192,7 +967,7 @@ function Sections({ pin, operator }) {
   const speedDirty = useRef2(false);
   const [badName, setBadName] = useState3(false);
   const generation = useRef2(0);
-  useValue4($favouritesRevision);
+  useValue6($favouritesRevision);
   const favourites = readFavourites(pin);
   const load = () => {
     const mine = ++generation.current;
@@ -1213,37 +988,47 @@ function Sections({ pin, operator }) {
     load();
     return () => void generation.current++;
   }, []);
-  const current = state?.voice ?? null;
+  const current = state?.voice ?? setup?.voice ?? null;
   const favouriteTitle = (id) => favourites.find((f) => f.id === id)?.title;
   const write = async (id, send, apply) => {
     const i18n = pluginCtx().i18n;
-    if (!samePin(currentPin(), pin)) return host4.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
+    if (!samePin(currentPin(), pin)) return host7.notify({ kind: "error", message: i18n.t("agentChangedNothingSent") });
     const epoch2 = currentAgentEpoch();
     const mine = ++generation.current;
     setBusy(id);
     try {
       const res = await send();
       if (!samePin(currentPin(), pin) || epoch2 !== currentAgentEpoch()) {
-        return host4.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
+        return host7.notify({ kind: "error", message: i18n.t("settings.agentChangedAfterSend", pin.profile) });
       }
       if (mine === generation.current) apply(res);
     } catch (failure) {
-      if (samePin(currentPin(), pin)) host4.notify({ kind: "error", message: errorText(failure) });
+      if (samePin(currentPin(), pin)) host7.notify({ kind: "error", message: errorText(failure) });
     } finally {
-      if (samePin(currentPin(), pin)) setBusy(null);
+      if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
     }
   };
-  const saved = (message) => host4.notify({ kind: "success", message });
+  const saved = (message) => host7.notify({ kind: "success", message });
   const applySettings = (res) => {
+    const current2 = $available.get();
+    if (current2) {
+      const { voice: voice2, model, speed: speed2 } = res;
+      $available.set({
+        ...current2,
+        lastSave: void 0,
+        setup: current2.setup && { ...current2.setup, voice: voice2, model, speed: speed2 }
+      });
+      void refreshAvailability(false);
+    }
     setState(res);
     if (!speedDirty.current && typeof res.speed === "number") setSpeed(res.speed);
   };
   if (error) {
-    return /* @__PURE__ */ jsx4(ErrorState3, { description: errorText(error), title: t("settings.loadFailed"), children: /* @__PURE__ */ jsx4(Button4, { onClick: load, size: "xs", variant: "secondary", children: t("retry") }) });
+    return /* @__PURE__ */ jsx5(ErrorState2, { description: errorText(error), title: t("settings.loadFailed"), children: /* @__PURE__ */ jsx5(Button4, { onClick: load, size: "xs", variant: "secondary", children: t("retry") }) });
   }
-  if (!state) return /* @__PURE__ */ jsx4(Rows, { n: 3 });
+  if (!state) return /* @__PURE__ */ jsx5(Rows, { n: 3 });
   const managed = (key) => state.managed.includes(key);
-  const managedNote = (key) => managed(key) ? /* @__PURE__ */ jsx4("div", { style: { ...muted, fontSize: 12, marginTop: 4 }, children: t("settings.managed") }) : void 0;
+  const managedNote = (key) => managed(key) ? /* @__PURE__ */ jsx5("div", { style: { ...muted, fontSize: 12, marginTop: 4 }, children: t("settings.managed") }) : void 0;
   const locked = busy !== null;
   const models = state.model && !state.models.some((m) => m.id === state.model) ? [...state.models, { id: state.model, display: state.model, deprecated: false }] : state.models;
   const setModel = (value) => {
@@ -1276,13 +1061,13 @@ function Sections({ pin, operator }) {
     load();
     saved(pluginCtx().i18n.t("settings.removed", alias));
   });
-  return /* @__PURE__ */ jsxs4("div", { children: [
-    /* @__PURE__ */ jsx4(Section, { title: t("settings.voiceSection"), children: /* @__PURE__ */ jsx4(
+  return /* @__PURE__ */ jsxs5("div", { children: [
+    /* @__PURE__ */ jsx5(Section, { title: t("settings.voiceSection"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsxs4(Fragment3, { children: [
-          /* @__PURE__ */ jsx4(Button4, { disabled: managed("voice"), onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.change") }),
-          current && /* @__PURE__ */ jsx4(
+        action: /* @__PURE__ */ jsxs5(Fragment3, { children: [
+          /* @__PURE__ */ jsx5(Button4, { disabled: managed("voice"), onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.change") }),
+          state.voice && /* @__PURE__ */ jsx5(
             Button4,
             {
               disabled: managed("voice") || locked,
@@ -1298,30 +1083,30 @@ function Sections({ pin, operator }) {
           )
         ] }),
         below: managedNote("voice"),
-        description: current ? /* @__PURE__ */ jsx4(VoiceTitle, { id: current, known: favouriteTitle(current), pin }) : t("settings.defaultVoice"),
-        title: t("settings.currentVoice")
+        description: current ? /* @__PURE__ */ jsx5(VoiceTitle, { id: current, known: favouriteTitle(current), pin }) : t("settings.defaultVoice"),
+        title: t(current && setup && !setup.fish_tts ? "savedForFish" : "settings.currentVoice")
       }
     ) }),
-    /* @__PURE__ */ jsx4(Section, { title: t("settings.modelSection"), children: /* @__PURE__ */ jsx4(
+    /* @__PURE__ */ jsx5(Section, { title: t("settings.modelSection"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsx4("div", { style: { width: 220 }, children: /* @__PURE__ */ jsxs4(Select2, { disabled: managed("model") || locked, onValueChange: setModel, value: state.model ?? DEFAULT_MODEL, children: [
-          /* @__PURE__ */ jsx4(SelectTrigger2, { "aria-label": t("settings.model"), children: /* @__PURE__ */ jsx4(SelectValue2, {}) }),
-          /* @__PURE__ */ jsxs4(SelectContent2, { children: [
-            /* @__PURE__ */ jsx4(SelectItem2, { value: DEFAULT_MODEL, children: t("settings.defaultModel") }),
-            models.map((model) => /* @__PURE__ */ jsx4(SelectItem2, { value: model.id, children: model.display }, model.id))
+        action: /* @__PURE__ */ jsx5("div", { style: { width: 220 }, children: /* @__PURE__ */ jsxs5(Select, { disabled: managed("model") || locked, onValueChange: setModel, value: state.model ?? DEFAULT_MODEL, children: [
+          /* @__PURE__ */ jsx5(SelectTrigger, { "aria-label": t("settings.model"), children: /* @__PURE__ */ jsx5(SelectValue, {}) }),
+          /* @__PURE__ */ jsxs5(SelectContent, { children: [
+            /* @__PURE__ */ jsx5(SelectItem, { value: DEFAULT_MODEL, children: t("settings.defaultModel") }),
+            models.map((model) => /* @__PURE__ */ jsx5(SelectItem, { value: model.id, children: model.display }, model.id))
           ] })
         ] }) }),
         below: managedNote("model"),
-        description: t("settings.modelHint"),
+        description: setup && !setup.fish_tts ? void 0 : t("settings.modelHint"),
         title: t("settings.model")
       }
     ) }),
-    typeof state.speed === "number" && /* @__PURE__ */ jsx4(Section, { title: t("settings.readingSpeed"), children: /* @__PURE__ */ jsx4(
+    typeof state.speed === "number" && /* @__PURE__ */ jsx5(Section, { title: t("settings.readingSpeed"), children: /* @__PURE__ */ jsx5(
       ListRow,
       {
-        action: /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
-          /* @__PURE__ */ jsx4(
+        action: /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+          /* @__PURE__ */ jsx5(
             "input",
             {
               "aria-label": t("settings.readingSpeed"),
@@ -1338,11 +1123,11 @@ function Sections({ pin, operator }) {
               }
             }
           ),
-          /* @__PURE__ */ jsxs4("output", { children: [
+          /* @__PURE__ */ jsxs5("output", { children: [
             speed.toFixed(2),
             "\xD7"
           ] }),
-          /* @__PURE__ */ jsx4(
+          /* @__PURE__ */ jsx5(
             Button4,
             {
               disabled: managed("speed") || locked || speed === state.speed,
@@ -1352,7 +1137,7 @@ function Sections({ pin, operator }) {
               children: t("settings.saveSpeed")
             }
           ),
-          /* @__PURE__ */ jsx4(
+          /* @__PURE__ */ jsx5(
             Button4,
             {
               "aria-label": t("settings.resetSpeed"),
@@ -1368,14 +1153,14 @@ function Sections({ pin, operator }) {
         title: t("settings.readingSpeed")
       }
     ) }),
-    /* @__PURE__ */ jsxs4(Section, { title: t("settings.namesSection"), children: [
-      /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "4px 0 0" }, children: t("settings.namesHint") }),
+    /* @__PURE__ */ jsxs5(Section, { title: t("settings.namesSection"), children: [
+      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "4px 0 0" }, children: t("settings.namesHint") }),
       managedNote("aliases"),
-      state.aliases.length === 0 && /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 13, margin: "8px 0 0" }, children: t("settings.noNames") }),
-      state.aliases.map((alias, index) => /* @__PURE__ */ jsx4(
+      state.aliases.length === 0 && /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 13, margin: "8px 0 0" }, children: t("settings.noNames") }),
+      state.aliases.map((alias, index) => /* @__PURE__ */ jsx5(
         ListRow,
         {
-          action: /* @__PURE__ */ jsx4(
+          action: /* @__PURE__ */ jsx5(
             Button4,
             {
               "aria-label": t("settings.removeAlias", alias.name),
@@ -1387,18 +1172,18 @@ function Sections({ pin, operator }) {
               children: t("settings.remove")
             }
           ),
-          description: /* @__PURE__ */ jsx4(VoiceTitle, { fetch: index < TITLE_FETCHES, id: alias.voice, known: favouriteTitle(alias.voice), pin }),
-          title: /* @__PURE__ */ jsx4("bdi", { children: alias.name })
+          description: /* @__PURE__ */ jsx5(VoiceTitle, { fetch: index < TITLE_FETCHES, id: alias.voice, known: favouriteTitle(alias.voice), pin }),
+          title: /* @__PURE__ */ jsx5("bdi", { children: alias.name })
         },
         alias.name
       )),
-      /* @__PURE__ */ jsx4(
+      /* @__PURE__ */ jsx5(
         ListRow,
         {
-          below: /* @__PURE__ */ jsxs4(Fragment3, { children: [
-            /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
-              /* @__PURE__ */ jsx4("div", { style: { flex: "0 1 140px", minWidth: 110 }, children: /* @__PURE__ */ jsx4(
-                Input3,
+          below: /* @__PURE__ */ jsxs5(Fragment3, { children: [
+            /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
+              /* @__PURE__ */ jsx5("div", { style: { flex: "0 1 140px", minWidth: 110 }, children: /* @__PURE__ */ jsx5(
+                Input2,
                 {
                   "aria-label": t("settings.name"),
                   disabled: managed("aliases"),
@@ -1411,8 +1196,8 @@ function Sections({ pin, operator }) {
                   value: name
                 }
               ) }),
-              /* @__PURE__ */ jsx4("div", { style: { flex: "1 1 260px", maxWidth: 380, minWidth: 200 }, children: /* @__PURE__ */ jsx4(
-                Input3,
+              /* @__PURE__ */ jsx5("div", { style: { flex: "1 1 260px", maxWidth: 380, minWidth: 200 }, children: /* @__PURE__ */ jsx5(
+                Input2,
                 {
                   "aria-label": t("settings.voice"),
                   maxLength: LIMITS.aliasVoice,
@@ -1423,7 +1208,7 @@ function Sections({ pin, operator }) {
                   value: aliasVoice
                 }
               ) }),
-              /* @__PURE__ */ jsx4(
+              /* @__PURE__ */ jsx5(
                 Button4,
                 {
                   disabled: managed("aliases") || locked || !name.trim() || !aliasVoice.trim(),
@@ -1435,10 +1220,10 @@ function Sections({ pin, operator }) {
                 }
               )
             ] }),
-            badName && /* @__PURE__ */ jsx4("div", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, marginTop: 4 }, children: t("settings.badName") }),
-            favourites.length > 0 && !managed("aliases") && /* @__PURE__ */ jsxs4("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }, children: [
-              /* @__PURE__ */ jsx4("span", { style: { ...muted, fontSize: 12 }, children: t("favouritesOnly") }),
-              favourites.slice(0, 8).map((f) => /* @__PURE__ */ jsx4(Button4, { onClick: () => setVoice(f.id), size: "xs", variant: "ghost", children: /* @__PURE__ */ jsx4("bdi", { children: f.title }) }, f.id))
+            badName && /* @__PURE__ */ jsx5("div", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, marginTop: 4 }, children: t("settings.badName") }),
+            favourites.length > 0 && !managed("aliases") && /* @__PURE__ */ jsxs5("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }, children: [
+              /* @__PURE__ */ jsx5("span", { style: { ...muted, fontSize: 12 }, children: t("favouritesOnly") }),
+              favourites.slice(0, 8).map((f) => /* @__PURE__ */ jsx5(Button4, { onClick: () => setVoice(f.id), size: "xs", variant: "ghost", children: /* @__PURE__ */ jsx5("bdi", { children: f.title }) }, f.id))
             ] })
           ] }),
           title: t("settings.addName"),
@@ -1446,15 +1231,643 @@ function Sections({ pin, operator }) {
         }
       )
     ] }),
-    /* @__PURE__ */ jsxs4(Section, { title: t("settings.linksSection"), children: [
-      /* @__PURE__ */ jsxs4("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
-        /* @__PURE__ */ jsx4(Button4, { onClick: () => host4.navigate(PAGE_PATH), size: "xs", variant: "secondary", children: t("settings.voicesPage") }),
-        !operator && /* @__PURE__ */ jsxs4(Button4, { onClick: () => void pluginCtx().os.openExternal(LINKS.account), size: "xs", variant: "ghost", children: [
-          /* @__PURE__ */ jsx4(Codicon4, { name: "link-external" }),
+    /* @__PURE__ */ jsxs5(Section, { title: t("settings.linksSection"), children: [
+      /* @__PURE__ */ jsxs5("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8 }, children: [
+        /* @__PURE__ */ jsx5(Button4, { onClick: () => openTab("library"), size: "xs", variant: "secondary", children: t("settings.voicesPage") }),
+        !operator && /* @__PURE__ */ jsx5(Button4, { onClick: () => openSettings(pin, "key"), size: "xs", variant: "ghost", children: t("enterKey") }),
+        !operator && /* @__PURE__ */ jsxs5(Button4, { onClick: () => void pluginCtx().os.openExternal(LINKS.account), size: "xs", variant: "ghost", children: [
+          /* @__PURE__ */ jsx5(Codicon3, { name: "link-external" }),
           t("settings.fishAccount")
         ] })
       ] }),
-      /* @__PURE__ */ jsx4("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "8px 0 0" }, children: t("settings.agentSettingsNote") })
+      /* @__PURE__ */ jsx5("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5, margin: "8px 0 0" }, children: t("settings.agentSettingsNote") })
+    ] })
+  ] });
+}
+
+// src/desktop/page.tsx
+import { Fragment as Fragment4, jsx as jsx6, jsxs as jsxs6 } from "react/jsx-runtime";
+var pad = "0 var(--fish-gutter, 24px)";
+function readFor(pin, path) {
+  const changed = () => new ApiError("agent_changed", pluginCtx().i18n.t("agentChangedNothingSent"));
+  const epoch2 = currentAgentEpoch();
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return Promise.reject(changed());
+  return call(path).then((res) => {
+    if (epoch2 !== currentAgentEpoch() || !samePin(currentPin(), pin)) throw changed();
+    return res;
+  });
+}
+var renews = (plan) => plan.cancel_at_period_end === false && ["active", "trialing"].includes(plan.subscription_status ?? "");
+function VoicesPage() {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const available = useValue7($available);
+  const availableError = useValue7($availableError);
+  const pin = useAgentPin();
+  const { profile } = pin;
+  useEffect3(() => {
+    if ($available.get() !== null) void refreshAvailability(false);
+  }, []);
+  if (ambiguousRoute()) {
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsx6("p", { style: { ...muted, padding: pad }, children: t("switchAgent") }) });
+  }
+  if (available === false) {
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsxs6("div", { style: { padding: pad, maxWidth: 580 }, children: [
+      /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5 }, children: t("checkPlugin") }),
+      /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => openSettings(pin, "plugins"), children: t("openPlugins") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), variant: "secondary", children: t("checkAgain") })
+      ] })
+    ] }) });
+  }
+  if (available === null) {
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: availableError ? /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(ErrorState3, { description: errorText(availableError), title: t("unreachable", profile), children: /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), size: "xs", variant: "secondary", children: t("checkAgain") }) }) }) : /* @__PURE__ */ jsx6(Rows, {}) });
+  }
+  if (!available.key) {
+    return /* @__PURE__ */ jsx6(Frame, { profile, children: /* @__PURE__ */ jsx6(Onboarding, { profile, operator: available.account === false, freeModel: available.free_model }) });
+  }
+  return /* @__PURE__ */ jsx6(Body, { pin }, agentKey(pin) + ":" + currentAgentEpoch());
+}
+function Frame({ children, profile, tabs }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const { connectionId } = useAgentPin();
+  const selectedTab = useValue7($tab);
+  const [machine, setMachine] = useState4();
+  useEffect3(() => {
+    let active = true;
+    if (connectionId) void host8.connections?.().then((rows) => {
+      const match = rows.find((row) => row.id === connectionId);
+      if (active && match) setMachine({ id: match.id, label: match.label });
+    }, () => void 0);
+    return () => {
+      active = false;
+    };
+  }, [connectionId]);
+  return /* @__PURE__ */ jsxs6("div", { "data-fish-voices": "", style: { containerType: "inline-size", display: "flex", flexDirection: "column", height: "100%", minHeight: 0, minWidth: 0, maxWidth: 960, width: "100%", marginInline: "auto", overflowWrap: "anywhere" }, children: [
+    /* @__PURE__ */ jsx6("style", { children: `
+        [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
+        [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
+        [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+        [data-fish-voices] .fish-preview:not(:focus-within) > span { display: none }
+        [data-fish-voices] .fish-actions button { min-height: 26px }
+        [data-fish-voices] .fish-actions button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary); white-space: normal; height: auto }
+        @container (max-width: 36rem) {
+          [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) }
+          [data-fish-voices] .fish-actions { grid-column: 1 / -1; justify-content: flex-end }
+        }
+        @container (max-width: 30rem) {
+          [data-fish-voices] .fish-tabs > div { width: 100%; display: flex; flex-wrap: wrap }
+          [data-fish-voices] .fish-tabs > div button { flex: 1 0 auto; min-height: 28px; line-height: 1.3; max-width: 100%; white-space: normal }
+        }
+      ` }),
+    /* @__PURE__ */ jsxs6("header", { style: { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12, padding: "16px var(--fish-gutter) 12px" }, children: [
+      /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+        /* @__PURE__ */ jsx6(Codicon4, { name: "unmute", size: 18 }),
+        /* @__PURE__ */ jsx6("h1", { style: { fontSize: 18, fontWeight: 600, margin: 0 }, children: t("title") }),
+        /* @__PURE__ */ jsx6(Badge, { variant: "muted", children: t("poweredBy") }),
+        tabs && /* @__PURE__ */ jsxs6(
+          Button5,
+          {
+            "aria-pressed": selectedTab === "setup",
+            variant: selectedTab === "setup" ? "secondary" : "ghost",
+            style: { marginInlineStart: "auto" },
+            size: "xs",
+            onClick: () => $tab.set("setup"),
+            children: [
+              /* @__PURE__ */ jsx6(Codicon4, { name: "settings-gear" }),
+              t("voiceSettings")
+            ]
+          }
+        )
+      ] }),
+      /* @__PURE__ */ jsxs6("div", { className: "fish-tabs", children: [
+        tabs,
+        /* @__PURE__ */ jsxs6("span", { style: { ...muted, fontSize: 12, marginInlineStart: "auto", minWidth: 0, maxWidth: "100%" }, children: [
+          /* @__PURE__ */ jsx6("bdi", { children: profile || "default" }),
+          connectionId && /* @__PURE__ */ jsxs6(Fragment4, { children: [
+            " \xB7 ",
+            /* @__PURE__ */ jsx6("bdi", { children: machine?.id === connectionId ? machine.label : connectionId })
+          ] })
+        ] })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx6("div", { style: { flex: 1, minHeight: 0, overflowY: "auto", paddingBottom: 24 }, children })
+  ] });
+}
+function Onboarding({ profile, operator, freeModel }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const pin = useAgentPin();
+  const open = (url) => void pluginCtx().os.openExternal(url);
+  return /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsxs6("div", { style: { ...card, maxWidth: 560 }, children: [
+    /* @__PURE__ */ jsx6("h2", { style: { fontSize: 15, fontWeight: 600, margin: "0 0 6px" }, children: operator ? t("operatorOnboardTitle") : t("onboardTitle") }),
+    /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: "0 0 12px" }, children: operator ? t("operatorOnboardBody") : /* @__PURE__ */ jsxs6(Fragment4, { children: [
+      t("onboardBody", profile),
+      freeModel !== "ended" && /* @__PURE__ */ jsxs6(Fragment4, { children: [
+        " ",
+        t("onboardFreeModel")
+      ] })
+    ] }) }),
+    !operator && /* @__PURE__ */ jsxs6("ol", { style: { fontSize: 13, lineHeight: 1.8, listStyle: "decimal", margin: "0 0 14px", paddingInlineStart: 20 }, children: [
+      /* @__PURE__ */ jsx6("li", { children: t("onboardStep1") }),
+      /* @__PURE__ */ jsx6("li", { children: t(hasAgentSettings() ? "onboardAgentKey" : "onboardStep2") })
+    ] }),
+    !operator && /* @__PURE__ */ jsx6(ActivationOptions, {}),
+    /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8 }, children: [
+      !operator && /* @__PURE__ */ jsxs6(Fragment4, { children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => openSettings(pin, "key"), children: t("enterKey") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(LINKS.keys), variant: "secondary", children: t("getKey") })
+      ] }),
+      /* @__PURE__ */ jsx6(Button5, { onClick: () => void refreshAvailability(), variant: "ghost", children: t("checkAgain") })
+    ] })
+  ] }) });
+}
+function Body({ pin }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const selected = useValue7($tab);
+  const available = useValue7($available);
+  const operator = available && available.account === false;
+  const hidden = operator && (selected === "account" || selected === "mine");
+  const tab = hidden ? "library" : selected;
+  useEffect3(() => {
+    if (hidden) $tab.set("library");
+  }, [hidden]);
+  const tabs = /* @__PURE__ */ jsx6(
+    SegmentedControl,
+    {
+      sizing: "content",
+      onChange: (id) => $tab.set(id),
+      options: ["library", "mine", "create", "account"].filter((id) => !operator || id !== "account" && id !== "mine").map((id) => ({ id, label: t(`tabs.${id}`) })),
+      value: tab
+    }
+  );
+  useEffect3(() => () => releasePlayback(), [tab]);
+  return /* @__PURE__ */ jsxs6(Frame, { profile: pin.profile, tabs, children: [
+    available && available.setup && (tab === "library" || tab === "mine" || tab === "setup") && /* @__PURE__ */ jsx6(ProviderSummary, { pin, setup: available.setup, expanded: tab === "setup" }, tab),
+    tab === "setup" && /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(SettingsPage, { embedded: true }) }),
+    tab === "library" && /* @__PURE__ */ jsx6(Library, { pin }),
+    tab === "mine" && /* @__PURE__ */ jsx6(MyVoices, { pin }),
+    /* @__PURE__ */ jsx6(CreateTab, { active: tab === "create", pin }),
+    tab === "account" && /* @__PURE__ */ jsx6(AccountTab, { pin })
+  ] });
+}
+function useDebounced(value, ms) {
+  const [settled, setSettled] = useState4(value);
+  useEffect3(() => {
+    const timer = setTimeout(() => setSettled(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return settled;
+}
+function useFavourites(pin) {
+  useValue7($favouritesRevision);
+  const list = readFavourites(pin);
+  const toggle = (voice) => {
+    const current = readFavourites(pin);
+    writeFavourites(
+      pin,
+      current.some((f) => f.id === voice.id) ? current.filter((f) => f.id !== voice.id) : [...current, { author: voice.author, id: voice.id, languages: voice.languages, title: voice.title }]
+    );
+  };
+  return { has: (id) => list.some((f) => f.id === id), list, toggle };
+}
+function Library({ pin }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const billedNote = useAccountText("billedNote", "operatorBilledNote");
+  const [text, setText] = useState4("");
+  const [language, setLanguage] = useState4("any");
+  const [page, setPage] = useState4(1);
+  const [favouritesOnly, setFavouritesOnly] = useState4(false);
+  const q = useDebounced(text.trim(), 350);
+  const favourites = useFavourites(pin);
+  useEffect3(() => setPage(1), [q, language]);
+  const voices = useQuery2({
+    enabled: !favouritesOnly,
+    queryFn: () => readFor(pin, query("/voices", { language: language === "any" ? void 0 : language, page, q })),
+    queryKey: ["fish-audio", agentKey(pin), "voices", q, language, page],
+    retry: false,
+    staleTime: 6e4
+  });
+  const list = favouritesOnly ? favourites.list : voices.data?.items;
+  const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total);
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
+    /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 10 }, children: [
+      /* @__PURE__ */ jsx6("div", { style: { flex: "1 1 190px", minWidth: 0 }, children: /* @__PURE__ */ jsx6(SearchField, { "aria-label": t("search"), variant: "box", escapeClears: true, onChange: (v) => setText(clamp(v, LIMITS.search)), placeholder: t("search"), value: text }) }),
+      /* @__PURE__ */ jsx6("div", { style: { width: 160, maxWidth: "100%" }, children: /* @__PURE__ */ jsxs6(Select2, { onValueChange: setLanguage, value: language, children: [
+        /* @__PURE__ */ jsx6(SelectTrigger2, { "aria-label": t("language"), children: /* @__PURE__ */ jsx6(SelectValue2, {}) }),
+        /* @__PURE__ */ jsxs6(SelectContent2, { children: [
+          /* @__PURE__ */ jsx6(SelectItem2, { value: "any", children: t("anyLanguage") }),
+          LANGUAGES.map((code) => /* @__PURE__ */ jsx6(SelectItem2, { value: code, children: t(`languages.${code}`) }, code))
+        ] })
+      ] }) }),
+      /* @__PURE__ */ jsxs6(Button5, { "aria-pressed": favouritesOnly, onClick: () => setFavouritesOnly(!favouritesOnly), size: "xs", variant: favouritesOnly ? "secondary" : "ghost", children: [
+        /* @__PURE__ */ jsx6(Codicon4, { name: favouritesOnly ? "star-full" : "star-empty" }),
+        t("favouritesOnly")
+      ] })
+    ] }),
+    /* @__PURE__ */ jsx6(PreviewTextField, { pin }),
+    /* @__PURE__ */ jsx6(BilledNote, { text: billedNote }),
+    !favouritesOnly && voices.error ? /* @__PURE__ */ jsx6(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !list ? /* @__PURE__ */ jsx6(Rows, {}) : list.length === 0 ? favouritesOnly ? /* @__PURE__ */ jsx6(EmptyState, { description: t("noFavouritesHint"), title: t("noFavourites") }) : /* @__PURE__ */ jsx6(EmptyState, { title: t("noVoices") }) : /* @__PURE__ */ jsx6(VoiceList, { favourites, pin, voices: list }),
+    !favouritesOnly && /* @__PURE__ */ jsx6(Pager, { more, page, setPage })
+  ] });
+}
+function PreviewTextField({ pin }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const text = useValue7($previewText)[agentKey(pin)] ?? "";
+  return /* @__PURE__ */ jsxs6("div", { className: "fish-preview", style: { display: "grid", gap: 4 }, children: [
+    /* @__PURE__ */ jsx6(
+      Input3,
+      {
+        "aria-label": t("previewText"),
+        onChange: (e) => $previewText.set({ ...$previewText.get(), [agentKey(pin)]: clamp(e.target.value, LIMITS.previewText) }),
+        placeholder: t("previewTextPlaceholder"),
+        value: text
+      }
+    ),
+    /* @__PURE__ */ jsx6("span", { style: { ...muted, fontSize: 12 }, children: t("previewTextHint", LIMITS.previewText) })
+  ] });
+}
+var PAGE_SIZE = 20;
+var LAST_PAGE = 50;
+var hasMore = (items, page, total) => {
+  if (typeof total === "number" && Number.isFinite(total) || typeof total === "string" && /^\d+$/.test(total)) {
+    return page * PAGE_SIZE < Number(total) && page < LAST_PAGE;
+  }
+  return (items ?? 0) >= PAGE_SIZE && page < LAST_PAGE;
+};
+function Pager({ page, more, setPage }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  if (page <= 1 && !more) return null;
+  return /* @__PURE__ */ jsxs6("div", { style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" }, children: [
+    /* @__PURE__ */ jsx6(Button5, { disabled: page <= 1, onClick: () => setPage(page - 1), size: "xs", variant: "ghost", children: t("prev") }),
+    /* @__PURE__ */ jsx6("span", { style: { ...muted, fontSize: 12 }, children: t("pageOf", page) }),
+    /* @__PURE__ */ jsx6(Button5, { disabled: !more, onClick: () => setPage(page + 1), size: "xs", variant: "ghost", children: t("next") })
+  ] });
+}
+var inFlightPreviews = /* @__PURE__ */ new Map();
+var $previewText = atom5({});
+var previewTextFor = (pin) => ($previewText.get()[agentKey(pin)] ?? "").trim();
+var previewBase = (pin, voiceId) => `preview:${agentKey(pin)}:${voiceId}`;
+var previewKey = (base, text) => {
+  const available = $available.get();
+  const setup = available && available.setup;
+  return setup ? `${base}#${JSON.stringify([setup.model, setup.speed, text])}` : text ? `${base}:${text}` : base;
+};
+var previewCached = (pin, voiceId) => !!cachedPreview(previewKey(previewBase(pin, voiceId), previewTextFor(pin)));
+var playingFor = (playing, base) => playing === base || !!playing?.startsWith(`${base}:`) || !!playing?.startsWith(`${base}#`);
+var $usePending = atom5({});
+async function previewVoice(pin, voiceId) {
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+  const text = previewTextFor(pin);
+  const base = previewBase(pin, voiceId);
+  const key = previewKey(base, text);
+  if (playingFor($playing.get(), base)) return stop();
+  const cached = cachedPreview(key);
+  const owner = currentAgentEpoch();
+  const request = `${owner}:${base}`;
+  const pending = inFlightPreviews.get(request);
+  if (!cached && pending && pending.key !== key) return;
+  stop();
+  if (cached) return play(key, cached.audio, cached.mime);
+  if (pending) {
+    pending.epoch = playbackEpoch();
+    return;
+  }
+  const choice = { key, epoch: playbackEpoch() };
+  inFlightPreviews.set(request, choice);
+  try {
+    const res = await post("/preview", text ? { voice: voiceId, text } : { voice: voiceId });
+    if (currentAgentEpoch() !== owner || ambiguousRoute() || !samePin(currentPin(), pin)) return;
+    rememberPreview(key, res);
+    if (playbackEpoch() === choice.epoch) play(key, res.audio, res.mime);
+    void refreshAvailability();
+  } catch (error) {
+    if (currentAgentEpoch() === owner && playbackEpoch() === choice.epoch) throw error;
+  } finally {
+    inFlightPreviews.delete(request);
+  }
+}
+function VoiceList({ voices, pin, favourites, onDelete, onEdit }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const billedNote = useAccountText("billedNote", "operatorBilledNote");
+  const playing = useValue7($playing);
+  useValue7($previewRevision);
+  useValue7($previewText);
+  const [busy, setBusy] = useState4(null);
+  const available = useValue7($available);
+  const setup = available ? available.setup : void 0;
+  const saved = available && (setup ? setup.voice : available.lastSave?.voice);
+  const active = available && (setup ? setup.fish_tts : available.lastSave?.active);
+  const pendingUse = useValue7($usePending)[agentKey(pin)];
+  const run = async (id, action) => {
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    setBusy(id);
+    try {
+      await action();
+    } catch (error) {
+      if (samePin(currentPin(), pin)) host8.notify({ kind: "error", message: errorText(error) });
+    } finally {
+      if (samePin(currentPin(), pin)) setBusy((previous) => previous === id ? null : previous);
+    }
+  };
+  const use = async (voice) => {
+    const agent = agentKey(pin);
+    if ($usePending.get()[agent] || setup?.voice_managed || ambiguousRoute()) return;
+    const epoch2 = currentAgentEpoch();
+    $usePending.set({ ...$usePending.get(), [agent]: voice.id });
+    try {
+      await run(`use:${voice.id}`, async () => {
+        const res = await post("/use", { voice: voice.id });
+        const current = $available.get();
+        if (!current || !samePin(currentPin(), pin) || epoch2 !== currentAgentEpoch()) return;
+        const speaks = res.setup ? res.setup.fish_tts && res.setup.voice === voice.id : res.provider === null || res.provider === void 0 && res.message === "Saved.";
+        $available.set(res.setup ? { ...current, setup: res.setup } : { ...current, setup: void 0, lastSave: { voice: voice.id, active: speaks } });
+        void refreshAvailability(false);
+        const i18n = pluginCtx().i18n;
+        const note = res.provider ? ` ${i18n.t(
+          res.operator_pinned || res.setup?.tts_managed ? "useProviderByOperator" : res.setup ? "switchSpeech" : "useOtherProvider",
+          res.setup ? providerName(res.provider) : res.provider
+        )}` : res.provider === void 0 && res.message && res.message !== "Saved." ? ` ${res.message.replace(/^Saved\.\s*/, "")}` : "";
+        host8.notify({ kind: "success", message: (speaks ? i18n.t("usedVoice", voice.title, pin.profile) : i18n.t("savedVoice", voice.title)) + note });
+      });
+    } finally {
+      const { [agent]: mine, ...rest } = $usePending.get();
+      if (mine === voice.id) $usePending.set(rest);
+    }
+  };
+  return /* @__PURE__ */ jsx6("div", { style: { border: "1px solid var(--ui-stroke-tertiary)", borderRadius: 6 }, children: voices.map((voice, i) => {
+    const isPlaying = playingFor(playing, previewBase(pin, voice.id));
+    const replay = previewCached(pin, voice.id);
+    const selected = saved === voice.id;
+    const parts = [voice.author, (voice.languages ?? []).join(", "), voice.task_count ? t("uses", voice.task_count) : "", voice.description].filter(Boolean).map((part, j, all) => /* @__PURE__ */ jsxs6("span", { children: [
+      j ? j === all.length - 1 && voice.description ? " \u2014 " : " \xB7 " : "",
+      /* @__PURE__ */ jsx6("bdi", { children: part })
+    ] }, j));
+    return /* @__PURE__ */ jsxs6(
+      "div",
+      {
+        className: "fish-row",
+        "data-fish-voice": voice.id,
+        style: {
+          alignItems: "center",
+          borderTop: i ? "1px solid var(--ui-stroke-tertiary)" : 0,
+          display: "grid",
+          gap: 12,
+          padding: "10px 12px"
+        },
+        children: [
+          /* @__PURE__ */ jsx6(Avatar, { title: voice.title }),
+          /* @__PURE__ */ jsxs6("div", { style: { minWidth: 0 }, children: [
+            /* @__PURE__ */ jsx6("div", { style: { fontSize: 13, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: /* @__PURE__ */ jsx6("bdi", { children: voice.title }) }),
+            /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }, children: parts })
+          ] }),
+          /* @__PURE__ */ jsxs6("div", { className: "fish-actions", style: { alignItems: "center", display: "flex", flexWrap: "wrap", gap: 6 }, children: [
+            /* @__PURE__ */ jsxs6(
+              Button5,
+              {
+                "aria-label": t(isPlaying ? "stopVoice" : replay ? "replayVoice" : "previewVoice", voice.title),
+                loading: busy === `play:${voice.id}`,
+                onClick: () => void run(`play:${voice.id}`, () => previewVoice(pin, voice.id)),
+                size: "xs",
+                title: isPlaying ? t("stop") : replay ? t("replayVoice", voice.title) : billedNote,
+                variant: "secondary",
+                children: [
+                  /* @__PURE__ */ jsx6(Codicon4, { name: isPlaying ? "debug-stop" : "play" }),
+                  t(isPlaying ? "stop" : replay ? "replay" : "preview")
+                ]
+              }
+            ),
+            /* @__PURE__ */ jsxs6(
+              Button5,
+              {
+                disabled: selected || setup?.voice_managed || pendingUse !== void 0 && pendingUse !== voice.id,
+                "data-selected": selected ? "true" : void 0,
+                title: setup?.voice_managed ? t("settings.managed") : void 0,
+                loading: pendingUse === voice.id,
+                onClick: () => void use(voice),
+                size: "xs",
+                variant: selected ? "ghost" : "default",
+                children: [
+                  selected && active && /* @__PURE__ */ jsx6(Codicon4, { name: "check" }),
+                  t(selected ? active ? "inUse" : "savedForFish" : "use")
+                ]
+              }
+            ),
+            favourites && /* @__PURE__ */ jsx6(
+              Button5,
+              {
+                "aria-label": t(favourites.has(voice.id) ? "unfavouriteVoice" : "favouriteVoice", voice.title),
+                onClick: () => favourites.toggle(voice),
+                size: "icon-xs",
+                style: { color: favourites.has(voice.id) ? "var(--ui-orange)" : void 0 },
+                variant: "ghost",
+                children: /* @__PURE__ */ jsx6(Codicon4, { name: favourites.has(voice.id) ? "star-full" : "star-empty" })
+              }
+            ),
+            onEdit && /* @__PURE__ */ jsx6(Button5, { "aria-label": t("editVoice", voice.title), onClick: () => onEdit(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx6(Codicon4, { name: "edit" }) }),
+            onDelete && /* @__PURE__ */ jsx6(Button5, { "aria-label": t("deleteVoice", voice.title), onClick: () => onDelete(voice), size: "icon-xs", variant: "ghost", children: /* @__PURE__ */ jsx6(Codicon4, { name: "trash" }) })
+          ] })
+        ]
+      },
+      voice.id
+    );
+  }) });
+}
+function Avatar({ title }) {
+  const hue = [...title].reduce((sum, c) => sum + c.charCodeAt(0), 0) % 360;
+  return /* @__PURE__ */ jsx6(
+    "div",
+    {
+      "aria-hidden": true,
+      style: {
+        alignItems: "center",
+        background: `hsl(${hue} 55% 45% / 0.18)`,
+        borderRadius: "50%",
+        color: `hsl(${hue} 60% 55%)`,
+        display: "flex",
+        fontSize: 14,
+        fontWeight: 600,
+        height: 36,
+        justifyContent: "center",
+        width: 36
+      },
+      children: (title.trim()[0] ?? "?").toUpperCase()
+    }
+  );
+}
+function MyVoices({ pin }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const billedNote = useAccountText("billedNote", "operatorBilledNote");
+  const client = useQueryClient2();
+  const [page, setPage] = useState4(1);
+  const queryKey = ["fish-audio", agentKey(pin), "mine"];
+  const voices = useQuery2({
+    queryFn: () => readFor(pin, query("/voices", { page, self: "true" })),
+    queryKey: [...queryKey, page],
+    retry: false,
+    staleTime: 3e4
+  });
+  const [target, setTarget] = useState4(null);
+  const [editing, setEditing] = useState4(null);
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12, padding: pad }, children: [
+    /* @__PURE__ */ jsx6(PreviewTextField, { pin }),
+    /* @__PURE__ */ jsx6(BilledNote, { text: billedNote }),
+    voices.error ? /* @__PURE__ */ jsx6(LoadError, { error: voices.error, onRetry: () => void voices.refetch() }) : !voices.data ? /* @__PURE__ */ jsx6(Rows, { n: 3 }) : voices.data.items.length === 0 ? /* @__PURE__ */ jsx6(EmptyState, { description: t("mineEmptyHint"), title: t("mineEmpty") }) : /* @__PURE__ */ jsx6(VoiceList, { onDelete: setTarget, onEdit: setEditing, pin, voices: voices.data.items }),
+    /* @__PURE__ */ jsx6(Pager, { more: hasMore(voices.data?.items.length, page, voices.data?.total), page, setPage }),
+    /* @__PURE__ */ jsx6(DeleteDialog, { pin, onClose: () => setTarget(null), onDeleted: () => void client.invalidateQueries({ queryKey }), voice: target }),
+    editing && /* @__PURE__ */ jsx6(EditDialog, { pin, voice: editing, onClose: () => setEditing(null), onUpdated: () => void client.invalidateQueries({ queryKey: ["fish-audio", agentKey(pin)] }) }, editing.id)
+  ] });
+}
+function EditDialog({ pin, voice, onClose, onUpdated }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const [original, setOriginal] = useState4(voice);
+  const [title, setTitle] = useState4(voice.title ?? "");
+  const [description, setDescription] = useState4("");
+  const [loading, setLoading] = useState4(true);
+  const [loaded, setLoaded] = useState4(false);
+  const [busy, setBusy] = useState4(false);
+  const [error, setError] = useState4(null);
+  const [loadError, setLoadError] = useState4(null);
+  useEffect3(() => {
+    let active = true;
+    void readFor(pin, `/voices/${encodeURIComponent(voice.id)}`).then((res) => {
+      if (!active) return;
+      setOriginal(res.voice);
+      setTitle(res.voice.title ?? "");
+      setDescription(res.voice.description ?? "");
+      setLoaded(true);
+    }).catch((error2) => {
+      if (active) setLoadError(error2);
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pin.connectionId, pin.profile, voice.id]);
+  const fields = {
+    ...title.trim() !== (original.title ?? "").trim() ? { title: title.trim() } : {},
+    ...loaded && description !== (original.description ?? "") ? { description } : {}
+  };
+  const tooLong = "description" in fields && [...description].length > LIMITS.description;
+  const disabled = loading || busy || !title.trim() || tooLong || !Object.keys(fields).length;
+  const save = async () => {
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    if (disabled) return;
+    setBusy(true);
+    try {
+      const result = await patchVoice(pin, voice.id, fields);
+      const updatedTitle = result.title ?? original.title;
+      const favourites = readFavourites(pin);
+      if (favourites.some((f) => f.id === voice.id)) writeFavourites(pin, favourites.map((f) => f.id === voice.id ? { ...f, title: updatedTitle } : f));
+      onUpdated();
+      if (!samePin(currentPin(), pin)) return;
+      host8.notify({ kind: "success", message: pluginCtx().i18n.t("voiceUpdated", updatedTitle) });
+      onClose();
+    } catch (error2) {
+      if (samePin(currentPin(), pin)) setError(error2);
+    } finally {
+      if (samePin(currentPin(), pin)) setBusy(false);
+    }
+  };
+  return /* @__PURE__ */ jsx6(Dialog, { open: true, onOpenChange: (open) => !open && !busy && onClose(), children: /* @__PURE__ */ jsxs6(DialogContent, { children: [
+    /* @__PURE__ */ jsx6(DialogHeader, { children: /* @__PURE__ */ jsx6(DialogTitle, { children: /* @__PURE__ */ jsx6("bdi", { children: t("editTitle", voice.title) }) }) }),
+    loading && /* @__PURE__ */ jsx6(Rows, { n: 1 }),
+    loadError !== null && /* @__PURE__ */ jsx6("p", { role: "alert", children: errorText(loadError) }),
+    error !== null && /* @__PURE__ */ jsx6("p", { role: "alert", children: errorText(error) }),
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+      t("voiceTitle"),
+      /* @__PURE__ */ jsx6(Input3, { required: true, disabled: loading || busy, value: title, onChange: (e) => {
+        setError(null);
+        setTitle(clamp(e.target.value, LIMITS.title));
+      } })
+    ] }),
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+      t("descriptionOptional"),
+      /* @__PURE__ */ jsx6(Textarea2, { disabled: !loaded || busy, value: description, onChange: (e) => {
+        setError(null);
+        setDescription(e.target.value);
+      } })
+    ] }),
+    tooLong && /* @__PURE__ */ jsx6("p", { role: "alert", style: { color: "var(--ui-orange)", fontSize: 12, margin: 0 }, children: t("descriptionTooLong", LIMITS.description) }),
+    /* @__PURE__ */ jsxs6(DialogFooter, { children: [
+      /* @__PURE__ */ jsx6(Button5, { disabled: busy, onClick: onClose, variant: "ghost", children: t("cancel") }),
+      /* @__PURE__ */ jsx6(Button5, { disabled, loading: busy, onClick: () => void save(), children: t("save") })
+    ] })
+  ] }) });
+}
+function DeleteDialog({ pin, voice, onClose, onDeleted }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const [typed, setTyped] = useState4("");
+  const [busy, setBusy] = useState4(false);
+  useEffect3(() => setTyped(""), [voice]);
+  const confirm = async () => {
+    if (!voice) return;
+    if (!samePin(currentPin(), pin)) return host8.notify({ kind: "error", message: pluginCtx().i18n.t("agentChangedNothingSent") });
+    setBusy(true);
+    try {
+      await call(`/voices/${encodeURIComponent(voice.id)}`, { method: "DELETE", timeoutMs: 6e4 });
+      forgetFavourite(pin, voice.id);
+      if (!samePin(currentPin(), pin)) return;
+      host8.notify({ kind: "success", message: pluginCtx().i18n.t("deleted", voice.title) });
+      onDeleted();
+      onClose();
+    } catch (error) {
+      if (samePin(currentPin(), pin)) host8.notify({ kind: "error", message: errorText(error) });
+    } finally {
+      if (samePin(currentPin(), pin)) setBusy(false);
+    }
+  };
+  return /* @__PURE__ */ jsx6(Dialog, { onOpenChange: (open) => !open && onClose(), open: voice !== null, children: /* @__PURE__ */ jsxs6(DialogContent, { children: [
+    /* @__PURE__ */ jsx6(DialogHeader, { children: /* @__PURE__ */ jsx6(DialogTitle, { children: voice ? t("deleteTitle", voice.title) : "" }) }),
+    /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 13, lineHeight: 1.5, margin: 0 }, children: t("deleteBody") }),
+    /* @__PURE__ */ jsxs6("label", { style: { display: "grid", fontSize: 12, gap: 6 }, children: [
+      voice ? t("deleteConfirmLabel", voice.title) : "",
+      /* @__PURE__ */ jsx6(Input3, { "aria-label": voice ? t("deleteConfirmLabel", voice.title) : "", onChange: (e) => setTyped(e.target.value), value: typed })
+    ] }),
+    /* @__PURE__ */ jsxs6(DialogFooter, { children: [
+      /* @__PURE__ */ jsx6(Button5, { onClick: onClose, variant: "ghost", children: t("cancel") }),
+      /* @__PURE__ */ jsx6(Button5, { disabled: !voice || typed !== voice.title, loading: busy, onClick: () => void confirm(), variant: "destructive", children: t("delete") })
+    ] })
+  ] }) });
+}
+function AccountTab({ pin }) {
+  const t = usePluginI18n7(PLUGIN_ID);
+  const account = useQuery2({
+    queryFn: () => readFor(pin, "/account"),
+    queryKey: ["fish-audio", agentKey(pin), "account"],
+    retry: false,
+    staleTime: 3e4
+  });
+  useEffect3(() => {
+    if (account.data && samePin(currentPin(), pin)) $account.set(account.data);
+  }, [account.data]);
+  const open = (url) => void pluginCtx().os.openExternal(url);
+  if (account.error) return /* @__PURE__ */ jsx6("div", { style: { padding: pad }, children: /* @__PURE__ */ jsx6(LoadError, { error: account.error, onRetry: () => void account.refetch() }) });
+  const data = account.data;
+  if (!data) return /* @__PURE__ */ jsx6(Rows, { n: 2 });
+  const plan = data.package;
+  return /* @__PURE__ */ jsxs6("div", { style: { display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(min(260px, 100%), 1fr))", maxWidth: 820, padding: pad }, children: [
+    /* @__PURE__ */ jsxs6("div", { style: card, children: [
+      /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12 }, children: t("apiCredit") }),
+      /* @__PURE__ */ jsx6("div", { style: { color: data.low ? "var(--ui-orange)" : void 0, fontSize: 28, fontVariantNumeric: "tabular-nums", fontWeight: 600, margin: "4px 0 8px" }, children: t("usd", data.credit) }),
+      data.low && /* @__PURE__ */ jsx6("p", { style: { color: "var(--ui-orange)", fontSize: 12, margin: "0 0 8px" }, children: t("lowCredit") }),
+      /* @__PURE__ */ jsxs6("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
+        /* @__PURE__ */ jsx6("div", { children: t("topUpsLine", data.cumulative_top_up) }),
+        data.has_free_credit && /* @__PURE__ */ jsx6("div", { children: t("freeCredit") })
+      ] }),
+      /* @__PURE__ */ jsxs6("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12 }, children: [
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.top_up), children: t("topUp") }),
+        /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.keys), variant: "ghost", children: t("apiKeys") })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxs6("div", { style: card, children: [
+      /* @__PURE__ */ jsx6("div", { style: { ...muted, fontSize: 12 }, children: t("plan") }),
+      /* @__PURE__ */ jsx6("div", { style: { fontSize: 20, fontWeight: 600, margin: "4px 0 8px", textTransform: !data.package_unavailable && plan?.type ? "capitalize" : "none" }, children: data.package_unavailable ? t("planUnavailable") : plan?.type ?? t("noPlan") }),
+      plan && /* @__PURE__ */ jsxs6("div", { style: { ...muted, fontSize: 12, lineHeight: 1.7 }, children: [
+        typeof plan.total === "number" && /* @__PURE__ */ jsx6("div", { children: t("planBalance", Number(plan.balance ?? 0), plan.total) }),
+        plan.finished_at && /* @__PURE__ */ jsx6("div", { children: t(renews(plan) ? "renews" : "periodEnds", String(plan.finished_at).slice(0, 10)) })
+      ] }),
+      /* @__PURE__ */ jsx6("p", { style: { ...muted, fontSize: 12, lineHeight: 1.5 }, children: t("creditsSeparate") }),
+      /* @__PURE__ */ jsx6(Button5, { onClick: () => open(data.links.plans), variant: "secondary", children: t("plans") })
     ] })
   ] });
 }
@@ -1475,8 +1888,37 @@ var en = {
   paletteVoices: "Fish Audio: Voices",
   paletteAccount: "Fish Audio: Account",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 Setup",
+  voiceSettings: "Voice settings",
+  speech: "Speech",
+  dictation: "Dictation",
+  conversation: "Conversation",
+  auto: "Automatic",
+  disabled: "Off",
+  chained: "Chained",
+  hermesVoice: "Hermes voice settings",
+  afterVerification: "After your API key is verified",
+  replacesProvider: (provider) => `replaces ${provider}`,
+  selectSpeech: "Use Fish for speech",
+  selectDictation: "Use Fish for dictation",
+  speechEnabled: "Fish Audio now speaks replies.",
+  dictationEnabled: "Fish Audio now transcribes dictation.",
+  replaceSpeech: (provider, profile) => `Switch speech from ${provider} to Fish Audio for ${profile}?`,
+  replaceDictation: (provider, profile) => `Switch dictation from ${provider} to Fish Audio for ${profile}?`,
+  providerCost: "This sends future content to Fish Audio and may incur charges.",
+  confirm: "Confirm",
+  providerChanged: "Settings changed. Review the current providers and try again.",
+  gptLiveHint: "GPT-Live uses its own voice. Select Chained in Hermes voice settings to use these providers in conversation.",
+  switchAgent: "Select the same agent and machine in the chat and the sidebar to manage voices.",
+  savedForFish: "Saved for Fish",
+  savedVoice: (title) => `Saved ${title} for Fish Audio.`,
+  switchSpeech: (provider) => `${provider} still speaks replies.`,
+  replay: "Replay",
+  replayVoice: (title) => `Replay ${title} from cache`,
+  playbackFailed: "Couldn\u2019t play this sample. Check your audio output and try again.",
+  designExpired: "A design expired. You can create new candidates.",
+  checkPlugin: "Check that Fish Audio is installed and enabled for this agent. If you just enabled it, try again before restarting the gateway.",
   forAgent: (profile) => `For ${agentName(profile)}`,
-  notSetUp: (profile) => `Fish Audio isn't set up on ${agentName(profile)}'s machine yet. Install the plugin there, enable it, and restart the gateway.`,
   tabs: { library: "Library", mine: "My voices", create: "Create", account: "Account" },
   // Onboarding (no key)
   operatorOnboardTitle: "Voice isn't set up for this agent yet",
@@ -1488,6 +1930,7 @@ var en = {
   onboardBody: (profile) => `Voices need a Fish Audio API key on ${agentName(profile)}.`,
   onboardFreeModel: "New accounts can start on the free s3-pro-free model, subject to fair-use limits.",
   onboardStep1: "Create a free API key on fish.audio",
+  onboardAgentKey: "Choose Enter API key, paste the key in the Fish Audio settings for this agent and save.",
   onboardStep2: "Choose Enter API key, paste the key into the Fish Audio API key field under Agent settings, and save it. Older Desktop has no Settings \u25B8 Plugins: there, use the gear on the fish-audio row in Capabilities \u25B8 Plugins.",
   getKey: "Get an API key",
   enterKey: "Enter API key",
@@ -1514,7 +1957,7 @@ var en = {
     pl: "Polish"
   },
   favouritesOnly: "Favourites",
-  billedNote: "Preview plays a short sample and is billed to your Fish Audio account.",
+  billedNote: "Preview generates a billed sample. Replay uses the cached audio for free.",
   previewText: "Preview text",
   previewTextPlaceholder: "Type a passage to hear each voice read it",
   previewTextHint: (n) => `Optional, up to ${n} characters; empty plays a short default line.`,
@@ -1688,8 +2131,37 @@ var zh = {
   paletteVoices: "Fish Audio\uFF1A\u58F0\u97F3",
   paletteAccount: "Fish Audio\uFF1A\u8D26\u6237",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 \u8BBE\u7F6E",
+  voiceSettings: "\u8BED\u97F3\u8BBE\u7F6E",
+  speech: "\u8BED\u97F3\u5408\u6210",
+  dictation: "\u542C\u5199",
+  conversation: "\u5BF9\u8BDD",
+  auto: "\u81EA\u52A8",
+  disabled: "\u5DF2\u505C\u7528",
+  chained: "\u4E32\u8054",
+  hermesVoice: "Hermes \u8BED\u97F3\u8BBE\u7F6E",
+  afterVerification: "\u9A8C\u8BC1 API \u5BC6\u94A5\u540E",
+  replacesProvider: (provider) => `\u66FF\u6362 ${provider}`,
+  selectSpeech: "\u7528 Fish \u6717\u8BFB",
+  selectDictation: "\u7528 Fish \u542C\u5199",
+  speechEnabled: "\u73B0\u5DF2\u4F7F\u7528 Fish Audio \u6717\u8BFB\u56DE\u590D\u3002",
+  dictationEnabled: "\u73B0\u5DF2\u4F7F\u7528 Fish Audio \u8FDB\u884C\u542C\u5199\u3002",
+  replaceSpeech: (provider, profile) => `\u5C06 ${profile} \u7684\u6717\u8BFB\u670D\u52A1\u4ECE ${provider} \u5207\u6362\u5230 Fish Audio\uFF1F`,
+  replaceDictation: (provider, profile) => `\u5C06 ${profile} \u7684\u542C\u5199\u670D\u52A1\u4ECE ${provider} \u5207\u6362\u5230 Fish Audio\uFF1F`,
+  providerCost: "\u4ECA\u540E\u7684\u5185\u5BB9\u4F1A\u53D1\u9001\u81F3 Fish Audio\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002",
+  confirm: "\u786E\u8BA4",
+  providerChanged: "\u8BBE\u7F6E\u5DF2\u66F4\u6539\uFF0C\u8BF7\u68C0\u67E5\u5F53\u524D\u670D\u52A1\u5546\u5E76\u91CD\u8BD5\u3002",
+  gptLiveHint: "GPT-Live \u4F7F\u7528\u81EA\u5DF1\u7684\u58F0\u97F3\u3002\u8981\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u8FD9\u4E9B\u670D\u52A1\uFF0C\u8BF7\u5728 Hermes \u8BED\u97F3\u8BBE\u7F6E\u4E2D\u9009\u62E9\u4E32\u8054\u6A21\u5F0F\u3002",
+  switchAgent: "\u8981\u7BA1\u7406\u58F0\u97F3\uFF0C\u8BF7\u5728\u804A\u5929\u548C\u4FA7\u8FB9\u680F\u4E2D\u9009\u62E9\u540C\u4E00\u4E2A\u667A\u80FD\u4F53\u548C\u8BBE\u5907\u3002",
+  savedForFish: "\u5DF2\u4E3A Fish \u4FDD\u5B58",
+  savedVoice: (title) => `\u5DF2\u4E3A Fish Audio \u4FDD\u5B58 ${title}\u3002`,
+  switchSpeech: (provider) => `\u56DE\u590D\u4ECD\u7531 ${provider} \u6717\u8BFB\u3002`,
+  replay: "\u91CD\u64AD",
+  replayVoice: (title) => `\u4ECE\u7F13\u5B58\u91CD\u64AD ${title}`,
+  playbackFailed: "\u65E0\u6CD5\u64AD\u653E\u8BE5\u793A\u4F8B\u3002\u8BF7\u68C0\u67E5\u97F3\u9891\u8F93\u51FA\u540E\u91CD\u8BD5\u3002",
+  designExpired: "\u4E00\u4E2A\u8BBE\u8BA1\u5DF2\u8FC7\u671F\uFF0C\u53EF\u91CD\u65B0\u751F\u6210\u5019\u9009\u58F0\u97F3\u3002",
+  checkPlugin: "\u8BF7\u68C0\u67E5\u6B64\u667A\u80FD\u4F53\u662F\u5426\u5DF2\u5B89\u88C5\u5E76\u542F\u7528 Fish Audio\u3002\u5982\u679C\u521A\u542F\u7528\uFF0C\u8BF7\u5148\u91CD\u8BD5\uFF0C\u518D\u8003\u8651\u91CD\u542F\u7F51\u5173\u3002",
   forAgent: (profile) => `\u7528\u4E8E${agentName2(profile)}`,
-  notSetUp: (profile) => `${agentName2(profile)}\u6240\u5728\u7684\u673A\u5668\u5C1A\u672A\u8BBE\u7F6E Fish Audio\u3002\u8BF7\u5728\u8BE5\u673A\u5668\u4E0A\u5B89\u88C5\u5E76\u542F\u7528\u63D2\u4EF6\uFF0C\u7136\u540E\u91CD\u542F\u7F51\u5173\u3002`,
   tabs: { library: "\u58F0\u97F3\u5E93", mine: "\u6211\u7684\u58F0\u97F3", create: "\u521B\u5EFA", account: "\u8D26\u6237" },
   operatorOnboardTitle: "\u6B64\u667A\u80FD\u4F53\u5C1A\u672A\u8BBE\u7F6E\u8BED\u97F3\u529F\u80FD",
   operatorOnboardBody: "\u8BF7\u8054\u7CFB\u6B64\u667A\u80FD\u4F53\u7684\u7BA1\u7406\u5458\uFF0C\u5B8C\u6210 Fish Audio \u8BBE\u7F6E\u3002",
@@ -1700,6 +2172,7 @@ var zh = {
   onboardBody: (profile) => `\u58F0\u97F3\u529F\u80FD\u9700\u8981\u5728${agentName2(profile)}\u4E0A\u914D\u7F6E Fish Audio API \u5BC6\u94A5\u3002`,
   onboardFreeModel: "\u65B0\u8D26\u6237\u53EF\u4EE5\u5148\u4F7F\u7528\u514D\u8D39\u7684 s3-pro-free \u6A21\u578B\uFF0C\u4F46\u987B\u9075\u5B88\u5408\u7406\u4F7F\u7528\u9650\u5236\u3002",
   onboardStep1: "\u5728 fish.audio \u521B\u5EFA\u514D\u8D39 API \u5BC6\u94A5",
+  onboardAgentKey: "\u9009\u62E9\u201C\u8F93\u5165 API \u5BC6\u94A5\u201D\uFF0C\u5728\u6B64\u667A\u80FD\u4F53\u7684 Fish Audio \u8BBE\u7F6E\u4E2D\u7C98\u8D34\u5BC6\u94A5\u5E76\u4FDD\u5B58\u3002",
   onboardStep2: "\u9009\u62E9\u201C\u8F93\u5165 API \u5BC6\u94A5\u201D\uFF0C\u5728\u201C\u667A\u80FD\u4F53\u8BBE\u7F6E\u201D\u7684 Fish Audio API key \u5B57\u6BB5\u4E2D\u7C98\u8D34\u5BC6\u94A5\u5E76\u4FDD\u5B58\u3002\u65E7\u7248 Desktop \u6CA1\u6709\u8BBE\u7F6E \u25B8 \u63D2\u4EF6\uFF1A\u8BF7\u4F7F\u7528\u6280\u80FD\u4E0E\u5DE5\u5177 \u25B8 \u63D2\u4EF6\u4E2D fish-audio \u884C\u7684\u9F7F\u8F6E\u56FE\u6807\u3002",
   getKey: "\u83B7\u53D6 API \u5BC6\u94A5",
   enterKey: "\u8F93\u5165 API \u5BC6\u94A5",
@@ -1725,7 +2198,7 @@ var zh = {
     pl: "\u6CE2\u5170\u8BED"
   },
   favouritesOnly: "\u6536\u85CF",
-  billedNote: "\u8BD5\u542C\u4F1A\u64AD\u653E\u4E00\u5C0F\u6BB5\u6837\u672C\uFF0C\u8D39\u7528\u8BA1\u5165\u4F60\u7684 Fish Audio \u8D26\u6237\u3002",
+  billedNote: "\u751F\u6210\u8BD5\u542C\u6837\u672C\u4F1A\u6536\u8D39\u3002\u91CD\u64AD\u7F13\u5B58\u7684\u97F3\u9891\u514D\u8D39\u3002",
   previewText: "\u8BD5\u542C\u6587\u672C",
   previewTextPlaceholder: "\u8F93\u5165\u4E00\u6BB5\u6587\u5B57\uFF0C\u542C\u6BCF\u4E2A\u58F0\u97F3\u6717\u8BFB",
   previewTextHint: (n) => `\u53EF\u9009\uFF0C\u6700\u591A ${n} \u4E2A\u5B57\u7B26\uFF1B\u7559\u7A7A\u5219\u64AD\u653E\u4E00\u53E5\u7B80\u77ED\u7684\u9ED8\u8BA4\u8BED\u53E5\u3002`,
@@ -1896,8 +2369,37 @@ var zhHant = {
   paletteVoices: "Fish Audio\uFF1A\u8072\u97F3",
   paletteAccount: "Fish Audio\uFF1A\u5E33\u6236",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 \u8A2D\u5B9A",
+  voiceSettings: "\u8A9E\u97F3\u8A2D\u5B9A",
+  speech: "\u8A9E\u97F3\u5408\u6210",
+  dictation: "\u807D\u5BEB",
+  conversation: "\u5C0D\u8A71",
+  auto: "\u81EA\u52D5",
+  disabled: "\u5DF2\u505C\u7528",
+  chained: "\u4E32\u63A5",
+  hermesVoice: "Hermes \u8A9E\u97F3\u8A2D\u5B9A",
+  afterVerification: "\u9A57\u8B49 API \u91D1\u9470\u5F8C",
+  replacesProvider: (provider) => `\u53D6\u4EE3 ${provider}`,
+  selectSpeech: "\u4F7F\u7528 Fish \u6717\u8B80",
+  selectDictation: "\u4F7F\u7528 Fish \u807D\u5BEB",
+  speechEnabled: "\u5DF2\u6539\u7528 Fish Audio \u6717\u8B80\u56DE\u8986\u3002",
+  dictationEnabled: "\u5DF2\u6539\u7528 Fish Audio \u9032\u884C\u807D\u5BEB\u3002",
+  replaceSpeech: (provider, profile) => `\u5C07 ${profile} \u7684\u6717\u8B80\u670D\u52D9\u5F9E ${provider} \u5207\u63DB\u81F3 Fish Audio\uFF1F`,
+  replaceDictation: (provider, profile) => `\u5C07 ${profile} \u7684\u807D\u5BEB\u670D\u52D9\u5F9E ${provider} \u5207\u63DB\u81F3 Fish Audio\uFF1F`,
+  providerCost: "\u65E5\u5F8C\u7684\u5167\u5BB9\u6703\u50B3\u9001\u81F3 Fish Audio\uFF0C\u53EF\u80FD\u7522\u751F\u8CBB\u7528\u3002",
+  confirm: "\u78BA\u8A8D",
+  providerChanged: "\u8A2D\u5B9A\u5DF2\u8B8A\u66F4\uFF0C\u8ACB\u6AA2\u67E5\u76EE\u524D\u7684\u670D\u52D9\u4F9B\u61C9\u5546\u4E26\u91CD\u8A66\u3002",
+  gptLiveHint: "GPT-Live \u4F7F\u7528\u81EA\u5DF1\u7684\u8072\u97F3\u3002\u82E5\u8981\u5728\u5C0D\u8A71\u4E2D\u4F7F\u7528\u9019\u4E9B\u670D\u52D9\uFF0C\u8ACB\u5728 Hermes \u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u9078\u64C7\u4E32\u63A5\u6A21\u5F0F\u3002",
+  switchAgent: "\u82E5\u8981\u7BA1\u7406\u8072\u97F3\uFF0C\u8ACB\u5728\u804A\u5929\u8207\u5074\u908A\u6B04\u4E2D\u9078\u64C7\u76F8\u540C\u7684\u4EE3\u7406\u7A0B\u5F0F\u8207\u88DD\u7F6E\u3002",
+  savedForFish: "\u5DF2\u70BA Fish \u5132\u5B58",
+  savedVoice: (title) => `\u5DF2\u70BA Fish Audio \u5132\u5B58 ${title}\u3002`,
+  switchSpeech: (provider) => `\u56DE\u8986\u4ECD\u7531 ${provider} \u6717\u8B80\u3002`,
+  replay: "\u91CD\u64AD",
+  replayVoice: (title) => `\u5F9E\u5FEB\u53D6\u91CD\u64AD ${title}`,
+  playbackFailed: "\u7121\u6CD5\u64AD\u653E\u6B64\u7BC4\u4F8B\u3002\u8ACB\u6AA2\u67E5\u97F3\u8A0A\u8F38\u51FA\u4E26\u91CD\u8A66\u3002",
+  designExpired: "\u4E00\u500B\u8A2D\u8A08\u5DF2\u904E\u671F\uFF0C\u60A8\u53EF\u4EE5\u91CD\u65B0\u7522\u751F\u5019\u9078\u8072\u97F3\u3002",
+  checkPlugin: "\u8ACB\u6AA2\u67E5\u6B64\u4EE3\u7406\u7A0B\u5F0F\u662F\u5426\u5DF2\u5B89\u88DD\u4E26\u555F\u7528 Fish Audio\u3002\u5982\u679C\u525B\u555F\u7528\uFF0C\u8ACB\u5148\u91CD\u8A66\uFF0C\u518D\u8003\u616E\u91CD\u65B0\u555F\u52D5\u9598\u9053\u3002",
   forAgent: (profile) => `\u7528\u65BC${agentName3(profile)}`,
-  notSetUp: (profile) => `${agentName3(profile)}\u6240\u5728\u7684\u96FB\u8166\u5C1A\u672A\u8A2D\u5B9A Fish Audio\u3002\u8ACB\u5728\u8A72\u96FB\u8166\u4E0A\u5B89\u88DD\u4E26\u555F\u7528\u5916\u639B\uFF0C\u7136\u5F8C\u91CD\u65B0\u555F\u52D5\u9598\u9053\u3002`,
   tabs: { library: "\u8072\u97F3\u5EAB", mine: "\u6211\u7684\u8072\u97F3", create: "\u5EFA\u7ACB", account: "\u5E33\u6236" },
   operatorOnboardTitle: "\u6B64\u4EE3\u7406\u5C1A\u672A\u8A2D\u5B9A\u8A9E\u97F3\u529F\u80FD",
   operatorOnboardBody: "\u8ACB\u806F\u7D61\u6B64\u4EE3\u7406\u7684\u7BA1\u7406\u54E1\uFF0C\u5B8C\u6210 Fish Audio \u8A2D\u5B9A\u3002",
@@ -1908,6 +2410,7 @@ var zhHant = {
   onboardBody: (profile) => `\u8072\u97F3\u529F\u80FD\u9700\u8981\u5728${agentName3(profile)}\u4E0A\u8A2D\u5B9A Fish Audio API \u91D1\u9470\u3002`,
   onboardFreeModel: "\u65B0\u5E33\u6236\u53EF\u4EE5\u5148\u4F7F\u7528\u514D\u8CBB\u7684 s3-pro-free \u6A21\u578B\uFF0C\u4F46\u9808\u9075\u5B88\u5408\u7406\u4F7F\u7528\u9650\u5236\u3002",
   onboardStep1: "\u5728 fish.audio \u5EFA\u7ACB\u514D\u8CBB API \u91D1\u9470",
+  onboardAgentKey: "\u9078\u64C7\u300C\u8F38\u5165 API \u91D1\u9470\u300D\uFF0C\u5728\u6B64\u4EE3\u7406\u7A0B\u5F0F\u7684 Fish Audio \u8A2D\u5B9A\u4E2D\u8CBC\u4E0A\u91D1\u9470\u4E26\u5132\u5B58\u3002",
   onboardStep2: "\u9078\u64C7\u300C\u8F38\u5165 API \u91D1\u9470\u300D\uFF0C\u5728\u300C\u4EE3\u7406\u7A0B\u5F0F\u8A2D\u5B9A\u300D\u7684 Fish Audio API key \u6B04\u4F4D\u8CBC\u4E0A\u91D1\u9470\u4E26\u5132\u5B58\u3002\u820A\u7248 Desktop \u6C92\u6709\u8A2D\u5B9A \u25B8 \u5916\u639B\uFF1A\u8ACB\u4F7F\u7528\u6280\u80FD\u8207\u5DE5\u5177 \u25B8 \u5916\u639B\u4E2D fish-audio \u5217\u7684\u9F52\u8F2A\u5716\u793A\u3002",
   getKey: "\u53D6\u5F97 API \u91D1\u9470",
   enterKey: "\u8F38\u5165 API \u91D1\u9470",
@@ -1933,7 +2436,7 @@ var zhHant = {
     pl: "\u6CE2\u862D\u6587"
   },
   favouritesOnly: "\u6536\u85CF",
-  billedNote: "\u8A66\u807D\u6703\u64AD\u653E\u4E00\u5C0F\u6BB5\u7BC4\u4F8B\uFF0C\u8CBB\u7528\u8A08\u5165\u60A8\u7684 Fish Audio \u5E33\u6236\u3002",
+  billedNote: "\u7522\u751F\u8A66\u807D\u7BC4\u4F8B\u6703\u6536\u8CBB\u3002\u91CD\u64AD\u5FEB\u53D6\u7684\u97F3\u8A0A\u514D\u8CBB\u3002",
   previewText: "\u8A66\u807D\u6587\u5B57",
   previewTextPlaceholder: "\u8F38\u5165\u4E00\u6BB5\u6587\u5B57\uFF0C\u807D\u6BCF\u500B\u8072\u97F3\u6717\u8B80",
   previewTextHint: (n) => `\u9078\u586B\uFF0C\u6700\u591A ${n} \u500B\u5B57\u5143\uFF1B\u7559\u7A7A\u5247\u64AD\u653E\u4E00\u53E5\u7C21\u77ED\u7684\u9810\u8A2D\u8A9E\u53E5\u3002`,
@@ -2104,8 +2607,37 @@ var ja = {
   paletteVoices: "Fish Audio\uFF1A\u30DC\u30A4\u30B9",
   paletteAccount: "Fish Audio\uFF1A\u30A2\u30AB\u30A6\u30F3\u30C8",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 \u30BB\u30C3\u30C8\u30A2\u30C3\u30D7",
+  voiceSettings: "\u97F3\u58F0\u8A2D\u5B9A",
+  speech: "\u8AAD\u307F\u4E0A\u3052",
+  dictation: "\u97F3\u58F0\u5165\u529B",
+  conversation: "\u4F1A\u8A71",
+  auto: "\u81EA\u52D5",
+  disabled: "\u30AA\u30D5",
+  chained: "\u9023\u643A\u30E2\u30FC\u30C9",
+  hermesVoice: "Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A",
+  afterVerification: "API \u30AD\u30FC\u306E\u78BA\u8A8D\u5F8C",
+  replacesProvider: (provider) => `${provider} \u304B\u3089\u5207\u308A\u66FF\u3048`,
+  selectSpeech: "Fish \u3067\u8AAD\u307F\u4E0A\u3052\u308B",
+  selectDictation: "Fish \u3067\u97F3\u58F0\u5165\u529B",
+  speechEnabled: "Fish Audio \u304C\u8FD4\u4FE1\u3092\u8AAD\u307F\u4E0A\u3052\u307E\u3059\u3002",
+  dictationEnabled: "\u97F3\u58F0\u5165\u529B\u306B Fish Audio \u3092\u4F7F\u7528\u3057\u307E\u3059\u3002",
+  replaceSpeech: (provider, profile) => `${profile} \u306E\u8AAD\u307F\u4E0A\u3052\u3092 ${provider} \u304B\u3089 Fish Audio \u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u304B\uFF1F`,
+  replaceDictation: (provider, profile) => `${profile} \u306E\u97F3\u58F0\u5165\u529B\u3092 ${provider} \u304B\u3089 Fish Audio \u306B\u5207\u308A\u66FF\u3048\u307E\u3059\u304B\uFF1F`,
+  providerCost: "\u4ECA\u5F8C\u306E\u5185\u5BB9\u306F Fish Audio \u306B\u9001\u4FE1\u3055\u308C\u3001\u6599\u91D1\u304C\u767A\u751F\u3059\u308B\u5834\u5408\u304C\u3042\u308A\u307E\u3059\u3002",
+  confirm: "\u78BA\u5B9A",
+  providerChanged: "\u8A2D\u5B9A\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\u73FE\u5728\u306E\u30D7\u30ED\u30D0\u30A4\u30C0\u30FC\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  gptLiveHint: "GPT-Live \u306F\u72EC\u81EA\u306E\u97F3\u58F0\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002\u4F1A\u8A71\u306B\u3053\u308C\u3089\u306E\u30B5\u30FC\u30D3\u30B9\u3092\u4F7F\u3046\u306B\u306F\u3001Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A\u3067\u9023\u643A\u30E2\u30FC\u30C9\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  switchAgent: "\u97F3\u58F0\u3092\u7BA1\u7406\u3059\u308B\u306B\u306F\u3001\u30C1\u30E3\u30C3\u30C8\u3068\u30B5\u30A4\u30C9\u30D0\u30FC\u3067\u540C\u3058\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u3068\u30DE\u30B7\u30F3\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  savedForFish: "Fish \u7528\u306B\u4FDD\u5B58\u6E08\u307F",
+  savedVoice: (title) => `\u300C${title}\u300D\u3092 Fish Audio \u7528\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002`,
+  switchSpeech: (provider) => `\u8FD4\u4FE1\u306E\u8AAD\u307F\u4E0A\u3052\u306F\u5F15\u304D\u7D9A\u304D ${provider} \u3067\u3059\u3002`,
+  replay: "\u518D\u751F",
+  replayVoice: (title) => `\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u300C${title}\u300D\u3092\u518D\u751F`,
+  playbackFailed: "\u30B5\u30F3\u30D7\u30EB\u3092\u518D\u751F\u3067\u304D\u307E\u305B\u3093\u3002\u97F3\u58F0\u51FA\u529B\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  designExpired: "\u30C7\u30B6\u30A4\u30F3\u306E\u6709\u52B9\u671F\u9650\u304C\u5207\u308C\u307E\u3057\u305F\u3002\u65B0\u3057\u3044\u5019\u88DC\u3092\u4F5C\u6210\u3067\u304D\u307E\u3059\u3002",
+  checkPlugin: "\u3053\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306B Fish Audio \u304C\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3055\u308C\u3001\u6709\u52B9\u306B\u306A\u3063\u3066\u3044\u308B\u304B\u78BA\u8A8D\u3057\u3066\u304F\u3060\u3055\u3044\u3002\u6709\u52B9\u306B\u3057\u305F\u76F4\u5F8C\u306F\u3001\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4\u3092\u518D\u8D77\u52D5\u3059\u308B\u524D\u306B\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   forAgent: (profile) => `${agentName4(profile)}\u7528`,
-  notSetUp: (profile) => `${agentName4(profile)}\u306E\u30DE\u30B7\u30F3\u3067\u306F Fish Audio \u304C\u307E\u3060\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093\u3002\u305D\u306E\u30DE\u30B7\u30F3\u306B\u30D7\u30E9\u30B0\u30A4\u30F3\u3092\u30A4\u30F3\u30B9\u30C8\u30FC\u30EB\u3057\u3066\u6709\u52B9\u306B\u3057\u3001\u30B2\u30FC\u30C8\u30A6\u30A7\u30A4\u3092\u518D\u8D77\u52D5\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
   tabs: { library: "\u30E9\u30A4\u30D6\u30E9\u30EA", mine: "\u30DE\u30A4\u30DC\u30A4\u30B9", create: "\u4F5C\u6210", account: "\u30A2\u30AB\u30A6\u30F3\u30C8" },
   operatorOnboardTitle: "\u3053\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306E\u97F3\u58F0\u6A5F\u80FD\u306F\u307E\u3060\u8A2D\u5B9A\u3055\u308C\u3066\u3044\u307E\u305B\u3093",
   operatorOnboardBody: "\u3053\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306E\u904B\u7528\u8005\u306B Fish Audio \u306E\u8A2D\u5B9A\u3092\u5B8C\u4E86\u3059\u308B\u3088\u3046\u4F9D\u983C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
@@ -2116,6 +2648,7 @@ var ja = {
   onboardBody: (profile) => `\u30DC\u30A4\u30B9\u3092\u4F7F\u3046\u306B\u306F\u3001${agentName4(profile)}\u306B Fish Audio API \u30AD\u30FC\u304C\u5FC5\u8981\u3067\u3059\u3002`,
   onboardFreeModel: "\u65B0\u3057\u3044\u30A2\u30AB\u30A6\u30F3\u30C8\u3067\u306F\u3001\u30D5\u30A7\u30A2\u30E6\u30FC\u30B9\u5236\u9650\u306E\u7BC4\u56F2\u5185\u3067\u7121\u6599\u306E s3-pro-free \u30E2\u30C7\u30EB\u3092\u5229\u7528\u3067\u304D\u307E\u3059\u3002",
   onboardStep1: "fish.audio \u3067\u7121\u6599\u306E API \u30AD\u30FC\u3092\u4F5C\u6210",
+  onboardAgentKey: "\u300CAPI \u30AD\u30FC\u3092\u5165\u529B\u300D\u3092\u9078\u3073\u3001\u3053\u306E\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u306E Fish Audio \u8A2D\u5B9A\u306B\u30AD\u30FC\u3092\u8CBC\u308A\u4ED8\u3051\u3066\u4FDD\u5B58\u3057\u307E\u3059\u3002",
   onboardStep2: "\u300CAPI \u30AD\u30FC\u3092\u5165\u529B\u300D\u3092\u9078\u3073\u3001\u300C\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u8A2D\u5B9A\u300D\u306E Fish Audio API key \u6B04\u306B\u30AD\u30FC\u3092\u8CBC\u308A\u4ED8\u3051\u3066\u4FDD\u5B58\u3057\u307E\u3059\u3002\u8A2D\u5B9A \u25B8 \u30D7\u30E9\u30B0\u30A4\u30F3 \u304C\u306A\u3044\u65E7\u30D0\u30FC\u30B8\u30E7\u30F3\u3067\u306F\u3001\u30B9\u30AD\u30EB\u3068\u30C4\u30FC\u30EB \u25B8 \u30D7\u30E9\u30B0\u30A4\u30F3 \u306E fish-audio \u306E\u884C\u306E\u6B6F\u8ECA\u30A2\u30A4\u30B3\u30F3\u3092\u4F7F\u3044\u307E\u3059\u3002",
   getKey: "API \u30AD\u30FC\u3092\u53D6\u5F97",
   enterKey: "API \u30AD\u30FC\u3092\u5165\u529B",
@@ -2141,7 +2674,7 @@ var ja = {
     pl: "\u30DD\u30FC\u30E9\u30F3\u30C9\u8A9E"
   },
   favouritesOnly: "\u304A\u6C17\u306B\u5165\u308A",
-  billedNote: "\u8A66\u8074\u3067\u306F\u77ED\u3044\u30B5\u30F3\u30D7\u30EB\u304C\u518D\u751F\u3055\u308C\u3001Fish Audio \u30A2\u30AB\u30A6\u30F3\u30C8\u306B\u8AB2\u91D1\u3055\u308C\u307E\u3059\u3002",
+  billedNote: "\u8A66\u8074\u7528\u30B5\u30F3\u30D7\u30EB\u306E\u751F\u6210\u306F\u6709\u6599\u3067\u3059\u3002\u30AD\u30E3\u30C3\u30B7\u30E5\u304B\u3089\u306E\u518D\u751F\u306F\u7121\u6599\u3067\u3059\u3002",
   previewText: "\u8A66\u8074\u30C6\u30AD\u30B9\u30C8",
   previewTextPlaceholder: "\u5404\u30DC\u30A4\u30B9\u306B\u8AAD\u307E\u305B\u305F\u3044\u6587\u7AE0\u3092\u5165\u529B",
   previewTextHint: (n) => `\u4EFB\u610F\u3001\u6700\u5927 ${n} \u6587\u5B57\u3002\u7A7A\u6B04\u306E\u5834\u5408\u306F\u77ED\u3044\u65E2\u5B9A\u306E\u6587\u3092\u518D\u751F\u3057\u307E\u3059\u3002`,
@@ -2314,8 +2847,37 @@ var ar = {
   paletteVoices: "Fish Audio: \u0627\u0644\u0623\u0635\u0648\u0627\u062A",
   paletteAccount: "Fish Audio: \u0627\u0644\u062D\u0633\u0627\u0628",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 \u0627\u0644\u0625\u0639\u062F\u0627\u062F",
+  voiceSettings: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0635\u0648\u062A",
+  speech: "\u0627\u0644\u0646\u0637\u0642",
+  dictation: "\u0627\u0644\u0625\u0645\u0644\u0627\u0621",
+  conversation: "\u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629",
+  auto: "\u062A\u0644\u0642\u0627\u0626\u064A",
+  disabled: "\u0645\u062A\u0648\u0642\u0641",
+  chained: "\u0645\u062A\u0633\u0644\u0633\u0644",
+  hermesVoice: "\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes",
+  afterVerification: "\u0628\u0639\u062F \u0627\u0644\u062A\u062D\u0642\u0642 \u0645\u0646 \u0645\u0641\u062A\u0627\u062D API",
+  replacesProvider: (provider) => `\u0628\u062F\u0644\u0627\u064B \u0645\u0646 ${isolate(provider)}`,
+  selectSpeech: "\u0627\u0633\u062A\u062E\u062F\u0627\u0645 Fish \u0644\u0644\u0646\u0637\u0642",
+  selectDictation: "\u0627\u0633\u062A\u062E\u062F\u0627\u0645 Fish \u0644\u0644\u0625\u0645\u0644\u0627\u0621",
+  speechEnabled: "\u064A\u0642\u0631\u0623 Fish Audio \u0627\u0644\u0631\u062F\u0648\u062F \u0627\u0644\u0622\u0646.",
+  dictationEnabled: "\u064A\u0646\u0633\u062E Fish Audio \u0627\u0644\u0625\u0645\u0644\u0627\u0621 \u0627\u0644\u0622\u0646.",
+  replaceSpeech: (provider, profile) => `\u0647\u0644 \u062A\u0631\u064A\u062F \u062A\u0628\u062F\u064A\u0644 \u062E\u062F\u0645\u0629 \u0627\u0644\u0646\u0637\u0642 \u0645\u0646 ${isolate(provider)} \u0625\u0644\u0649 Fish Audio \u0644\u0644\u0648\u0643\u064A\u0644 ${isolate(profile)}\u061F`,
+  replaceDictation: (provider, profile) => `\u0647\u0644 \u062A\u0631\u064A\u062F \u062A\u0628\u062F\u064A\u0644 \u062E\u062F\u0645\u0629 \u0627\u0644\u0625\u0645\u0644\u0627\u0621 \u0645\u0646 ${isolate(provider)} \u0625\u0644\u0649 Fish Audio \u0644\u0644\u0648\u0643\u064A\u0644 ${isolate(profile)}\u061F`,
+  providerCost: "\u0633\u064A\u064F\u0631\u0633\u0644 \u0627\u0644\u0645\u062D\u062A\u0648\u0649 \u0627\u0644\u0644\u0627\u062D\u0642 \u0625\u0644\u0649 Fish Audio \u0648\u0642\u062F \u062A\u064F\u0641\u0631\u0636 \u0631\u0633\u0648\u0645.",
+  confirm: "\u062A\u0623\u0643\u064A\u062F",
+  providerChanged: "\u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A. \u0631\u0627\u062C\u0639 \u0645\u0632\u0648\u0651\u062F\u064A \u0627\u0644\u062E\u062F\u0645\u0629 \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
+  gptLiveHint: "\u064A\u0633\u062A\u062E\u062F\u0645 GPT-Live \u0635\u0648\u062A\u0647 \u0627\u0644\u062E\u0627\u0635. \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0647\u0630\u0647 \u0627\u0644\u062E\u062F\u0645\u0627\u062A \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629.",
+  switchAgent: "\u0644\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0623\u0635\u0648\u0627\u062A\u060C \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0643\u064A\u0644 \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u0646\u0641\u0633\u064A\u0647\u0645\u0627 \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0648\u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u062C\u0627\u0646\u0628\u064A.",
+  savedForFish: "\u0645\u062D\u0641\u0648\u0638 \u0644\u0640 Fish",
+  savedVoice: (title) => `\u062D\u064F\u0641\u0638 ${isolate(title)} \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0647 \u0645\u0639 Fish Audio.`,
+  switchSpeech: (provider) => `\u0645\u0627 \u0632\u0627\u0644 ${isolate(provider)} \u064A\u0642\u0631\u0623 \u0627\u0644\u0631\u062F\u0648\u062F.`,
+  replay: "\u0625\u0639\u0627\u062F\u0629 \u0627\u0644\u062A\u0634\u063A\u064A\u0644",
+  replayVoice: (title) => `\u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 ${isolate(title)} \u0645\u0646 \u0627\u0644\u0630\u0627\u0643\u0631\u0629 \u0627\u0644\u0645\u0624\u0642\u062A\u0629`,
+  playbackFailed: "\u062A\u0639\u0630\u0631 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629. \u062A\u062D\u0642\u0651\u0642 \u0645\u0646 \u0645\u062E\u0631\u062C \u0627\u0644\u0635\u0648\u062A \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
+  designExpired: "\u0627\u0646\u062A\u0647\u062A \u0635\u0644\u0627\u062D\u064A\u0629 \u0623\u062D\u062F \u0627\u0644\u062A\u0635\u0627\u0645\u064A\u0645. \u064A\u0645\u0643\u0646\u0643 \u0625\u0646\u0634\u0627\u0621 \u0623\u0635\u0648\u0627\u062A \u0645\u0631\u0634\u062D\u0629 \u062C\u062F\u064A\u062F\u0629.",
+  checkPlugin: "\u062A\u0623\u0643\u0651\u062F \u0645\u0646 \u062A\u062B\u0628\u064A\u062A Fish Audio \u0648\u062A\u0641\u0639\u064A\u0644\u0647 \u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644. \u0625\u0630\u0627 \u0641\u0639\u0651\u0644\u062A\u0647 \u0644\u0644\u062A\u0648 \u0641\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627 \u0642\u0628\u0644 \u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0628\u0648\u0627\u0628\u0629.",
   forAgent: (profile) => profile && profile !== "default" ? `\u0644\u0644\u0648\u0643\u064A\u0644 ${isolate(profile)}` : "\u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644",
-  notSetUp: (profile) => `\u0644\u0645 \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F Fish Audio \u0639\u0644\u0649 \u062C\u0647\u0627\u0632 ${isolate(agentName5(profile))} \u0628\u0639\u062F. \u062B\u0628\u0651\u062A \u0627\u0644\u0625\u0636\u0627\u0641\u0629 \u0647\u0646\u0627\u0643\u060C \u0648\u0641\u0639\u0651\u0644\u0647\u0627\u060C \u062B\u0645 \u0623\u0639\u062F \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0628\u0648\u0627\u0628\u0629.`,
   tabs: { library: "\u0627\u0644\u0645\u0643\u062A\u0628\u0629", mine: "\u0623\u0635\u0648\u0627\u062A\u064A", create: "\u0625\u0646\u0634\u0627\u0621", account: "\u0627\u0644\u062D\u0633\u0627\u0628" },
   operatorOnboardTitle: "\u0644\u0645 \u064A\u062A\u0645 \u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0635\u0648\u062A \u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644 \u0628\u0639\u062F",
   operatorOnboardBody: "\u0627\u0637\u0644\u0628 \u0645\u0646 \u0645\u0634\u063A\u0651\u0644 \u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644 \u0625\u0643\u0645\u0627\u0644 \u0625\u0639\u062F\u0627\u062F Fish Audio.",
@@ -2326,6 +2888,7 @@ var ar = {
   onboardBody: (profile) => `\u062A\u062D\u062A\u0627\u062C \u0627\u0644\u0623\u0635\u0648\u0627\u062A \u0625\u0644\u0649 \u0645\u0641\u062A\u0627\u062D API \u0644\u0640 Fish Audio \u0644\u062F\u0649 ${isolate(agentName5(profile))}.`,
   onboardFreeModel: "\u064A\u0645\u0643\u0646 \u0644\u0644\u062D\u0633\u0627\u0628\u0627\u062A \u0627\u0644\u062C\u062F\u064A\u062F\u0629 \u0627\u0644\u0628\u062F\u0621 \u0628\u0627\u0644\u0646\u0645\u0648\u0630\u062C \u0627\u0644\u0645\u062C\u0627\u0646\u064A s3-pro-free \u0636\u0645\u0646 \u062D\u062F\u0648\u062F \u0627\u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0627\u0644\u0639\u0627\u062F\u0644.",
   onboardStep1: "\u0623\u0646\u0634\u0626 \u0645\u0641\u062A\u0627\u062D API \u0645\u062C\u0627\u0646\u064A\u064B\u0627 \u0639\u0644\u0649 fish.audio",
+  onboardAgentKey: "\u0627\u062E\u062A\u0631 \xAB\u0625\u062F\u062E\u0627\u0644 \u0645\u0641\u062A\u0627\u062D API\xBB\u060C \u0648\u0627\u0644\u0635\u0642 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A Fish Audio \u0644\u0647\u0630\u0627 \u0627\u0644\u0648\u0643\u064A\u0644 \u062B\u0645 \u0627\u062D\u0641\u0638\u0647.",
   onboardStep2: "\u0627\u062E\u062A\u0631 \xAB\u0625\u062F\u062E\u0627\u0644 \u0645\u0641\u062A\u0627\u062D API\xBB\u060C \u0648\u0627\u0644\u0635\u0642 \u0627\u0644\u0645\u0641\u062A\u0627\u062D \u0641\u064A \u062D\u0642\u0644 Fish Audio API key \u0636\u0645\u0646 \xAB\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0627\u0644\u0648\u0643\u064A\u0644\xBB \u062B\u0645 \u0627\u062D\u0641\u0638\u0647. \u0644\u0627 \u062A\u062D\u062A\u0648\u064A \u0625\u0635\u062F\u0627\u0631\u0627\u062A Desktop \u0627\u0644\u0623\u0642\u062F\u0645 \u0639\u0644\u0649 \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A \u25C2 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A: \u0627\u0633\u062A\u062E\u062F\u0645 \u0641\u064A\u0647\u0627 \u0631\u0645\u0632 \u0627\u0644\u062A\u0631\u0633 \u0641\u064A \u0635\u0641 fish-audio \u0636\u0645\u0646 \u0627\u0644\u0645\u0647\u0627\u0631\u0627\u062A \u25C2 \u0627\u0644\u0625\u0636\u0627\u0641\u0627\u062A.",
   getKey: "\u0627\u0644\u062D\u0635\u0648\u0644 \u0639\u0644\u0649 \u0645\u0641\u062A\u0627\u062D API",
   enterKey: "\u0625\u062F\u062E\u0627\u0644 \u0645\u0641\u062A\u0627\u062D API",
@@ -2351,7 +2914,7 @@ var ar = {
     pl: "\u0627\u0644\u0628\u0648\u0644\u0646\u062F\u064A\u0629"
   },
   favouritesOnly: "\u0627\u0644\u0645\u0641\u0636\u0644\u0629",
-  billedNote: "\u062A\u0634\u063A\u0651\u0644 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629 \u0639\u064A\u0646\u0629 \u0642\u0635\u064A\u0631\u0629 \u0648\u062A\u064F\u062D\u062A\u0633\u0628 \u062A\u0643\u0644\u0641\u062A\u0647\u0627 \u0639\u0644\u0649 \u062D\u0633\u0627\u0628\u0643 \u0641\u064A Fish Audio.",
+  billedNote: "\u062A\u064F\u062D\u062A\u0633\u0628 \u062A\u0643\u0644\u0641\u0629 \u0639\u0646\u062F \u0625\u0646\u0634\u0627\u0621 \u0639\u064A\u0646\u0629 \u0644\u0644\u0645\u0639\u0627\u064A\u0646\u0629. \u0625\u0639\u0627\u062F\u0629 \u062A\u0634\u063A\u064A\u0644 \u0627\u0644\u0639\u064A\u0646\u0629 \u0627\u0644\u0645\u062D\u0641\u0648\u0638\u0629 \u0645\u0624\u0642\u062A\u064B\u0627 \u0645\u062C\u0627\u0646\u064A\u0629.",
   previewText: "\u0646\u0635 \u0627\u0644\u0645\u0639\u0627\u064A\u0646\u0629",
   previewTextPlaceholder: "\u0627\u0643\u062A\u0628 \u0646\u0635\u064B\u0627 \u0644\u062A\u0633\u0645\u0639 \u0643\u0644 \u0635\u0648\u062A \u064A\u0642\u0631\u0624\u0647",
   previewTextHint: (n) => `\u0627\u062E\u062A\u064A\u0627\u0631\u064A\u060C \u062D\u062A\u0649 ${isolate(n)} \u062D\u0631\u0641\u061B \u0625\u0630\u0627 \u062A\u064F\u0631\u0643 \u0641\u0627\u0631\u063A\u064B\u0627 \u062A\u064F\u0634\u063A\u064E\u0651\u0644 \u062C\u0645\u0644\u0629 \u0642\u0635\u064A\u0631\u0629 \u0627\u0641\u062A\u0631\u0627\u0636\u064A\u0629.`,
@@ -2522,8 +3085,37 @@ var ru = {
   paletteVoices: "Fish Audio: \u0413\u043E\u043B\u043E\u0441\u0430",
   paletteAccount: "Fish Audio: \u0410\u043A\u043A\u0430\u0443\u043D\u0442",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430",
+  voiceSettings: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0433\u043E\u043B\u043E\u0441\u0430",
+  speech: "\u041E\u0437\u0432\u0443\u0447\u043A\u0430",
+  dictation: "\u0414\u0438\u043A\u0442\u043E\u0432\u043A\u0430",
+  conversation: "\u0420\u0430\u0437\u0433\u043E\u0432\u043E\u0440",
+  auto: "\u0410\u0432\u0442\u043E",
+  disabled: "\u0412\u044B\u043A\u043B.",
+  chained: "\u041F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435",
+  hermesVoice: "\u0413\u043E\u043B\u043E\u0441 Hermes",
+  afterVerification: "\u041F\u043E\u0441\u043B\u0435 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0438 API-\u043A\u043B\u044E\u0447\u0430",
+  replacesProvider: (provider) => `\u0432\u043C\u0435\u0441\u0442\u043E ${provider}`,
+  selectSpeech: "\u041E\u0437\u0432\u0443\u0447\u043A\u0430 \u0447\u0435\u0440\u0435\u0437 Fish",
+  selectDictation: "\u0414\u0438\u043A\u0442\u043E\u0432\u043A\u0430 \u0447\u0435\u0440\u0435\u0437 Fish",
+  speechEnabled: "\u0422\u0435\u043F\u0435\u0440\u044C \u043E\u0442\u0432\u0435\u0442\u044B \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 Fish Audio.",
+  dictationEnabled: "\u0422\u0435\u043F\u0435\u0440\u044C \u0434\u0438\u043A\u0442\u043E\u0432\u043A\u0443 \u0440\u0430\u0441\u043F\u043E\u0437\u043D\u0430\u0451\u0442 Fish Audio.",
+  replaceSpeech: (provider, profile) => `\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0438\u0441 \u043E\u0437\u0432\u0443\u0447\u043A\u0438 \u0441 ${provider} \u043D\u0430 Fish Audio \u0434\u043B\u044F ${profile}?`,
+  replaceDictation: (provider, profile) => `\u0421\u043C\u0435\u043D\u0438\u0442\u044C \u0441\u0435\u0440\u0432\u0438\u0441 \u0434\u0438\u043A\u0442\u043E\u0432\u043A\u0438 \u0441 ${provider} \u043D\u0430 Fish Audio \u0434\u043B\u044F ${profile}?`,
+  providerCost: "\u0414\u0430\u043D\u043D\u044B\u0435 \u0431\u0443\u0434\u0443\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C\u0441\u044F \u0432 Fish Audio. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u0430 \u043F\u043B\u0430\u0442\u0430 \u0437\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0435.",
+  confirm: "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C",
+  providerChanged: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u044B \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  gptLiveHint: "\u0423 GPT-Live \u0441\u0432\u043E\u0439 \u0433\u043E\u043B\u043E\u0441. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0436\u0438\u043C \u043F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435 \u0432 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 Hermes \u0434\u043B\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F \u044D\u0442\u0438\u0445 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432 \u0432 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0435.",
+  switchAgent: "\u0427\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0433\u043E\u043B\u043E\u0441\u0430\u043C\u0438, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0434\u043D\u043E\u0433\u043E \u0438 \u0442\u043E\u0433\u043E \u0436\u0435 \u0430\u0433\u0435\u043D\u0442\u0430 \u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0447\u0430\u0442\u0435 \u0438 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438.",
+  savedForFish: "\u0414\u043B\u044F Fish",
+  savedVoice: (title) => `\u0413\u043E\u043B\u043E\u0441 ${title} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0434\u043B\u044F Fish Audio.`,
+  switchSpeech: (provider) => `\u041E\u0442\u0432\u0435\u0442\u044B \u0432\u0441\u0451 \u0435\u0449\u0451 \u043E\u0437\u0432\u0443\u0447\u0438\u0432\u0430\u0435\u0442 ${provider}.`,
+  replay: "\u041F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u044C",
+  replayVoice: (title) => `\u0412\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 ${title} \u0438\u0437 \u043A\u0435\u0448\u0430`,
+  playbackFailed: "\u041D\u0435 \u0443\u0434\u0430\u043B\u043E\u0441\u044C \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0441\u0442\u0438 \u043E\u0431\u0440\u0430\u0437\u0435\u0446. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0430\u0443\u0434\u0438\u043E\u0432\u044B\u0445\u043E\u0434 \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
+  designExpired: "\u0421\u0440\u043E\u043A \u0434\u0435\u0439\u0441\u0442\u0432\u0438\u044F \u0432\u0430\u0440\u0438\u0430\u043D\u0442\u0430 \u0438\u0441\u0442\u0451\u043A. \u041C\u043E\u0436\u043D\u043E \u0441\u043E\u0437\u0434\u0430\u0442\u044C \u043D\u043E\u0432\u044B\u0435 \u0433\u043E\u043B\u043E\u0441\u0430.",
+  checkPlugin: "\u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435, \u0443\u0441\u0442\u0430\u043D\u043E\u0432\u043B\u0435\u043D \u0438 \u0432\u043A\u043B\u044E\u0447\u0451\u043D \u043B\u0438 Fish Audio \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0430\u0433\u0435\u043D\u0442\u0430. \u0415\u0441\u043B\u0438 \u0432\u044B \u0442\u043E\u043B\u044C\u043A\u043E \u0447\u0442\u043E \u0432\u043A\u043B\u044E\u0447\u0438\u043B\u0438 \u043F\u043B\u0430\u0433\u0438\u043D, \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443 \u043F\u0435\u0440\u0435\u0434 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u043A\u043E\u043C \u0448\u043B\u044E\u0437\u0430.",
   forAgent: (profile) => `\u0414\u043B\u044F ${agentName6(profile)}`,
-  notSetUp: (profile) => `Fish Audio \u0435\u0449\u0451 \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D \u043D\u0430 \u043A\u043E\u043C\u043F\u044C\u044E\u0442\u0435\u0440\u0435 ${agentName6(profile)}. \u0423\u0441\u0442\u0430\u043D\u043E\u0432\u0438\u0442\u0435 \u0442\u0430\u043C \u043F\u043B\u0430\u0433\u0438\u043D, \u0432\u043A\u043B\u044E\u0447\u0438\u0442\u0435 \u0435\u0433\u043E \u0438 \u043F\u0435\u0440\u0435\u0437\u0430\u043F\u0443\u0441\u0442\u0438\u0442\u0435 \u0448\u043B\u044E\u0437.`,
   tabs: { library: "\u0411\u0438\u0431\u043B\u0438\u043E\u0442\u0435\u043A\u0430", mine: "\u041C\u043E\u0438 \u0433\u043E\u043B\u043E\u0441\u0430", create: "\u0421\u043E\u0437\u0434\u0430\u0442\u044C", account: "\u0410\u043A\u043A\u0430\u0443\u043D\u0442" },
   operatorOnboardTitle: "\u0413\u043E\u043B\u043E\u0441 \u0434\u043B\u044F \u044D\u0442\u043E\u0433\u043E \u0430\u0433\u0435\u043D\u0442\u0430 \u0435\u0449\u0451 \u043D\u0435 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D",
   operatorOnboardBody: "\u041F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0435 \u043E\u043F\u0435\u0440\u0430\u0442\u043E\u0440\u0430 \u044D\u0442\u043E\u0433\u043E \u0430\u0433\u0435\u043D\u0442\u0430 \u0437\u0430\u0432\u0435\u0440\u0448\u0438\u0442\u044C \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0443 Fish Audio.",
@@ -2534,6 +3126,7 @@ var ru = {
   onboardBody: (profile) => `\u0414\u043B\u044F \u0433\u043E\u043B\u043E\u0441\u043E\u0432 \u043D\u0443\u0436\u0435\u043D API-\u043A\u043B\u044E\u0447 Fish Audio, \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D\u043D\u044B\u0439 \u0434\u043B\u044F ${agentName6(profile)}.`,
   onboardFreeModel: "\u041D\u043E\u0432\u044B\u0435 \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u044B \u043C\u043E\u0433\u0443\u0442 \u043D\u0430\u0447\u0430\u0442\u044C \u0441 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E\u0439 \u043C\u043E\u0434\u0435\u043B\u0438 s3-pro-free \u0441 \u043E\u0433\u0440\u0430\u043D\u0438\u0447\u0435\u043D\u0438\u044F\u043C\u0438 \u0434\u043E\u0431\u0440\u043E\u0441\u043E\u0432\u0435\u0441\u0442\u043D\u043E\u0433\u043E \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F.",
   onboardStep1: "\u0421\u043E\u0437\u0434\u0430\u0439\u0442\u0435 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u044B\u0439 API-\u043A\u043B\u044E\u0447 \u043D\u0430 fish.audio",
+  onboardAgentKey: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0412\u0432\u0435\u0441\u0442\u0438 API-\u043A\u043B\u044E\u0447\xBB, \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043A\u043B\u044E\u0447 \u0432 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 Fish Audio \u044D\u0442\u043E\u0433\u043E \u0430\u0433\u0435\u043D\u0442\u0430 \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435 \u0435\u0433\u043E.",
   onboardStep2: "\u041D\u0430\u0436\u043C\u0438\u0442\u0435 \xAB\u0412\u0432\u0435\u0441\u0442\u0438 API-\u043A\u043B\u044E\u0447\xBB, \u0432\u0441\u0442\u0430\u0432\u044C\u0442\u0435 \u043A\u043B\u044E\u0447 \u0432 \u043F\u043E\u043B\u0435 Fish Audio API key \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \xAB\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0430\u0433\u0435\u043D\u0442\u0430\xBB \u0438 \u0441\u043E\u0445\u0440\u0430\u043D\u0438\u0442\u0435. \u0412 \u0441\u0442\u0430\u0440\u044B\u0445 \u0432\u0435\u0440\u0441\u0438\u044F\u0445 Desktop \u043D\u0435\u0442 \u0440\u0430\u0437\u0434\u0435\u043B\u0430 \u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u25B8 \u041F\u043B\u0430\u0433\u0438\u043D\u044B: \u0442\u0430\u043C \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0439\u0442\u0435 \u0437\u043D\u0430\u0447\u043E\u043A \u0448\u0435\u0441\u0442\u0435\u0440\u0451\u043D\u043A\u0438 \u0432 \u0441\u0442\u0440\u043E\u043A\u0435 fish-audio \u0432 \u0440\u0430\u0437\u0434\u0435\u043B\u0435 \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u043E\u0441\u0442\u0438 \u25B8 \u041F\u043B\u0430\u0433\u0438\u043D\u044B.",
   getKey: "\u041F\u043E\u043B\u0443\u0447\u0438\u0442\u044C API-\u043A\u043B\u044E\u0447",
   enterKey: "\u0412\u0432\u0435\u0441\u0442\u0438 API-\u043A\u043B\u044E\u0447",
@@ -2559,7 +3152,7 @@ var ru = {
     pl: "\u041F\u043E\u043B\u044C\u0441\u043A\u0438\u0439"
   },
   favouritesOnly: "\u0418\u0437\u0431\u0440\u0430\u043D\u043D\u043E\u0435",
-  billedNote: "\u041F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u043E\u0434\u0438\u0442 \u043A\u043E\u0440\u043E\u0442\u043A\u0438\u0439 \u043E\u0431\u0440\u0430\u0437\u0435\u0446 \u0438 \u043E\u043F\u043B\u0430\u0447\u0438\u0432\u0430\u0435\u0442\u0441\u044F \u0441 \u0432\u0430\u0448\u0435\u0433\u043E \u0430\u043A\u043A\u0430\u0443\u043D\u0442\u0430 Fish Audio.",
+  billedNote: "\u0421\u043E\u0437\u0434\u0430\u043D\u0438\u0435 \u043E\u0431\u0440\u0430\u0437\u0446\u0430 \u0434\u043B\u044F \u043F\u0440\u0435\u0434\u043F\u0440\u043E\u0441\u043C\u043E\u0442\u0440\u0430 \u043F\u043B\u0430\u0442\u043D\u043E\u0435. \u041F\u043E\u0432\u0442\u043E\u0440\u043D\u043E\u0435 \u0432\u043E\u0441\u043F\u0440\u043E\u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438\u0435 \u0438\u0437 \u043A\u0435\u0448\u0430 \u0431\u0435\u0441\u043F\u043B\u0430\u0442\u043D\u043E.",
   previewText: "\u0422\u0435\u043A\u0441\u0442 \u0434\u043B\u044F \u043F\u0440\u043E\u0441\u043B\u0443\u0448\u0438\u0432\u0430\u043D\u0438\u044F",
   previewTextPlaceholder: "\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u043E\u0442\u0440\u044B\u0432\u043E\u043A, \u0447\u0442\u043E\u0431\u044B \u0443\u0441\u043B\u044B\u0448\u0430\u0442\u044C \u0435\u0433\u043E \u043A\u0430\u0436\u0434\u044B\u043C \u0433\u043E\u043B\u043E\u0441\u043E\u043C",
   previewTextHint: (n) => `\u041D\u0435\u043E\u0431\u044F\u0437\u0430\u0442\u0435\u043B\u044C\u043D\u043E, \u0434\u043E ${n} \u0441\u0438\u043C\u0432\u043E\u043B\u043E\u0432; \u0435\u0441\u043B\u0438 \u043F\u0443\u0441\u0442\u043E, \u0437\u0432\u0443\u0447\u0438\u0442 \u043A\u043E\u0440\u043E\u0442\u043A\u0430\u044F \u0444\u0440\u0430\u0437\u0430 \u043F\u043E \u0443\u043C\u043E\u043B\u0447\u0430\u043D\u0438\u044E.`,
@@ -2730,8 +3323,37 @@ var fr = {
   paletteVoices: "Fish Audio : Voix",
   paletteAccount: "Fish Audio : Compte",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 Configuration",
+  voiceSettings: "R\xE9glages vocaux",
+  speech: "Synth\xE8se",
+  dictation: "Dict\xE9e",
+  conversation: "Conversation",
+  auto: "Automatique",
+  disabled: "D\xE9sactiv\xE9",
+  chained: "Encha\xEEn\xE9",
+  hermesVoice: "Voix de Hermes",
+  afterVerification: "Apr\xE8s v\xE9rification de votre cl\xE9 API",
+  replacesProvider: (provider) => `remplace ${provider}`,
+  selectSpeech: "Fish pour la synth\xE8se",
+  selectDictation: "Fish pour la dict\xE9e",
+  speechEnabled: "Fish Audio lit d\xE9sormais les r\xE9ponses.",
+  dictationEnabled: "Fish Audio transcrit d\xE9sormais la dict\xE9e.",
+  replaceSpeech: (provider, profile) => `Remplacer ${provider} par Fish Audio pour la voix de ${profile}\xA0?`,
+  replaceDictation: (provider, profile) => `Remplacer ${provider} par Fish Audio pour la dict\xE9e de ${profile}\xA0?`,
+  providerCost: "Les prochains contenus seront envoy\xE9s \xE0 Fish Audio et pourront \xEAtre factur\xE9s.",
+  confirm: "Confirmer",
+  providerChanged: "Les r\xE9glages ont chang\xE9. V\xE9rifiez les fournisseurs et r\xE9essayez.",
+  gptLiveHint: "GPT-Live emploie sa propre voix. S\xE9lectionnez le mode encha\xEEn\xE9 dans les r\xE9glages vocaux de Hermes pour utiliser ces fournisseurs en conversation.",
+  switchAgent: "S\xE9lectionnez le m\xEAme agent et la m\xEAme machine dans le chat et la barre lat\xE9rale pour g\xE9rer les voix.",
+  savedForFish: "Pour Fish",
+  savedVoice: (title) => `Voix ${title} enregistr\xE9e pour Fish Audio.`,
+  switchSpeech: (provider) => `${provider} lit toujours les r\xE9ponses.`,
+  replay: "R\xE9\xE9couter",
+  replayVoice: (title) => `R\xE9\xE9couter ${title} depuis le cache`,
+  playbackFailed: "Lecture impossible. V\xE9rifiez votre sortie audio et r\xE9essayez.",
+  designExpired: "Une cr\xE9ation a expir\xE9. Vous pouvez g\xE9n\xE9rer de nouvelles voix.",
+  checkPlugin: "V\xE9rifiez que Fish Audio est install\xE9 et activ\xE9 pour cet agent. Si vous venez de l\u2019activer, r\xE9essayez avant de red\xE9marrer la passerelle.",
   forAgent: (profile) => `Pour ${agentName7(profile)}`,
-  notSetUp: (profile) => `Fish Audio n\u2019est pas encore configur\xE9 sur la machine de ${agentName7(profile)}. Installez-y le plugin, activez-le et red\xE9marrez le gateway.`,
   tabs: { library: "Biblioth\xE8que", mine: "Mes voix", create: "Cr\xE9er", account: "Compte" },
   operatorOnboardTitle: "La voix n\u2019est pas encore configur\xE9e pour cet agent",
   operatorOnboardBody: "Demandez \xE0 l\u2019op\xE9rateur de cet agent de terminer la configuration de Fish Audio.",
@@ -2742,6 +3364,7 @@ var fr = {
   onboardBody: (profile) => `Les voix n\xE9cessitent une cl\xE9 API Fish Audio pour ${agentName7(profile)}.`,
   onboardFreeModel: "Les nouveaux comptes peuvent commencer avec le mod\xE8le gratuit s3-pro-free, dans les limites d\u2019un usage raisonnable.",
   onboardStep1: "Cr\xE9ez une cl\xE9 API gratuite sur fish.audio",
+  onboardAgentKey: "Choisissez Saisir la cl\xE9 API, collez la cl\xE9 dans les r\xE9glages Fish Audio de cet agent et enregistrez.",
   onboardStep2: "Choisissez Saisir la cl\xE9 API, collez la cl\xE9 dans le champ Fish Audio API key de R\xE9glages de l\u2019agent, puis enregistrez. Les versions ant\xE9rieures de Desktop n\u2019ont pas Param\xE8tres \u25B8 Plugins : utilisez-y la roue dent\xE9e de la ligne fish-audio dans Capacit\xE9s \u25B8 Plugins.",
   getKey: "Obtenir une cl\xE9 API",
   enterKey: "Saisir la cl\xE9 API",
@@ -2767,7 +3390,7 @@ var fr = {
     pl: "Polonais"
   },
   favouritesOnly: "Favoris",
-  billedNote: "L\u2019aper\xE7u joue un court extrait et est factur\xE9 \xE0 votre compte Fish Audio.",
+  billedNote: "Chaque nouvel aper\xE7u est factur\xE9. La r\xE9\xE9coute de l\u2019extrait en cache est gratuite.",
   previewText: "Texte d'aper\xE7u",
   previewTextPlaceholder: "Saisissez un passage \xE0 faire lire par chaque voix",
   previewTextHint: (n) => `Facultatif, jusqu'\xE0 ${n} caract\xE8res ; vide, une courte phrase par d\xE9faut est lue.`,
@@ -2938,8 +3561,37 @@ var de = {
   paletteVoices: "Fish Audio: Stimmen",
   paletteAccount: "Fish Audio: Konto",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 Einrichtung",
+  voiceSettings: "Spracheinstellungen",
+  speech: "Sprachausgabe",
+  dictation: "Diktat",
+  conversation: "Gespr\xE4ch",
+  auto: "Automatisch",
+  disabled: "Aus",
+  chained: "Verkettet",
+  hermesVoice: "Hermes-Sprachoptionen",
+  afterVerification: "Nach der Pr\xFCfung des API-Schl\xFCssels",
+  replacesProvider: (provider) => `ersetzt ${provider}`,
+  selectSpeech: "Fish f\xFCr Sprachausgabe",
+  selectDictation: "Fish f\xFCr Diktate",
+  speechEnabled: "Fish Audio spricht jetzt die Antworten.",
+  dictationEnabled: "Fish Audio transkribiert jetzt Diktate.",
+  replaceSpeech: (provider, profile) => `Sprachausgabe f\xFCr ${profile} von ${provider} auf Fish Audio umstellen?`,
+  replaceDictation: (provider, profile) => `Diktat f\xFCr ${profile} von ${provider} auf Fish Audio umstellen?`,
+  providerCost: "K\xFCnftige Inhalte werden an Fish Audio gesendet. Dabei k\xF6nnen Kosten entstehen.",
+  confirm: "Best\xE4tigen",
+  providerChanged: "Die Einstellungen haben sich ge\xE4ndert. Pr\xFCfe die Anbieter und versuche es erneut.",
+  gptLiveHint: "GPT-Live nutzt eine eigene Stimme. W\xE4hle in den Hermes-Sprachoptionen den verketteten Modus, um diese Anbieter im Gespr\xE4ch zu nutzen.",
+  switchAgent: "W\xE4hle im Chat und in der Seitenleiste denselben Agenten auf demselben Ger\xE4t aus.",
+  savedForFish: "F\xFCr Fish gespeichert",
+  savedVoice: (title) => `${title} f\xFCr Fish Audio gespeichert.`,
+  switchSpeech: (provider) => `${provider} spricht weiterhin die Antworten.`,
+  replay: "Erneut abspielen",
+  replayVoice: (title) => `${title} aus dem Cache abspielen`,
+  playbackFailed: "Die Wiedergabe ist fehlgeschlagen. Pr\xFCfe die Audioausgabe und versuche es erneut.",
+  designExpired: "Ein Entwurf ist abgelaufen. Du kannst neue Vorschl\xE4ge erstellen.",
+  checkPlugin: "Pr\xFCfe, ob Fish Audio f\xFCr diesen Agenten installiert und aktiviert ist. Versuche es nach der Aktivierung erneut, bevor du das Gateway neu startest.",
   forAgent: (profile) => `F\xFCr ${agentName8(profile)}`,
-  notSetUp: (profile) => `Fish Audio ist auf dem Computer f\xFCr ${agentName8(profile)} noch nicht eingerichtet. Installieren Sie dort das Plugin, aktivieren Sie es und starten Sie das Gateway neu.`,
   tabs: { library: "Bibliothek", mine: "Meine Stimmen", create: "Erstellen", account: "Konto" },
   operatorOnboardTitle: "Die Stimme ist f\xFCr diesen Agenten noch nicht eingerichtet",
   operatorOnboardBody: "Bitten Sie den Betreiber dieses Agenten, die Einrichtung von Fish Audio abzuschlie\xDFen.",
@@ -2950,6 +3602,7 @@ var de = {
   onboardBody: (profile) => `F\xFCr ${agentName8(profile)} wird ein Fish Audio API-Schl\xFCssel ben\xF6tigt.`,
   onboardFreeModel: "Neue Konten k\xF6nnen mit dem kostenlosen Modell s3-pro-free beginnen. Es gelten Fair-Use-Limits.",
   onboardStep1: "Erstellen Sie einen kostenlosen API-Schl\xFCssel auf fish.audio",
+  onboardAgentKey: "W\xE4hlen Sie \u201EAPI-Schl\xFCssel eingeben\u201C, f\xFCgen Sie den Schl\xFCssel in den Fish Audio-Einstellungen dieses Agenten ein und speichern Sie ihn.",
   onboardStep2: "W\xE4hlen Sie \u201EAPI-Schl\xFCssel eingeben\u201C, f\xFCgen Sie den Schl\xFCssel unter Agent-Einstellungen in das Feld Fish Audio API key ein und speichern Sie. \xC4ltere Desktop-Versionen haben keine Einstellungen \u25B8 Plugins: Nutzen Sie dort das Zahnrad in der Zeile fish-audio unter F\xE4higkeiten \u25B8 Plugins.",
   getKey: "API-Schl\xFCssel erhalten",
   enterKey: "API-Schl\xFCssel eingeben",
@@ -2975,7 +3628,7 @@ var de = {
     pl: "Polnisch"
   },
   favouritesOnly: "Favoriten",
-  billedNote: "Die Vorschau spielt eine kurze H\xF6rprobe ab und wird Ihrem Fish Audio-Konto berechnet.",
+  billedNote: "Eine neue H\xF6rprobe ist kostenpflichtig. Erneutes Abspielen aus dem Cache ist kostenlos.",
   previewText: "Vorschautext",
   previewTextPlaceholder: "Text eingeben, den jede Stimme vorlesen soll",
   previewTextHint: (n) => `Optional, bis zu ${n} Zeichen; leer spielt einen kurzen Standardsatz.`,
@@ -3146,8 +3799,37 @@ var es = {
   paletteVoices: "Fish Audio: Voces",
   paletteAccount: "Fish Audio: Cuenta",
   poweredBy: "Fish Audio",
+  paletteSetup: "Fish Audio \xB7 Configuraci\xF3n",
+  voiceSettings: "Ajustes de voz",
+  speech: "Voz",
+  dictation: "Dictado",
+  conversation: "Conversaci\xF3n",
+  auto: "Autom\xE1tico",
+  disabled: "Desactivado",
+  chained: "Encadenado",
+  hermesVoice: "Voz de Hermes",
+  afterVerification: "Una vez verificada tu clave de API",
+  replacesProvider: (provider) => `sustituye a ${provider}`,
+  selectSpeech: "Usar Fish para la voz",
+  selectDictation: "Usar Fish para dictar",
+  speechEnabled: "Fish Audio ya lee las respuestas.",
+  dictationEnabled: "Fish Audio ya transcribe el dictado.",
+  replaceSpeech: (provider, profile) => `\xBFCambiar la voz de ${provider} a Fish Audio para ${profile}?`,
+  replaceDictation: (provider, profile) => `\xBFCambiar el dictado de ${provider} a Fish Audio para ${profile}?`,
+  providerCost: "El contenido futuro se enviar\xE1 a Fish Audio y puede generar cargos.",
+  confirm: "Confirmar",
+  providerChanged: "Los ajustes han cambiado. Revisa los proveedores y vuelve a intentarlo.",
+  gptLiveHint: "GPT-Live usa su propia voz. Selecciona el modo encadenado en los ajustes de voz de Hermes para usar estos proveedores en la conversaci\xF3n.",
+  switchAgent: "Elige el mismo agente y equipo en el chat y la barra lateral para gestionar las voces.",
+  savedForFish: "Guardada para Fish",
+  savedVoice: (title) => `Se guard\xF3 ${title} para Fish Audio.`,
+  switchSpeech: (provider) => `${provider} sigue leyendo las respuestas.`,
+  replay: "Reproducir de nuevo",
+  replayVoice: (title) => `Reproducir ${title} desde la cach\xE9`,
+  playbackFailed: "No se pudo reproducir la muestra. Comprueba la salida de audio y vuelve a intentarlo.",
+  designExpired: "Un dise\xF1o ha caducado. Puedes generar m\xE1s voces.",
+  checkPlugin: "Comprueba que Fish Audio est\xE9 instalado y activado para este agente. Si acabas de activarlo, vuelve a intentarlo antes de reiniciar la puerta de enlace.",
   forAgent: (profile) => `Para ${agentName9(profile)}`,
-  notSetUp: (profile) => `Fish Audio a\xFAn no est\xE1 configurado en el equipo de ${agentName9(profile)}. Instala all\xED el plugin, act\xEDvalo y reinicia el gateway.`,
   tabs: { library: "Biblioteca", mine: "Mis voces", create: "Crear", account: "Cuenta" },
   operatorOnboardTitle: "La voz a\xFAn no est\xE1 configurada para este agente",
   operatorOnboardBody: "Pide al operador de este agente que termine de configurar Fish Audio.",
@@ -3158,6 +3840,7 @@ var es = {
   onboardBody: (profile) => `Las voces necesitan una clave API de Fish Audio en ${agentName9(profile)}.`,
   onboardFreeModel: "Las cuentas nuevas pueden empezar con s3-pro-free, un modelo gratuito sujeto a l\xEDmites de uso razonable.",
   onboardStep1: "Crea una clave API gratuita en fish.audio",
+  onboardAgentKey: "Elige Introducir clave de API, pega la clave en los ajustes de Fish Audio de este agente y gu\xE1rdala.",
   onboardStep2: "Elige Introducir clave de API, pega la clave en el campo Fish Audio API key de Ajustes del agente y gu\xE1rdala. Las versiones anteriores de Desktop no tienen Configuraci\xF3n \u25B8 Plugins: all\xED, usa el engranaje de la fila fish-audio en Capacidades \u25B8 Plugins.",
   getKey: "Obtener una clave API",
   enterKey: "Introducir clave de API",
@@ -3183,7 +3866,7 @@ var es = {
     pl: "Polaco"
   },
   favouritesOnly: "Favoritos",
-  billedNote: "La vista previa reproduce una muestra breve y se factura a tu cuenta de Fish Audio.",
+  billedNote: "Generar una vista previa tiene coste. Volver a reproducir la muestra guardada es gratis.",
   previewText: "Texto de muestra",
   previewTextPlaceholder: "Escribe un texto para o\xEDr c\xF3mo lo lee cada voz",
   previewTextHint: (n) => `Opcional, hasta ${n} caracteres; vac\xEDo reproduce una frase breve predeterminada.`,
@@ -3345,18 +4028,18 @@ var es = {
 };
 
 // src/desktop/plugin.tsx
-import { jsx as jsx5 } from "react/jsx-runtime";
+import { jsx as jsx7 } from "react/jsx-runtime";
 var PROBE_INTERVAL_MS = 6e4;
 var ACCOUNT_REFRESH_MS = 5 * 6e4;
 function openTab(tab) {
   $tab.set(tab);
-  host5.navigate(PAGE_PATH);
+  host9.navigate(PAGE_PATH);
 }
 function CreditChip() {
-  const t = usePluginI18n6(PLUGIN_ID);
-  const account = useValue5($account);
+  const t = usePluginI18n8(PLUGIN_ID);
+  const account = useValue8($account);
   if (!account) return null;
-  return /* @__PURE__ */ jsx5(
+  return /* @__PURE__ */ jsx7(
     "button",
     {
       "aria-label": t("chipTip"),
@@ -3381,6 +4064,7 @@ function CreditChip() {
   );
 }
 function registerAvailabilityGate(ctx) {
+  const activation = activationGate();
   let removers = null;
   let accountRemovers = null;
   let retries = 0;
@@ -3389,6 +4073,8 @@ function registerAvailabilityGate(ctx) {
   let generation = 0;
   let accountAt = 0;
   let forcePending = false;
+  let pin = currentPin();
+  let ambiguous = ambiguousRoute();
   $available.set(null);
   $account.set(null);
   $availableError.set(null);
@@ -3414,7 +4100,7 @@ function registerAvailabilityGate(ctx) {
     }
     if (available && account && !accountRemovers) {
       accountRemovers = [
-        ctx.register({ id: "credit", area: STATUSBAR_AREAS.right, order: 70, render: () => /* @__PURE__ */ jsx5(CreditChip, {}) }),
+        ctx.register({ id: "credit", area: STATUSBAR_AREAS.right, order: 70, render: () => /* @__PURE__ */ jsx7(CreditChip, {}) }),
         ctx.register({
           id: "palette-account",
           area: PALETTE_AREA,
@@ -3426,22 +4112,44 @@ function registerAvailabilityGate(ctx) {
       accountRemovers = null;
     }
   };
-  const probe = (force = false) => {
+  const probe = (force = false, settingsSaved = false) => {
+    if (disposed || ambiguousRoute()) return Promise.resolve();
     if (force) {
       forcePending = true;
       $availableError.set(null);
     }
     const mine = ++generation;
     return ctx.rest("/available").then(
-      (res) => {
+      async (res) => {
         if (mine !== generation || disposed) return;
         cancelRetry?.();
+        cancelRetry = void 0;
+        retries = 0;
         $availableError.set(null);
         const free_model = res?.free_model === "active" || res?.free_model === "ending" || res?.free_model === "ended" ? res.free_model : void 0;
-        $available.set({ key: res?.key === true, version: String(res?.version ?? ""), account: res?.account !== false, ...free_model && { free_model } });
-        show(true, res?.account !== false);
+        const previous = $available.get();
+        const lastSave = previous && previous.lastSave;
+        if (ambiguousRoute() || !samePin(pin, currentPin())) return;
+        const activating = activation.observe(res ?? {}, settingsSaved);
+        const activated = activating && await activating;
+        if (mine !== generation || disposed) return;
+        const setup = activated?.setup ?? res?.setup;
+        $available.set({
+          key: res?.key === true,
+          version: String(res?.version ?? ""),
+          account: res?.account !== false,
+          ...free_model && { free_model },
+          ...setup ? { setup } : res?.key && lastSave ? { lastSave } : {}
+        });
+        show(true, res?.key === true && res?.account !== false);
         if (res?.key !== true || res?.account === false) {
           $account.set(null);
+          return;
+        }
+        if (activating) {
+          forcePending = false;
+          accountAt = Date.now();
+          $account.set(activated?.account ?? null);
           return;
         }
         if (!forcePending && $account.get() !== null && Date.now() - accountAt < ACCOUNT_REFRESH_MS) return;
@@ -3459,7 +4167,8 @@ function registerAvailabilityGate(ctx) {
       (error) => {
         if (mine !== generation || disposed) return;
         if (!isNotFoundError(error)) {
-          if ($available.get() === null) {
+          if (!$available.get()) {
+            $available.set(null);
             $availableError.set(error);
             if (!cancelRetry && retries < 3) {
               const epoch2 = currentAgentEpoch();
@@ -3473,36 +4182,82 @@ function registerAvailabilityGate(ctx) {
           return;
         }
         cancelRetry?.();
+        cancelRetry = void 0;
         $availableError.set(null);
+        activation.reset();
         $available.set(false);
         $account.set(null);
         show(false);
       }
     );
   };
+  const registerSetup = () => ctx.register({
+    id: "palette-setup",
+    area: PALETTE_AREA,
+    order: 90,
+    data: {
+      id: "fish-audio.setup",
+      keywords: ["fish", "setup", "voice"],
+      label: ctx.i18n.t("paletteSetup"),
+      run: () => {
+        openTab("setup");
+        void probe();
+      }
+    }
+  });
+  let removeSetup = registerSetup();
   void probe(true);
   const stopInterval = ctx.setInterval(() => void probe(), PROBE_INTERVAL_MS);
   const onAgentChange = () => {
     if (disposed) return;
+    const next = currentPin();
+    const conflict = ambiguousRoute();
+    if (samePin(pin, next) && ambiguous === conflict) return;
+    pin = next;
+    ambiguous = conflict;
+    generation++;
+    activation.reset();
     endAgentOperations();
+    releasePlayback();
     cancelRetry?.();
     cancelRetry = void 0;
     retries = 0;
     $account.set(null);
     $available.set(null);
+    $availableError.set(null);
     show(false);
     void probe(true);
   };
-  const stops = [host5.state.profile.listen(onAgentChange), host5.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
-    if (disposed || !removers) return;
+  const stops = [host9.state.profile.listen(onAgentChange), host9.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
+    if (disposed) return;
+    removeSetup();
+    removeSetup = registerSetup();
+    if (!removers) return;
     const accountShown = accountRemovers !== null;
     show(false);
     show(true, accountShown);
   }), stopInterval];
+  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host9.state;
+  if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange));
+  if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange));
+  if (gateway) stops.push(gateway.listen((state) => {
+    if (state === "open") void probe();
+  }));
+  if (ctx.onEvent) stops.push(ctx.onEvent("plugin.fish-audio.settings.changed", () => void probe(false, true)));
+  const onReturn = () => {
+    if (window.location.hash.startsWith("#" + PAGE_PATH)) void probe();
+  };
+  window.addEventListener("hashchange", onReturn);
+  window.addEventListener("focus", onReturn);
+  stops.push(() => window.removeEventListener("hashchange", onReturn), () => window.removeEventListener("focus", onReturn));
   const end = (hide = false) => {
     if (disposed) return;
-    if (hide) show(false);
+    if (hide) {
+      show(false);
+      removeSetup();
+    }
     disposed = true;
+    activation.reset();
     cancelRetry?.();
     stops.forEach((stop2) => stop2());
   };
@@ -3510,7 +4265,7 @@ function registerAvailabilityGate(ctx) {
   return { probe, end };
 }
 function registerSettingsPage(ctx) {
-  const remove = ctx.registerSettingsPage?.({ id: "fish-audio", title: "Fish Audio", icon: "unmute", render: () => /* @__PURE__ */ jsx5(SettingsPage, {}) });
+  const remove = ctx.registerSettingsPage?.({ id: "fish-audio", title: "Fish Audio", icon: "unmute", render: () => /* @__PURE__ */ jsx7(SettingsPage, {}) });
   if (!remove) return () => void 0;
   let disposed = false;
   const end = () => {
@@ -3534,7 +4289,7 @@ var plugin = {
       id: "page",
       area: ROUTES_AREA,
       data: { path: PAGE_PATH },
-      render: () => /* @__PURE__ */ jsx5(VoicesPage, {})
+      render: () => /* @__PURE__ */ jsx7(VoicesPage, {})
     });
     const endPage = registerSettingsPage(ctx);
     const gate = registerAvailabilityGate(ctx);
@@ -3545,6 +4300,7 @@ var plugin = {
       endPage();
       gate.end(true);
       endAgentOperations();
+      releasePlayback();
     };
     deactivate = mine;
     ctx.onDispose(() => {

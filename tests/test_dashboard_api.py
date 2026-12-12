@@ -64,7 +64,7 @@ def env(monkeypatch, tmp_path):
     secrets, settings, media, voices, models = (api._fa(n) for n in ("secrets", "settings", "media", "voices", "models"))
     # The dashboard runs its own copy of fish_audio, so pin its clock too (conftest pins only fish_audio.models).
     monkeypatch.setattr(models, "datetime", SimpleNamespace(now=lambda tz: datetime(2026, 10, 31, tzinfo=tz)))
-    monkeypatch.setattr(secrets, "fish_api_key", lambda: active().key)
+    monkeypatch.setattr(secrets, "fish_api_key", lambda **_: active().key)
     monkeypatch.setattr(settings, "_config", lambda: active().config)
     monkeypatch.setattr(media, "audio_output_dir", lambda: active().home / "audio")
     monkeypatch.setattr(media, "_hermes_home", lambda: active().home)
@@ -126,10 +126,81 @@ def upload(env, data, chunk=None):
 
 
 def test_available_reports_version_and_key_state(env, monkeypatch):
-    assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION, "key": True, "account": True,
-                                    "free_model": "active"}
-    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: "")
-    assert env.get("/available")["key"] is False
+    setup = {"tts": "fish-audio", "fish_tts": True, "tts_explicit": True, "tts_managed": False,
+             "stt": "auto", "fish_stt": False, "stt_managed": False, "mode": "chained",
+             "voice": None, "voice_managed": False, "model": "s2.1-pro", "speed": 1.0}
+    with respx.mock as mock:
+        assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION,
+                                        "key": True, "account": True, "activation": True, "free_model": "active", "setup": setup}
+        monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda **_: "")
+        available = env.get("/available")
+        assert available["activation"] is True and available["key"] is False and available["setup"] == setup
+        assert not mock.calls
+
+
+def test_available_does_not_arm_activation_when_secrets_are_unreadable(env, monkeypatch):
+    def failed(**kwargs):
+        raise RuntimeError("secret backend unavailable")
+    monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", failed)
+    available = env.get("/available")
+    assert available["activation"] is False and available["key"] is False
+
+
+@pytest.mark.parametrize("provider,expected", [
+    ("edge", "edge"), (None, "fish-audio"), ("fish-audio", "fish-audio"), ("fish-audio-proxy", "fish-audio-proxy"),
+])
+def test_use_returns_effective_setup_and_preserves_dictation(env, provider, expected):
+    a = env.active()
+    if not provider:
+        del a.config["tts"]["provider"]
+    else:
+        a.config["tts"]["provider"] = provider
+    a.config["stt"] = {"provider": "whisper"}
+    with respx.mock as mock:
+        mock.get(a.base + f"/model/{VOICE}").respond(json={"_id": VOICE})
+        before = env.get("/available")["setup"]
+        assert before["tts"] == (provider or "edge") and before["tts_explicit"] is bool(provider)
+        saved = env.post("/use", voice=VOICE)["setup"]
+        assert saved["voice"] == VOICE and saved["tts"] == expected and saved["fish_tts"] is (expected == "fish-audio")
+        assert saved["stt"] == "whisper" and not saved["fish_stt"]
+        env.switch("b")
+        assert env.get("/available")["setup"]["voice"] is None
+        env.switch("a")
+        assert env.get("/available")["setup"] == saved
+        assert len(mock.calls) == 1  # /use verifies a voice. Reading the status never contacts Fish.
+
+
+def test_available_reports_managed_and_legacy_settings_without_secrets(env, managed_layer):
+    cfg = env.active().config
+    cfg["tts"]["voice"] = VOICE
+    cfg["stt"] = {"provider": "evaos-fishaudio"}
+    cfg["voice"] = {"voice_chat_mode": "gpt_live", "gpt_live": {"api_key": "never-send-this"}}
+    cfg["plugins"]["entries"]["fish-audio"]["settings"].update(operator_account=True, allow_free_model=False)
+    cfg["tts"]["fish-audio"].update(model="s3-pro-free", speed=1.3)
+    managed_layer({"tts": {"provider": "edge", "fish-audio": {"voice": None}}, "stt": {"provider": "evaos-fishaudio"}})
+    with respx.mock as mock:
+        data = env.get("/available")
+        assert data["account"] is False and "never-send-this" not in json.dumps(data)
+        setup = data["setup"]
+        assert setup["tts_managed"] and setup["tts"] == "edge" and not setup["fish_tts"]
+        assert setup["stt_managed"] and setup["fish_stt"] and setup["mode"] == "gpt-live"
+        assert setup["voice"] == VOICE and setup["voice_managed"]
+        assert setup["model"] == "s3-pro" and setup["speed"] == 1.3
+        cfg["stt"]["enabled"] = False
+        disabled = env.get("/available")["setup"]
+        assert disabled["stt"] == "disabled" and not disabled["fish_stt"]
+        assert not mock.calls
+
+
+def test_available_handles_bad_config_and_never_returns_credentials(env):
+    cfg = env.active().config
+    cfg["tts"]["fish-audio"] = {"voice": env.active().key, "model": [], "speed": "fast"}
+    cfg["stt"] = {"provider": {"api_key": "never-send-this"}}
+    cfg["voice"] = {"voice_chat_mode": {}}
+    setup = env.get("/available")["setup"]
+    assert setup["model"] is None and setup["speed"] == 1.0
+    assert setup["stt"] == "auto" and setup["mode"] == "chained"
+    assert "never-send-this" not in json.dumps(setup)
 
 
 @pytest.mark.parametrize("package", ["httpx", "websockets"])
@@ -915,6 +986,8 @@ def test_operator_available_and_account_never_read_wallet(env, monkeypatch):
     assert env.get("/available")["account"] is False
     assert env.get("/account") == {"ok": False, "kind": "operator_account",
         "message": "Billing for this agent's voice service is handled by its operator."}
+    refused(env.post("/activate", speech="keep", expected_tts="fish-audio",
+                     dictation=True, expected_stt="auto"), "operator_account")
     # One operator key can serve many agents: the account's own voices and deletes span all of them.
     with respx.mock(assert_all_called=False) as mock:
         refused(env.get("/voices", self="true"), "operator_account")

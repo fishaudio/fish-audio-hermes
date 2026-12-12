@@ -22,11 +22,14 @@ pages, and for key, credit or setup problems ask them to contact the operator of
 Otherwise, follow the whole skill.
 
 1. Create a key at https://fish.audio/app/api-keys. Never ask the user to paste it into chat.
-   Use Desktop ▸ Voices ▸ Enter API key, which opens the key field in Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings
-   (on older Desktop, open the field with the gear on the fish-audio row in Capabilities ▸ Plugins), `hermes tools`, or
-   `hermes fish login` on the Hermes machine.
+   In Desktop ▸ Voices, review the speech and dictation choices before selecting Enter API key.
+   Speech starts checked only when no provider was selected. Dictation is opt-in. After key verification,
+   Desktop applies those choices to the current agent. Enter API key opens Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings
+   (on older Desktop, open the field with the gear on the fish-audio row in Capabilities ▸ Plugins).
+   Terminal users can use `hermes tools` or `hermes fish login` on the Hermes machine.
 2. `hermes fish login` selects Fish Audio for both Text-to-Speech and Speech-to-Text. It asks before
-   changing existing providers; `hermes fish login --yes` permits those switches. Otherwise pick Fish Audio
+   changing existing providers; `hermes fish login --yes` permits those switches. In Desktop with an existing key,
+   use Voices ▸ Library ▸ Use Fish for speech and Voices ▸ Voice settings ▸ Use Fish for dictation. Otherwise pick Fish Audio
    for Text-to-Speech in `hermes tools`, and for Speech-to-Text in Desktop settings or with
    `hermes config set stt.provider fish-audio` (`hermes tools` has no plugin speech-to-text rows).
    If a Hermes gateway or the desktop app is already running for this profile, restart it to pick up the new key.

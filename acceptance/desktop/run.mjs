@@ -270,10 +270,18 @@ async function paletteRow(s, theme) {
   await s.page.keyboard.press('Meta+k'); await c.sleep(700)
   await s.page.keyboard.type('Fish Audio'); await c.sleep(700)
   const items = await s.page.evaluate(() => [...document.querySelectorAll('[cmdk-item],[role=option]')].map(e => e.textContent.replace(/\s+/g, ' ').trim()).filter(t => /fish.audio/i.test(t)))
-  const cmds = items.filter(t => /^Fish Audio: /i.test(t))
-  const r = row('B-PAL-1', cmds.length ? 'pass' : 'fail', cmds.length ? `palette commands: ${cmds.join(', ')} (all matches: ${items.join(' | ')})` : `no "Fish Audio:" palette commands (matches: ${items.join(' | ') || 'none'})`, { theme })
-  r.metrics.items = items; r.evidence.push(await c.shot(s, shotPath('B-PAL-1', theme)))
-  await s.page.keyboard.press('Escape')
+  const cmds = items.filter(t => /^Fish Audio(:| ·) /i.test(t))
+  const evidence = [await c.shot(s, shotPath('B-PAL-1', theme))]
+  let found = cmds.length > 0
+  if (H === 'upstream') {
+    const setup = s.page.locator('[cmdk-item],[role=option]').filter({ hasText: 'Fish Audio · Setup' }).first()
+    await setup.click({ timeout: 5000 })
+    const pane = s.page.locator('[data-fish-voices]:visible').first()
+    await pane.getByRole('button', { name: 'Enter API key', exact: true }).waitFor({ timeout: 10000 })
+    found = !cmds.some(t => t.startsWith('Fish Audio: Account')) && !await pane.locator('[data-fish-voice]').count()
+    evidence.push(await c.shot(s, shotPath('B-PAL-1', theme, 'setup')))
+  } else await s.page.keyboard.press('Escape')
+  row('B-PAL-1', found ? 'pass' : 'fail', `Fish Audio palette commands: ${cmds.join(', ') || 'none'}`, { theme, evidence, metrics: { items } })
 }
 
 async function keyEntryRow(s, theme) {
@@ -307,20 +315,194 @@ async function keyEntryRow(s, theme) {
   hostctl('clear-key'); await waitGateway(); await c.sleep(3000)
 }
 
+// Exercise the real onboarding choice and key transition. Only hostctl handles the credential.
+async function activationRow(s, theme) {
+  const id = 'B-VOICE-ACTIVATE', evidence = []
+  const cfg = path.join(OUT, 'home', 'config.yaml')
+  if (fs.realpathSync(host.hermes_home) !== fs.realpathSync(path.dirname(cfg))) throw Error('Expected the disposable acceptance home')
+  const original = fs.readFileSync(cfg)
+  const pane = s.page.locator('[data-fish-voices]:visible').first()
+  try {
+    execFileSync(path.join(host.cache_dir, '.venv/bin/python'), ['-c', `import pathlib,sys,yaml
+p = pathlib.Path(sys.argv[1])
+c = yaml.safe_load(p.read_text())
+for section in ('tts', 'stt'):
+    c[section].pop('provider', None)
+p.write_text(yaml.safe_dump(c))`, cfg], { env: buildEnv() })
+    hostctl('clear-key')
+    const initial = await waitGateway()
+    if (initial.key !== false || !initial.activation || initial.setup?.tts !== 'edge' ||
+        initial.setup.tts_explicit !== false || initial.setup.stt !== 'auto') throw Error('Expected an unconfigured profile')
+    await reloadRenderer(s)
+    await openVoices(s)
+    const checked = name => pane.getByRole('checkbox', { name, exact: true }).isChecked({ timeout: 5000 })
+    evidence.push(await c.shot(s, shotPath(id, theme, 'choices')))
+    if (!await checked('Use Fish for speech') || await checked('Use Fish for dictation')) throw Error('Expected only speech preselected')
+    await pane.getByRole('button', { name: 'Enter API key', exact: true }).click({ timeout: 5000 })
+    // Keep the renderer alive across the restart. Returning to Voices must not require a provider click.
+    hostctl('set-real-key')
+    if (!(await waitGateway()).key) throw Error('Key was not visible after gateway restart')
+    await openVoices(s)
+    const summary = pane.getByRole('region', { name: 'Voice settings', exact: true })
+    await summary.getByText('Fish Audio', { exact: true }).waitFor({ timeout: 20000 })
+    const active = (await gw('/api/plugins/fish-audio/available')).body?.setup
+    if (active?.tts !== 'fish-audio' || !active.fish_tts || active.stt !== 'auto') throw Error('Expected Fish speech and automatic dictation')
+    evidence.push(await c.shot(s, shotPath(id, theme, 'active')))
+    row(id, 'pass', 'Connecting the account activated speech only, without a provider click.', { theme, evidence })
+  } catch (error) {
+    row(id, 'fail', error.message.split('\n')[0], { theme, evidence })
+  } finally {
+    fs.writeFileSync(cfg, original)
+    hostctl('clear-key')
+    await waitGateway()
+    await reloadRenderer(s)
+  }
+}
+
+// The redesigned shell can dock Voices beside a chat. Constrain only this route, even in a wide window.
+async function splitRow(s, pane, theme) {
+  const evidence = [], metrics = {}
+  const width = await pane.evaluate(root => {
+    const previous = root.style.width
+    root.style.width = '360px'
+    return previous
+  })
+  try {
+    for (const tab of ['Library', 'Create']) {
+      await pane.getByRole('button', { name: tab, exact: true }).click({ timeout: 5000 })
+      await (tab === 'Library' ? pane.locator('[data-fish-voice]').first() : pane.getByText('Design a voice', { exact: true }))
+        .waitFor({ state: 'visible', timeout: 10000 })
+      metrics[tab] = await pane.evaluate(root => {
+        const bounds = root.getBoundingClientRect()
+        const controls = [...root.querySelectorAll('button, input, textarea')].filter(el => el.getClientRects().length)
+        const clipped = controls.filter(el => {
+          const box = el.getBoundingClientRect()
+          return box.left < bounds.left - 1 || box.right > bounds.right + 1 ||
+            (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 1)
+        })
+        const tabs = [...root.querySelectorAll('header button')].filter(el => el.getClientRects().length)
+          .map(el => el.innerText.replace(/\s+/g, ' ').trim())
+        const missing = ['Library', 'My voices', 'Create', 'Account', 'Voice settings'].filter(name => !tabs.includes(name))
+        return { width: root.clientWidth, overflow: root.lastElementChild.scrollWidth - root.lastElementChild.clientWidth,
+          controls: controls.length, clipped: clipped.length, missing }
+      })
+      evidence.push(await c.shot(s, shotPath('B-SPLIT', theme, tab.toLowerCase())))
+    }
+    const fits = Object.values(metrics).every(m => m.width === 360 && m.overflow <= 1 && !m.clipped && !m.missing.length)
+    row('B-SPLIT', fits ? 'pass' : 'fail', `Library and Create at 360 px: ${JSON.stringify(metrics)}`, { theme, evidence, metrics })
+  } catch (e) {
+    row('B-SPLIT', 'fail', e.message.split('\n')[0], { theme, evidence, metrics })
+  } finally {
+    await pane.evaluate((root, previous) => { root.style.width = previous }, width)
+    await pane.getByRole('button', { name: 'Library', exact: true }).click({ timeout: 5000 })
+  }
+}
+
+async function voiceSetupRow(s, pane, theme) {
+  const metrics = {}
+  try {
+    await pane.getByRole('button', { name: 'Voice settings', exact: true }).click({ timeout: 5000 })
+    const summary = pane.getByRole('region', { name: 'Voice settings', exact: true })
+    for (const label of ['Speech', 'Dictation', 'Conversation']) {
+      const field = summary.getByText(label, { exact: true })
+      await field.waitFor({ state: 'visible', timeout: 5000 })
+      metrics[label] = (await field.locator('..').locator('strong').innerText({ timeout: 5000 })).trim()
+    }
+    await pane.getByRole('slider', { name: 'Reading speed' }).waitFor({ state: 'visible', timeout: 10000 })
+    const shot = await c.shot(s, shotPath('B-VOICE-SETUP', theme))
+    // The disposable profile starts with Fish for both providers, and Chained conversation.
+    const correct = metrics.Speech === 'Fish Audio' && metrics.Dictation === 'Fish Audio' && metrics.Conversation === 'Chained'
+    row('B-VOICE-SETUP', correct ? 'pass' : 'fail', `Voice settings: ${JSON.stringify(metrics)}`, { theme, evidence: [shot], metrics })
+  } catch (e) {
+    row('B-VOICE-SETUP', 'fail', e.message.split('\n')[0], { theme, metrics })
+  } finally {
+    await pane.getByRole('button', { name: 'Library', exact: true }).click({ timeout: 5000 })
+  }
+}
+
+// Start with an explicit competitor. Only touch this run's disposable home, restoring it even on a UI failure.
+async function providerSwitchRow(s, theme) {
+  const cfg = path.join(OUT, 'home', 'config.yaml')
+  if (fs.realpathSync(host.hermes_home) !== fs.realpathSync(path.dirname(cfg))) throw Error('Expected the disposable acceptance home')
+  const original = fs.readFileSync(cfg)
+  const evidence = []
+  const read = async () => (await gw('/api/plugins/fish-audio/available')).body?.setup
+  const pane = s.page.locator('[data-fish-voices]:visible').first()
+  const button = name => pane.getByRole('button', { name, exact: true })
+  try {
+    execFileSync(path.join(host.cache_dir, '.venv/bin/python'), ['-c', `import pathlib,sys,yaml
+p = pathlib.Path(sys.argv[1])
+c = yaml.safe_load(p.read_text())
+c['tts']['provider'] = 'edge'
+c['tts'].setdefault('fish-audio', {}).pop('voice', None)
+p.write_text(yaml.safe_dump(c))`, cfg], { env: buildEnv() })
+    hostctl('restart-gateway')
+    const initial = (await waitGateway()).setup
+    if (initial?.tts !== 'edge' || initial.fish_tts) throw Error('Expected Edge as the initial provider')
+    await reloadRenderer(s)
+    await openVoices(s)
+    await button('Library').click()
+    await pane.getByText('Edge', { exact: true }).first().waitFor()
+    const switchSpeech = button('Use Fish for speech')
+    await switchSpeech.waitFor({ state: 'visible', timeout: 5000 })
+    const pick = button('Use').first()
+    const { id, title } = await pick.evaluate(el => {
+      const entry = el.closest('[data-fish-voice]')
+      return { id: entry.dataset.fishVoice, title: entry.querySelector('bdi').textContent }
+    })
+    await pick.click()
+    await s.page.getByText(`Saved ${title} for Fish Audio. Edge still speaks replies.`,
+      { exact: true }).first().waitFor({ timeout: 20000 })
+    const saved = await read()
+    const marked = name => button(name).evaluate(el => el.closest('[data-fish-voice]').dataset.fishVoice)
+    if (await marked('Saved for Fish') !== id || await button('In use').count() ||
+        saved.voice !== id || saved.tts !== 'edge' || saved.fish_tts || saved.stt !== initial.stt) {
+      throw Error('The saved marker and the gateway provider disagree')
+    }
+    evidence.push(await c.shot(s, shotPath('B-VOICE-SWITCH', theme, 'saved')))
+    await switchSpeech.click()
+    await button('Confirm').click()
+    await button('In use').waitFor({ state: 'visible', timeout: 15000 })
+    await switchSpeech.waitFor({ state: 'hidden', timeout: 5000 })
+    const active = await read()
+    if (await marked('In use') !== id || active.voice !== id || !active.fish_tts || active.stt !== initial.stt) {
+      throw Error('Speech and dictation did not match the confirmed change')
+    }
+    evidence.push(await c.shot(s, shotPath('B-VOICE-SWITCH', theme, 'active')))
+    row('B-VOICE-SWITCH', 'pass', 'Edge remains active until confirmation in the Library. Only speech switches to Fish.', { theme, evidence })
+  } catch (error) {
+    row('B-VOICE-SWITCH', 'fail', error.message.split('\n')[0], { theme, evidence })
+  } finally {
+    fs.writeFileSync(cfg, original)
+    hostctl('restart-gateway')
+    await waitGateway()
+    await reloadRenderer(s)
+  }
+}
+
 async function libraryRows(s, theme, account) {
   await openVoices(s)
   if (/Connect your Fish Audio account/.test(await c.text(s))) { await c.clickText(s, 'Check again').catch(() => {}); await c.sleep(4000) }
-  await c.clickText(s, 'Library', { timeout: 5000 }).catch(() => {}) // the page remembers the last tab
+  const pane = s.page.locator('[data-fish-voices]:visible').first()
+  const scoped = await pane.count() > 0
+  const library = scoped ? pane : s.page // Older bundled Desktop halves have no page marker.
+  await library.getByText('Library', { exact: true }).first().click({ timeout: 5000 }).catch(() => {})
+  const useButtons = library.getByRole('button', { name: 'Use', exact: true })
   let uses = 0
-  for (let i = 0; i < 60 && !uses; i++) { uses = await s.page.getByRole('button', { name: 'Use', exact: true }).count(); if (!uses) await c.sleep(250) }
-  // The status-bar credit chip loads asynchronously after the key lands. If the first /account read fails (for example a
-  // busy shared key), the plugin reads it again on its next /available probe, every 60 s: so allow one probe cycle.
-  let chip = null; const tChip = Date.now()
-  for (let i = 0; i < 300 && !chip; i++) { chip = (await c.text(s)).match(/Fish \$\s?([\d.,]+)/); if (!chip) await c.sleep(250) }
-  const chipMs = chip ? Date.now() - tChip : null
+  for (let i = 0; i < 60 && !uses; i++) { uses = await useButtons.count(); if (!uses) await c.sleep(250) }
   if (want('B-LIB-1')) {
-    const r = row('B-LIB-1', uses && chip ? 'pass' : 'fail', `Library lists ${uses} voices; credit chip ${chip ? chip[0] : 'missing'}`, { theme })
-    r.metrics = { voices: uses, chip: chip && chip[0], chip_ms: chipMs }; r.evidence.push(await c.shot(s, shotPath('B-LIB-1', theme)))
+    // Desktop v1 can collapse the status bar. B-LIB-4 independently verifies credit on Account.
+    const chip = (await c.text(s)).match(/Fish \$\s?([\d.,]+)/)?.[0] || null
+    const count = scoped ? await pane.locator('[data-fish-voice]').count() : uses
+    const r = row('B-LIB-1', count ? 'pass' : 'fail', `Library lists ${count} voices`, { theme })
+    r.metrics = { voices: count, chip }; r.evidence.push(await c.shot(s, shotPath('B-LIB-1', theme)))
+  }
+  if (H === 'upstream') {
+    for (const [id, check] of [['B-SPLIT', splitRow], ['B-VOICE-SETUP', voiceSetupRow]]) {
+      if (!want(id)) continue
+      if (!scoped) row(id, 'fail', 'Voices page not found', { theme })
+      else await check(s, pane, theme)
+    }
   }
   // B-LIB-5 tests 1.13.0 Desktop UI; evaOS loads the older Desktop half bundled in its app, so it runs on upstream only.
   const lib5 = want('B-LIB-5') && H === 'upstream'
@@ -328,7 +510,7 @@ async function libraryRows(s, theme, account) {
   if (want('B-LIB-2') && !args['no-billed'] && uses) {
     await s.page.evaluate(() => { window.__mediaLog && (window.__mediaLog.length = 0) })
     const before = await s.page.evaluate(() => (window.__audioLog || []).length)
-    await s.page.locator('button').filter({ hasText: /^\s*Preview\s*$/ }).first().click({ timeout: 10000 })
+    await library.locator('button').filter({ hasText: /^\s*(Preview|Replay)\s*$/ }).first().click({ timeout: 10000 })
     let played = null
     for (let i = 0; i < 60 && !played; i++) {
       await c.sleep(250)
@@ -348,14 +530,14 @@ async function libraryRows(s, theme, account) {
     // The Library's preview text: a typed ~140-character passage plays ~8 s; the default line plays ~3.5 s (B-LIB-2).
     // A different voice from B-LIB-2's, so the window's preview cache cannot answer.
     const passage = 'Chapter one. The rain had not stopped for three days, and the lighthouse keeper was beginning to wonder whether the boat would ever come.'
-    const field = s.page.getByLabel('Preview text', { exact: true })
+    const field = library.getByLabel('Preview text', { exact: true })
     let r
     if (!(await field.count())) r = row('B-LIB-5', 'fail', 'no "Preview text" field on the Library tab', { theme })
     else {
       await field.fill(passage)
       await s.page.evaluate(() => { window.__mediaLog && (window.__mediaLog.length = 0) })
       const before = await s.page.evaluate(() => (window.__audioLog || []).length)
-      const buttons = s.page.locator('button').filter({ hasText: /^\s*Preview\s*$/ })
+      const buttons = library.locator('button').filter({ hasText: /^\s*(Preview|Replay)\s*$/ })
       await buttons.nth((await buttons.count()) > 1 ? 1 : 0).click({ timeout: 10000 })
       let played = null
       for (let i = 0; i < 80 && !played; i++) {
@@ -378,18 +560,32 @@ async function libraryRows(s, theme, account) {
   } else if (lib5 && uses) row('B-LIB-5', 'skip', 'billed:cents rows disabled (--no-billed)', { theme })
   if (want('B-LIB-3') && uses) {
     const cfg = path.join(host.hermes_home, 'config.yaml')
-    const idx = theme === 'dark' ? 1 : 0 // a different voice per theme, so the write is observable
-    const name = await s.page.evaluate(i => { const b = [...document.querySelectorAll('button')].filter(x => x.innerText.trim() === 'Use')[i]; let n = b; for (let k = 0; k < 6 && n; k++) { n = n.parentElement; const fav = n && n.querySelector('button[aria-label^="Favourite "]'); if (fav) return fav.getAttribute('aria-label').slice(10); if (n && n.innerText.split('\n').length > 3) return n.innerText.split('\n').find(l => l.trim().length > 1) } return null }, idx)
+    const pick = useButtons.nth(theme === 'dark' && uses > 1 ? 1 : 0)
+    const { id, name } = await pick.evaluate(button => ({
+      id: button.closest('[data-fish-voice]')?.dataset.fishVoice,
+      name: button.parentElement.querySelector('button[aria-label^="Favourite "]')?.getAttribute('aria-label').slice(10) ||
+        button.closest('[data-fish-voice]')?.querySelector('bdi')?.innerText || 'selected voice'
+    }))
     // The write must change the saved voice: an "In use" marker left by the other theme's pick proves nothing.
     const prior = ((await gw('/api/plugins/fish-audio/settings')).body || {}).voice || null
-    await s.page.getByRole('button', { name: 'Use', exact: true }).nth(idx).click(); await c.sleep(1000)
+    await pick.click(); await c.sleep(1000)
     let set = {}
     for (let i = 0; i < 12; i++) { set = (await gw('/api/plugins/fish-audio/settings')).body || {}; if (set.voice && set.voice !== prior) break; await c.sleep(500) }
-    const changed = !!set.voice && set.voice !== prior
+    const changed = !!set.voice && set.voice !== prior && (!scoped || set.voice === id)
     const yaml = fs.existsSync(cfg) ? fs.readFileSync(cfg, 'utf8') : ''
     const inYaml = set.voice && yaml.includes(set.voice)
     let ui = null; const tUi = Date.now()
-    for (let i = 0; i < 60 && !ui; i++) { ui = await s.page.evaluate(() => document.body.innerText.match(/(In use|Using|Current voice|Active)[^\n]{0,60}/)?.[0] || null); if (!ui) await c.sleep(250) }
+    if (scoped) {
+      // A saved voice must still be active after remount, on its own row, with Fish actually selected.
+      for (const tab of ['Create', 'Library']) await pane.getByRole('button', { name: tab, exact: true }).click()
+      const setup = (await gw('/api/plugins/fish-audio/available')).body?.setup
+      const marker = pane.getByRole('button', { name: 'In use', exact: true })
+      await marker.waitFor({ state: 'visible', timeout: 15000 }).catch(() => {})
+      if (setup?.fish_tts && setup.voice === id && await marker.count() === 1 &&
+          await marker.evaluate(button => button.closest('[data-fish-voice]')?.dataset.fishVoice) === id) ui = 'In use'
+    } else {
+      for (let i = 0; i < 60 && !ui; i++) { ui = await s.page.evaluate(() => document.body.innerText.match(/(In use|Using|Current voice|Active)[^\n]{0,60}/)?.[0] || null); if (!ui) await c.sleep(250) }
+    }
     const uiMs = ui ? Date.now() - tUi : null
     const r = row('B-LIB-3', changed && inYaml && ui ? 'pass' : 'fail', `Use on "${name}" → tts.fish-audio.voice=${set.voice || 'unset'}${changed ? '' : ` (unchanged from ${prior || 'unset'})`} (config.yaml ${inYaml ? 'has it' : 'lacks it'}); UI marker ${JSON.stringify(ui)}`, { theme })
     r.metrics = { voice_name: name, voice_id: set.voice, prior_voice_id: prior, ui, ui_ms: uiMs }; r.evidence.push(await c.shot(s, shotPath('B-LIB-3', theme)))
@@ -397,18 +593,17 @@ async function libraryRows(s, theme, account) {
   if (want('B-LIB-4')) {
     const errs = []; const ev = []
     for (const tab of ['My voices', 'Account']) {
-      await c.clickText(s, tab, { timeout: 5000 }).catch(e => errs.push(`${tab}: ${e.message.split('\n')[0]}`)); await c.sleep(2500)
-      const t = await c.text(s)
-      if (/something went wrong|failed to load|error/i.test(t.split('Voices').slice(1).join(' ').slice(0, 2000))) errs.push(`${tab}: error text on page`)
+      await c.clickText({ page: library }, tab, { timeout: 5000 }).catch(e => errs.push(`${tab}: ${e.message.split('\n')[0]}`)); await c.sleep(2500)
+      const t = scoped ? await pane.innerText() : (await c.text(s)).split('Voices').slice(1).join(' ')
+      if (/something went wrong|failed to load|error/i.test(t.slice(0, 2000))) errs.push(`${tab}: error text on page`)
       ev.push(await c.shot(s, shotPath('B-LIB-4', theme, tab.replace(' ', '-').toLowerCase())))
     }
     // The Account card owns this label; the separate status-bar chip cannot satisfy this row. The card loads after the
     // tab opens (a skeleton first), so wait up to 20 s for it rather than reading it once.
     const credit = account?.credit == null || account.credit === '' ? NaN : Number(account.credit)
-    if (Number.isFinite(credit)) await s.page.waitForFunction(want => ([...document.querySelectorAll('div')]
-      .find(e => e.textContent.trim() === 'API credit')?.parentElement?.innerText || '').includes(want), credit.toFixed(2), { timeout: 20000 }).catch(() => {})
-    const t = await s.page.evaluate(() => [...document.querySelectorAll('div')]
-      .find(e => e.textContent.trim() === 'API credit')?.parentElement?.innerText || '')
+    const card = library.getByText('API credit', { exact: true }).first().locator('..')
+    if (Number.isFinite(credit)) await card.filter({ hasText: credit.toFixed(2) }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
+    const t = await card.innerText({ timeout: 1000 }).catch(() => '')
     const shown = Number.isFinite(credit) && t.includes(credit.toFixed(2))
     const r = row('B-LIB-4', !errs.length && shown ? 'pass' : 'fail', `${errs.length ? errs.join('; ') : 'both tabs render, no error banner'}; Account shows credit ${shown ? credit.toFixed(2) : (Number.isFinite(credit) ? 'NOT matching ' + credit.toFixed(2) : 'missing or non-finite wallet value')}`, { theme, evidence: ev })
     r.metrics = { account_credit: account?.credit }
@@ -513,8 +708,12 @@ async function main() {
     await guard(`plugin page ${theme}`, () => pluginPageRow(s, theme))
     await guard(`palette ${theme}`, () => paletteRow(s, theme))
     await guard(`key entry ${theme}`, () => keyEntryRow(s, theme))
+    if (H === 'upstream' && want('B-VOICE-ACTIVATE')) await guard(`activation ${theme}`, () => activationRow(s, theme))
   }
-  const needReal = ['B-MINE-EDIT', 'B-SET-1', 'B-LIB-1', 'B-LIB-2', 'B-LIB-3', 'B-LIB-4', 'B-LIB-5', 'B-CONV-1', 'B-CONV-2', 'B-CONV-3', 'B-CONV-3L', 'B-CONV-4', 'B-CONV-5', 'B-DICT-1', 'B-EVAOS-CONV-1'].some(want)
+  const needLibrary = ['B-LIB-1', 'B-LIB-2', 'B-LIB-3', 'B-LIB-4', 'B-LIB-5'].some(want) ||
+    (H === 'upstream' && (want('B-SPLIT') || want('B-VOICE-SETUP')))
+  const needSwitch = H === 'upstream' && want('B-VOICE-SWITCH')
+  const needReal = needLibrary || needSwitch || ['B-MINE-EDIT', 'B-SET-1', 'B-CONV-1', 'B-CONV-2', 'B-CONV-3', 'B-CONV-3L', 'B-CONV-4', 'B-CONV-5', 'B-DICT-1', 'B-EVAOS-CONV-1'].some(want)
   if (needReal) {
     let walletBefore = null
     try { hostctl('set-real-key'); await waitGateway(); await c.sleep(3000); meta.reload_after_key = await reloadRenderer(s) } catch (e) { row('B-LIB-1', 'fail', `could not place the real key: ${e.message}`); return finish(meta, s) }
@@ -526,7 +725,8 @@ async function main() {
       if (!(await guard(`theme ${theme}`, () => c.setTheme(s, theme)))) continue
       await guard(`settings page ${theme}`, () => settingsPageRow(s, theme))
       if (want('B-MINE-EDIT')) await guard(`mine edit ${theme}`, () => mineEditRow(s, theme))
-      if (['B-LIB-1', 'B-LIB-2', 'B-LIB-3', 'B-LIB-4', 'B-LIB-5'].some(want)) await guard(`library ${theme}`, () => libraryRows(s, theme, account))
+      if (needLibrary) await guard(`library ${theme}`, () => libraryRows(s, theme, account))
+      if (needSwitch) await guard(`provider switch ${theme}`, () => providerSwitchRow(s, theme))
     }
     for (const theme of THEMES) {
       if (!(await guard(`theme ${theme}`, () => c.setTheme(s, theme)))) continue

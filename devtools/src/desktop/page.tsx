@@ -37,8 +37,10 @@ import {
   type Account,
   type AgentPin,
   agentKey,
+  ambiguousRoute,
   ApiError,
   call,
+  currentAgentEpoch,
   currentPin,
   errorText,
   patchVoice,
@@ -47,24 +49,30 @@ import {
   query,
   refreshAvailability,
   samePin,
+  useAgentPin,
   type Voice,
+  type VoiceSetup,
   type VoicesResponse
 } from './api'
-import { $playing, cachedPreview, play, playbackEpoch, releasePlayback, rememberPreview, stop } from './audio'
+import { $playing, $previewRevision, cachedPreview, play, playbackEpoch, releasePlayback, rememberPreview, stop } from './audio'
 import { CreateTab } from './create'
 import { $favouritesRevision, forgetFavourite, readFavourites, writeFavourites } from './favourites'
-import { keySettingsPath, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
+import { hasAgentSettings, openSettings, LANGUAGES, LINKS, PLUGIN_ID, useAccountText } from './strings'
+import { SettingsPage } from './settings-page'
+import { providerName, ProviderSummary } from './providers'
+import { ActivationOptions } from './activation'
 import { BilledNote, card, LoadError, muted, Rows } from './ui'
 
-const pad = '0 24px'
+const pad = '0 var(--fish-gutter, 24px)'
 
 /** A read for the captured agent: refused when another agent is selected now, dropped when it changed meanwhile,
  *  so one agent's results never land in another agent's query cache. */
 export function readFor<T>(pin: AgentPin, path: string): Promise<T> {
   const changed = () => new ApiError('agent_changed', pluginCtx().i18n.t('agentChangedNothingSent'))
-  if (!samePin(currentPin(), pin)) return Promise.reject(changed())
+  const epoch = currentAgentEpoch()
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return Promise.reject(changed())
   return call<T>(path).then(res => {
-    if (!samePin(currentPin(), pin)) throw changed()
+    if (epoch !== currentAgentEpoch() || !samePin(currentPin(), pin)) throw changed()
     return res
   })
 }
@@ -77,13 +85,22 @@ export function VoicesPage() {
   const t = usePluginI18n(PLUGIN_ID)
   const available = useValue($available)
   const availableError = useValue($availableError)
-  const profile = useValue(host.state.profile)
-  const connectionId = useValue(host.state.connectionId)
-  const pin: AgentPin = { connectionId, profile }
+  const pin = useAgentPin()
+  const { profile } = pin
+  useEffect(() => { if ($available.get() !== null) void refreshAvailability(false) }, [])
+  if (ambiguousRoute()) {
+    return <Frame profile={profile}><p style={{ ...muted, padding: pad }}>{t('switchAgent')}</p></Frame>
+  }
   if (available === false) {
     return (
       <Frame profile={profile}>
-        <p style={{ ...muted, fontSize: 13, lineHeight: 1.5, maxWidth: 560, padding: pad }}>{t('notSetUp', profile)}</p>
+        <div style={{ padding: pad, maxWidth: 580 }}>
+          <p style={{ ...muted, fontSize: 13, lineHeight: 1.5 }}>{t('checkPlugin')}</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            <Button onClick={() => openSettings(pin, 'plugins')}>{t('openPlugins')}</Button>
+            <Button onClick={() => void refreshAvailability()} variant="secondary">{t('checkAgain')}</Button>
+          </div>
+        </div>
       </Frame>
     )
   }
@@ -112,20 +129,57 @@ export function VoicesPage() {
     )
   }
   // Keyed by agent: switching agents resets searches, uploads and design candidates.
-  return <Body key={agentKey(pin)} pin={pin} />
+  return <Body key={agentKey(pin) + ':' + currentAgentEpoch()} pin={pin} />
 }
 
 function Frame({ children, profile, tabs }: { children: ReactNode; profile: string; tabs?: ReactNode }) {
   const t = usePluginI18n(PLUGIN_ID)
+  const { connectionId } = useAgentPin()
+  const selectedTab = useValue($tab)
+  const [machine, setMachine] = useState<{ id: string; label: string }>()
+  useEffect(() => {
+    let active = true
+    if (connectionId) void host.connections?.().then(rows => {
+      const match = rows.find(row => row.id === connectionId)
+      if (active && match) setMachine({ id: match.id, label: match.label })
+    }, () => undefined)
+    return () => { active = false }
+  }, [connectionId])
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
-      <header style={{ alignItems: 'center', display: 'flex', gap: 10, padding: '20px 24px 12px' }}>
-        <Codicon name="unmute" size={18} />
-        <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{t('title')}</h1>
-        <Badge variant="muted">{t('poweredBy')}</Badge>
-        <span style={{ ...muted, fontSize: 12 }}>{t('forAgent', profile)}</span>
-        <div style={{ flex: 1 }} />
-        {tabs}
+    <div data-fish-voices="" style={{ containerType: 'inline-size', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, minWidth: 0, maxWidth: 960, width: '100%', marginInline: 'auto', overflowWrap: 'anywhere' }}>
+      <style>{`
+        [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
+        [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
+        [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+        [data-fish-voices] .fish-preview:not(:focus-within) > span { display: none }
+        [data-fish-voices] .fish-actions button { min-height: 26px }
+        [data-fish-voices] .fish-actions button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary); white-space: normal; height: auto }
+        @container (max-width: 36rem) {
+          [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) }
+          [data-fish-voices] .fish-actions { grid-column: 1 / -1; justify-content: flex-end }
+        }
+        @container (max-width: 30rem) {
+          [data-fish-voices] .fish-tabs > div { width: 100%; display: flex; flex-wrap: wrap }
+          [data-fish-voices] .fish-tabs > div button { flex: 1 0 auto; min-height: 28px; line-height: 1.3; max-width: 100%; white-space: normal }
+        }
+      `}</style>
+      <header style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr)', gap: 12, padding: '16px var(--fish-gutter) 12px' }}>
+        <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <Codicon name="unmute" size={18} />
+          <h1 style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{t('title')}</h1>
+          <Badge variant="muted">{t('poweredBy')}</Badge>
+          {tabs && <Button aria-pressed={selectedTab === 'setup'} variant={selectedTab === 'setup' ? 'secondary' : 'ghost'}
+            style={{ marginInlineStart: 'auto' }} size="xs" onClick={() => $tab.set('setup')}>
+            <Codicon name="settings-gear" />{t('voiceSettings')}
+          </Button>}
+        </div>
+        <div className="fish-tabs">
+          {tabs}
+          <span style={{ ...muted, fontSize: 12, marginInlineStart: 'auto', minWidth: 0, maxWidth: '100%' }}>
+            <bdi>{profile || 'default'}</bdi>
+            {connectionId && <> · <bdi>{machine?.id === connectionId ? machine.label : connectionId}</bdi></>}
+          </span>
+        </div>
       </header>
       <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', paddingBottom: 24 }}>{children}</div>
     </div>
@@ -135,6 +189,7 @@ function Frame({ children, profile, tabs }: { children: ReactNode; profile: stri
 // freeModel is required (undefined allowed) so every caller passes the /available phase; an omitted prop advertised the free model after it ended.
 export function Onboarding({ profile, operator, freeModel }: { profile: string; operator: boolean; freeModel: string | undefined }) {
   const t = usePluginI18n(PLUGIN_ID)
+  const pin = useAgentPin()
   const open = (url: string) => void pluginCtx().os.openExternal(url)
   return (
     <div style={{ padding: pad }}>
@@ -143,10 +198,11 @@ export function Onboarding({ profile, operator, freeModel }: { profile: string; 
         <p style={{ ...muted, fontSize: 13, lineHeight: 1.5, margin: '0 0 12px' }}>{operator ? t('operatorOnboardBody') : <>{t('onboardBody', profile)}{freeModel !== 'ended' && <> {t('onboardFreeModel')}</>}</>}</p>
         {!operator && <ol style={{ fontSize: 13, lineHeight: 1.8, listStyle: 'decimal', margin: '0 0 14px', paddingInlineStart: 20 }}>
           <li>{t('onboardStep1')}</li>
-          <li>{t('onboardStep2')}</li>
+          <li>{t(hasAgentSettings() ? 'onboardAgentKey' : 'onboardStep2')}</li>
         </ol>}
+        {!operator && <ActivationOptions />}
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-          {!operator && <><Button onClick={() => host.navigate(keySettingsPath(profile))}>{t('enterKey')}</Button>
+          {!operator && <><Button onClick={() => openSettings(pin, 'key')}>{t('enterKey')}</Button>
           <Button onClick={() => open(LINKS.keys)} variant="secondary">
             {t('getKey')}
           </Button></>}
@@ -170,17 +226,21 @@ function Body({ pin }: { pin: AgentPin }) {
   useEffect(() => { if (hidden) $tab.set('library') }, [hidden])
   const tabs = (
     <SegmentedControl
+      sizing="content"
       onChange={(id: typeof tab) => $tab.set(id)}
       options={(['library', 'mine', 'create', 'account'] as const).filter(id => !operator || (id !== 'account' && id !== 'mine')).map(id => ({ id, label: t(`tabs.${id}`) }))}
       value={tab}
     />
   )
-  useEffect(() => () => releasePlayback(), [])
+  useEffect(() => () => releasePlayback(), [tab])
   return (
     <Frame profile={pin.profile} tabs={tabs}>
+      {available && available.setup && (tab === 'library' || tab === 'mine' || tab === 'setup') &&
+        <ProviderSummary key={tab} pin={pin} setup={available.setup} expanded={tab === 'setup'} />}
+      {tab === 'setup' && <div style={{ padding: pad }}><SettingsPage embedded /></div>}
       {tab === 'library' && <Library pin={pin} />}
       {tab === 'mine' && <MyVoices pin={pin} />}
-      {tab === 'create' && <CreateTab pin={pin} />}
+      <CreateTab active={tab === 'create'} pin={pin} />
       {tab === 'account' && <AccountTab pin={pin} />}
     </Frame>
   )
@@ -231,12 +291,12 @@ function Library({ pin }: { pin: AgentPin }) {
   const list = favouritesOnly ? favourites.list : voices.data?.items
   const more = !favouritesOnly && hasMore(voices.data?.items.length, page, voices.data?.total)
   return (
-    <div style={{ display: 'grid', gap: 12, padding: pad }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, padding: pad }}>
       <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        <div style={{ width: 280 }}>
-          <SearchField aria-label={t('search')} onChange={(v: string) => setText(clamp(v, LIMITS.search))} placeholder={t('search')} value={text} />
+        <div style={{ flex: '1 1 190px', minWidth: 0 }}>
+          <SearchField aria-label={t('search')} variant="box" escapeClears onChange={(v: string) => setText(clamp(v, LIMITS.search))} placeholder={t('search')} value={text} />
         </div>
-        <div style={{ width: 160 }}>
+        <div style={{ width: 160, maxWidth: '100%' }}>
           <Select onValueChange={setLanguage} value={language}>
             <SelectTrigger aria-label={t('language')}>
               <SelectValue />
@@ -276,7 +336,7 @@ function PreviewTextField({ pin }: { pin: AgentPin }) {
   const t = usePluginI18n(PLUGIN_ID)
   const text = useValue($previewText)[agentKey(pin)] ?? ''
   return (
-    <div style={{ display: 'grid', gap: 4, maxWidth: 560 }}>
+    <div className="fish-preview" style={{ display: 'grid', gap: 4 }}>
       <Input aria-label={t('previewText')}
         onChange={(e: { target: { value: string } }) => $previewText.set({ ...$previewText.get(), [agentKey(pin)]: clamp(e.target.value, LIMITS.previewText) })}
         placeholder={t('previewTextPlaceholder')} value={text} />
@@ -299,7 +359,7 @@ function Pager({ page, more, setPage }: { page: number; more: boolean; setPage: 
   const t = usePluginI18n(PLUGIN_ID)
   if (page <= 1 && !more) return null
   return (
-    <div style={{ alignItems: 'center', display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+    <div style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
       <Button disabled={page <= 1} onClick={() => setPage(page - 1)} size="xs" variant="ghost">
         {t('prev')}
       </Button>
@@ -311,15 +371,22 @@ function Pager({ page, more, setPage }: { page: number; more: boolean; setPage: 
   )
 }
 
-const inFlightPreviews = new Set<string>()
+const inFlightPreviews = new Map<string, { key: string; epoch: number }>()
 
 /** The passage previews read, per agent, shared by the Library and My voices tabs for this window; empty plays the
  *  gateway's default line. Each distinct text is a separate billed preview and a separate cached replay. */
 export const $previewText = atom<Record<string, string>>({})
 const previewTextFor = (pin: AgentPin) => ($previewText.get()[agentKey(pin)] ?? '').trim()
 const previewBase = (pin: AgentPin, voiceId: string) => `preview:${agentKey(pin)}:${voiceId}`
+const previewKey = (base: string, text: string) => {
+  const available = $available.get()
+  const setup = available && available.setup
+  return setup ? `${base}#${JSON.stringify([setup.model, setup.speed, text])}` : text ? `${base}:${text}` : base
+}
+const previewCached = (pin: AgentPin, voiceId: string) => !!cachedPreview(previewKey(previewBase(pin, voiceId), previewTextFor(pin)))
 /** The preview of this voice that is playing, whatever text it read: its row keeps one Stop control. */
-const playingFor = (playing: null | string, base: string) => playing === base || !!playing?.startsWith(`${base}:`)
+const playingFor = (playing: null | string, base: string) =>
+  playing === base || !!playing?.startsWith(`${base}:`) || !!playing?.startsWith(`${base}#`)
 
 /** The voice whose Use is in flight, per agent. One at a time: two in flight could land in either order, on the
  *  gateway and on the page. */
@@ -327,25 +394,35 @@ const $usePending = atom<Record<string, string>>({})
 
 /** Play a billed preview of a voice, or replay one already fetched in this window. */
 export async function previewVoice(pin: AgentPin, voiceId: string) {
-  if (!samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
+  if (ambiguousRoute() || !samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
   const text = previewTextFor(pin)
   const base = previewBase(pin, voiceId)
-  const key = `${base}${text ? `:${text}` : ''}`
+  const key = previewKey(base, text)
   if (playingFor($playing.get(), base)) return stop()
   const cached = cachedPreview(key)
+  const owner = currentAgentEpoch()
+  const request = `${owner}:${base}`
+  const pending = inFlightPreviews.get(request)
+  if (!cached && pending && pending.key !== key) return  // one billed preview per voice at a time
+  stop()
   if (cached) return play(key, cached.audio, cached.mime)
-  if (inFlightPreviews.has(base)) return  // one billed preview per voice at a time
-  inFlightPreviews.add(base)
-  const epoch = playbackEpoch()
+  if (pending) {
+    pending.epoch = playbackEpoch()  // A → B → A while A is still loading: reuse A
+    return
+  }
+  const choice = { key, epoch: playbackEpoch() }
+  inFlightPreviews.set(request, choice)
   try {
     const res = await post<{ audio: string; mime: string }>('/preview', text ? { voice: voiceId, text } : { voice: voiceId })
-    if (!samePin(currentPin(), pin)) return
+    if (currentAgentEpoch() !== owner || ambiguousRoute() || !samePin(currentPin(), pin)) return
     rememberPreview(key, res)
-    // Returned after the page closed or the plugin was turned off: kept for a free replay, never played.
-    if (playbackEpoch() === epoch) play(key, res.audio, res.mime)
+    // A superseded preview can be replayed for free, but cannot interrupt a more recent choice.
+    if (playbackEpoch() === choice.epoch) play(key, res.audio, res.mime)
     void refreshAvailability()
+  } catch (error) {
+    if (currentAgentEpoch() === owner && playbackEpoch() === choice.epoch) throw error
   } finally {
-    inFlightPreviews.delete(base)
+    inFlightPreviews.delete(request)
   }
 }
 
@@ -359,8 +436,13 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
   const t = usePluginI18n(PLUGIN_ID)
   const billedNote = useAccountText('billedNote', 'operatorBilledNote')
   const playing = useValue($playing)
+  useValue($previewRevision)
+  useValue($previewText)
   const [busy, setBusy] = useState<null | string>(null)
-  const [used, setUsed] = useState<null | string>(null)
+  const available = useValue($available)
+  const setup = available ? available.setup : undefined
+  const saved = available && (setup ? setup.voice : available.lastSave?.voice)
+  const active = available && (setup ? setup.fish_tts : available.lastSave?.active)
   const pendingUse = useValue($usePending)[agentKey(pin)]
   const run = async (id: string, action: () => Promise<unknown>) => {
     if (!samePin(currentPin(), pin)) return host.notify({ kind: 'error', message: pluginCtx().i18n.t('agentChangedNothingSent') })
@@ -370,24 +452,31 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
     } catch (error) {
       if (samePin(currentPin(), pin)) host.notify({ kind: 'error', message: errorText(error) })
     } finally {
-      if (samePin(currentPin(), pin)) setBusy(null)
+      if (samePin(currentPin(), pin)) setBusy(previous => previous === id ? null : previous)
     }
   }
   const use = async (voice: Voice) => {
     const agent = agentKey(pin)
-    if ($usePending.get()[agent]) return
+    if ($usePending.get()[agent] || setup?.voice_managed || ambiguousRoute()) return
+    const epoch = currentAgentEpoch()
     $usePending.set({ ...$usePending.get(), [agent]: voice.id })
     try {
       await run(`use:${voice.id}`, async () => {
-        const res = await post<{ message: string; provider?: string | null; operator_pinned?: boolean }>('/use', { voice: voice.id })
-        if (!samePin(currentPin(), pin)) return
-        setUsed(voice.id)
+        const res = await post<{ message: string; provider?: string | null; operator_pinned?: boolean; setup?: VoiceSetup }>('/use', { voice: voice.id })
+        const current = $available.get()
+        if (!current || !samePin(currentPin(), pin) || epoch !== currentAgentEpoch()) return
+        const speaks = res.setup ? res.setup.fish_tts && res.setup.voice === voice.id
+          : res.provider === null || (res.provider === undefined && res.message === 'Saved.')
+        $available.set(res.setup ? { ...current, setup: res.setup }
+          : { ...current, setup: undefined, lastSave: { voice: voice.id, active: speaks } })
+        void refreshAvailability(false)
         const i18n = pluginCtx().i18n
         // Gateways before 1.2.0 send only an English message.
         const note = res.provider
-          ? ` ${i18n.t(res.operator_pinned ? 'useProviderByOperator' : 'useOtherProvider', res.provider)}`
+          ? ` ${i18n.t(res.operator_pinned || res.setup?.tts_managed ? 'useProviderByOperator' : res.setup ? 'switchSpeech' : 'useOtherProvider',
+            res.setup ? providerName(res.provider) : res.provider)}`
           : res.provider === undefined && res.message && res.message !== 'Saved.' ? ` ${res.message.replace(/^Saved\.\s*/, '')}` : ''
-        host.notify({ kind: 'success', message: i18n.t('usedVoice', voice.title, pin.profile) + note })
+        host.notify({ kind: 'success', message: (speaks ? i18n.t('usedVoice', voice.title, pin.profile) : i18n.t('savedVoice', voice.title)) + note })
       })
     } finally {
       const { [agent]: mine, ...rest } = $usePending.get()
@@ -398,6 +487,8 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
     <div style={{ border: '1px solid var(--ui-stroke-tertiary)', borderRadius: 6 }}>
       {voices.map((voice, i) => {
         const isPlaying = playingFor(playing, previewBase(pin, voice.id))
+        const replay = previewCached(pin, voice.id)
+        const selected = saved === voice.id
         // Each part is its own bidi island, so Latin names, counts and descriptions keep their order in Arabic.
         const parts = [voice.author, (voice.languages ?? []).join(', '), voice.task_count ? t('uses', voice.task_count) : '', voice.description]
           .filter(Boolean)
@@ -410,12 +501,13 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
         return (
           <div
             key={voice.id}
+            className="fish-row"
+            data-fish-voice={voice.id}
             style={{
               alignItems: 'center',
               borderTop: i ? '1px solid var(--ui-stroke-tertiary)' : 0,
               display: 'grid',
               gap: 12,
-              gridTemplateColumns: '36px minmax(0, 1fr) auto',
               padding: '10px 12px'
             }}
           >
@@ -429,26 +521,29 @@ function VoiceList({ voices, pin, favourites, onDelete, onEdit }: {
                 {parts}
               </div>
             </div>
-            <div style={{ alignItems: 'center', display: 'flex', gap: 6 }}>
+            <div className="fish-actions" style={{ alignItems: 'center', display: 'flex', flexWrap: 'wrap', gap: 6 }}>
               <Button
-                aria-label={t(isPlaying ? 'stopVoice' : 'previewVoice', voice.title)}
+                aria-label={t(isPlaying ? 'stopVoice' : replay ? 'replayVoice' : 'previewVoice', voice.title)}
                 loading={busy === `play:${voice.id}`}
                 onClick={() => void run(`play:${voice.id}`, () => previewVoice(pin, voice.id))}
                 size="xs"
-                title={billedNote}
+                title={isPlaying ? t('stop') : replay ? t('replayVoice', voice.title) : billedNote}
                 variant="secondary"
               >
                 <Codicon name={isPlaying ? 'debug-stop' : 'play'} />
-                {isPlaying ? t('stop') : t('preview')}
+                {t(isPlaying ? 'stop' : replay ? 'replay' : 'preview')}
               </Button>
               <Button
-                disabled={used === voice.id || (pendingUse !== undefined && pendingUse !== voice.id)}
+                disabled={selected || setup?.voice_managed || (pendingUse !== undefined && pendingUse !== voice.id)}
+                data-selected={selected ? 'true' : undefined}
+                title={setup?.voice_managed ? t('settings.managed') : undefined}
                 loading={pendingUse === voice.id}
                 onClick={() => void use(voice)}
                 size="xs"
-                variant={used === voice.id ? 'ghost' : 'default'}
+                variant={selected ? 'ghost' : 'default'}
               >
-                {used === voice.id ? t('inUse') : t('use')}
+                {selected && active && <Codicon name="check" />}
+                {t(selected ? active ? 'inUse' : 'savedForFish' : 'use')}
               </Button>
               {favourites && (
                 <Button
@@ -517,7 +612,7 @@ function MyVoices({ pin }: { pin: AgentPin }) {
   const [target, setTarget] = useState<null | Voice>(null)
   const [editing, setEditing] = useState<null | Voice>(null)
   return (
-    <div style={{ display: 'grid', gap: 12, padding: pad }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, padding: pad }}>
       <PreviewTextField pin={pin} />
       <BilledNote text={billedNote} />
       {voices.error ? (
@@ -670,7 +765,7 @@ function AccountTab({ pin }: { pin: AgentPin }) {
   if (!data) return <Rows n={2} />
   const plan = data.package
   return (
-    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', maxWidth: 820, padding: pad }}>
+    <div style={{ display: 'grid', gap: 14, gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', maxWidth: 820, padding: pad }}>
       <div style={card}>
         <div style={{ ...muted, fontSize: 12 }}>{t('apiCredit')}</div>
         <div style={{ color: data.low ? 'var(--ui-orange)' : undefined, fontSize: 28, fontVariantNumeric: 'tabular-nums', fontWeight: 600, margin: '4px 0 8px' }}>
@@ -683,7 +778,7 @@ function AccountTab({ pin }: { pin: AgentPin }) {
           </div>
           {data.has_free_credit && <div>{t('freeCredit')}</div>}
         </div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           <Button onClick={() => open(data.links.top_up)}>{t('topUp')}</Button>
           <Button onClick={() => open(data.links.keys)} variant="ghost">
             {t('apiKeys')}

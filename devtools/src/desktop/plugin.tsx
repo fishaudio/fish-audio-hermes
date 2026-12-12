@@ -15,7 +15,11 @@ import {
 } from '@hermes/plugin-sdk'
 
 import { releasePlayback } from './audio'
-import { $account, $available, $availableError, $tab, type Account, bindContext, currentAgentEpoch, endAgentOperations, isNotFoundError, setRefresher } from './api'
+import { activationGate } from './activation'
+import {
+  $account, $available, $availableError, $tab, type Account, type Availability, ambiguousRoute,
+  bindContext, currentAgentEpoch, currentPin, endAgentOperations, isNotFoundError, samePin, setRefresher
+} from './api'
 import { VoicesPage } from './page'
 import { SettingsPage } from './settings-page'
 import { en } from './locales/en'
@@ -71,11 +75,12 @@ function CreditChip() {
 }
 
 /** The Voices route is always registered (a restored /fish-audio never falls through to the session route).
- *  The sidebar row, status-bar chip and palette commands appear only while the selected agent's gateway answers
+ *  The sidebar row, status-bar chip and normal palette commands appear only while the selected agent's gateway answers
  *  /available. Re-probe when the agent changes and every 60 s. For the same agent they go away only on a definite 404,
  *  so a transient error never flaps them; a new agent starts hidden until its own gateway answers. A generation
  *  counter makes only the newest probe count, so a late answer about the previous agent changes nothing. */
 export function registerAvailabilityGate(ctx: PluginContext) {
+  const activation = activationGate()
   let removers: Array<() => void> | null = null
   let accountRemovers: Array<() => void> | null = null
   let retries = 0
@@ -84,6 +89,8 @@ export function registerAvailabilityGate(ctx: PluginContext) {
   let generation = 0
   let accountAt = 0
   let forcePending = false
+  let pin = currentPin()
+  let ambiguous = ambiguousRoute()
   // The stores outlive a disable: a re-enable may face another agent, so start unknown, never with the last answer.
   $available.set(null)
   $account.set(null)
@@ -122,22 +129,41 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     }
   }
 
-  const probe = (force = false) => {
+  const probe = (force = false, settingsSaved = false) => {
+    if (disposed || ambiguousRoute()) return Promise.resolve()
     if (force) {
       forcePending = true
       $availableError.set(null)  // a forced probe (Check again, a new agent) shows loading, not the last failure
     }
     const mine = ++generation
-    return ctx.rest<{ key?: boolean; version?: string; account?: boolean; free_model?: string }>('/available').then(
-      res => {
+    return ctx.rest<Partial<Availability>>('/available').then(
+      async res => {
         if (mine !== generation || disposed) return
         cancelRetry?.()
+        cancelRetry = undefined
+        retries = 0
         $availableError.set(null)
         const free_model = res?.free_model === 'active' || res?.free_model === 'ending' || res?.free_model === 'ended' ? res.free_model : undefined
-        $available.set({ key: res?.key === true, version: String(res?.version ?? ''), account: res?.account !== false, ...(free_model && { free_model }) })
-        show(true, res?.account !== false)
+        const previous = $available.get()
+        const lastSave = previous && previous.lastSave
+        if (ambiguousRoute() || !samePin(pin, currentPin())) return
+        const activating = activation.observe(res ?? {}, settingsSaved)
+        const activated = activating && await activating
+        if (mine !== generation || disposed) return
+        const setup = activated?.setup ?? res?.setup
+        $available.set({
+          key: res?.key === true, version: String(res?.version ?? ''), account: res?.account !== false,
+          ...(free_model && { free_model }), ...(setup ? { setup } : res?.key && lastSave ? { lastSave } : {})
+        })
+        show(true, res?.key === true && res?.account !== false)
         if (res?.key !== true || res?.account === false) {
           $account.set(null)
+          return
+        }
+        if (activating) {
+          forcePending = false
+          accountAt = Date.now()
+          $account.set(activated?.account ?? null)
           return
         }
         // Throttle only once this agent's wallet is known: a forced read dropped as stale must not hide it for 5 min.
@@ -158,7 +184,8 @@ export function registerAvailabilityGate(ctx: PluginContext) {
         if (!isNotFoundError(error)) {
           // Still unknown with no answer: the page shows the failure and Check again, not an endless skeleton.
           // A known agent keeps its entries: a transient error never hides them.
-          if ($available.get() === null) {
+          if (!$available.get()) {
+            $available.set(null)
             $availableError.set(error)
             if (!cancelRetry && retries < 3) {
               const epoch = currentAgentEpoch()
@@ -172,7 +199,9 @@ export function registerAvailabilityGate(ctx: PluginContext) {
           return
         }
         cancelRetry?.()
+        cancelRetry = undefined
         $availableError.set(null)
+        activation.reset()
         $available.set(false)
         $account.set(null)
         show(false)
@@ -180,33 +209,66 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     )
   }
 
+  // Reachable even on a first 404 or transport failure. No account actions until the gate opens.
+  const registerSetup = () => ctx.register({
+    id: 'palette-setup', area: PALETTE_AREA, order: 90,
+    data: { id: 'fish-audio.setup', keywords: ['fish', 'setup', 'voice'], label: ctx.i18n.t('paletteSetup'),
+      run: () => { openTab('setup'); void probe() } } satisfies PaletteContribution
+  })
+  let removeSetup = registerSetup()
   void probe(true)
   const stopInterval = ctx.setInterval(() => void probe(), PROBE_INTERVAL_MS)
   // listen, not subscribe: Nano Stores' subscribe also fires at once, which would triple the first probe.
   // A new agent starts unknown and hidden: one agent's entries, wallet or key state never carry over to another.
   const onAgentChange = () => {
     if (disposed) return
+    const next = currentPin()
+    const conflict = ambiguousRoute()
+    if (samePin(pin, next) && ambiguous === conflict) return
+    pin = next
+    ambiguous = conflict
+    generation++
+    activation.reset()
     endAgentOperations()
+    releasePlayback()
     cancelRetry?.()
     cancelRetry = undefined
     retries = 0
     $account.set(null)
     $available.set(null)
+    $availableError.set(null)
     show(false)
     void probe(true)
   }
   const stops = [host.state.profile.listen(onAgentChange), host.state.connectionId.listen(onAgentChange), ctx.i18n.onLocaleChange(() => {
-    if (disposed || !removers) return
+    if (disposed) return
+    removeSetup()
+    removeSetup = registerSetup()
+    if (!removers) return
     const accountShown = accountRemovers !== null
     show(false)
     show(true, accountShown)
   }), stopInterval]
+  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host.state
+  if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange))
+  if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange))
+  if (gateway) stops.push(gateway.listen(state => { if (state === 'open') void probe() }))
+  if (ctx.onEvent) stops.push(ctx.onEvent('plugin.fish-audio.settings.changed', () => void probe(false, true)))
+  // A settings round trip may keep the route tile mounted.
+  const onReturn = () => { if (window.location.hash.startsWith('#' + PAGE_PATH)) void probe() }
+  window.addEventListener('hashchange', onReturn)
+  window.addEventListener('focus', onReturn)
+  stops.push(() => window.removeEventListener('hashchange', onReturn), () => window.removeEventListener('focus', onReturn))
   /** Stop probing and listening. `hide` also removes this gate's entries (a re-activation replacing it); a dispose
    *  leaves them to the host, which removes everything the plugin registered. */
   const end = (hide = false) => {
     if (disposed) return
-    if (hide) show(false)
+    if (hide) {
+      show(false)
+      removeSetup()
+    }
     disposed = true
+    activation.reset()
     cancelRetry?.()
     stops.forEach(stop => stop())
   }
@@ -260,6 +322,7 @@ const plugin: HermesPlugin = {
       endPage()
       gate.end(true)
       endAgentOperations()
+      releasePlayback()
     }
     deactivate = mine
     // Once disposed, its disposers must never run again: they remove by id, so they would remove a later page.

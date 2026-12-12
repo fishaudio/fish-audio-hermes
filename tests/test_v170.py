@@ -145,7 +145,7 @@ def test_available_keeps_legacy_free_model_field(env, monkeypatch, clock):
     for day in DATES:
         clock(day, env.api._fa("models"))
         for key in ("", "synthetic"):
-            monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda: key)
+            monkeypatch.setattr(env.api._fa("secrets"), "fish_api_key", lambda **_: key)
             payload = env.get("/available")
             assert payload["free_model"] == "active"
             assert payload["key"] is bool(key)

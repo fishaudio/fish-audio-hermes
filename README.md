@@ -74,15 +74,16 @@ read-aloud and voice notes go through it.
 Run `/fish setup` from chat, follow its next step until Ready, then hear a short billed sample with `/fish preview`.
 
 1. **Get a key** at <https://fish.audio/app/api-keys>. New accounts can start on Fish's free `s3-pro-free` model.
-2. **Add it** with `hermes fish login` on the machine running Hermes, or in Desktop: **Voices ▸ Enter API key** opens
-   the key field in Settings ▸ Plugins ▸ Fish Audio ▸ Agent settings (on older Desktop, open it with the gear on the
-   fish-audio row in Capabilities ▸ Plugins). Or use
-   `hermes tools` ▸ Text-to-Speech ▸ Fish Audio. `login` checks the key against your Fish wallet and saves it to the
+2. **Add it** with `hermes fish login` on the machine running Hermes, or open **Voices** in Desktop, review the
+   speech and dictation choices, then choose **Enter API key** and save it in the selected agent's Fish Audio settings.
+   If Voices is missing, search the command palette for
+   **Fish Audio · Setup**. You can also use `hermes tools` ▸ Text-to-Speech ▸ Fish Audio.
+   `login` checks the key against your Fish wallet and saves it to the
    active profile. It makes Fish Audio the speech and transcription provider where none is set; it replaces another
    provider only if you confirm at the prompt or pass `--yes`. `--key-stdin` reads the key from standard input.
-3. **Check it** with `hermes fish doctor`, which makes one short billed synthesis (`--no-synth` skips it). A key saved in Desktop's
-   Agent settings field works right away; after `hermes fish login` or `hermes tools`, restart a running gateway or the
-   Desktop app to pick up the new key.
+3. **Check it** with `/fish setup` or **Check again** in Voices. These show whether Hermes can see the key.
+   If a running gateway still cannot see a newly saved key, restart that gateway or the Desktop app.
+   `hermes fish doctor` checks the account and makes one short billed synthesis (`--no-synth` skips synthesis).
 
 Never paste API keys into a chat. `/fish` refuses them and tells you to rotate the key.
 
@@ -182,7 +183,42 @@ Syntax and target resolution are documented in the Hermes 0.23.1 sources:
 
 ## Hermes Desktop
 
-![The Voices page in Hermes Desktop: the Fish Audio voice library searched for "narrator", with Preview, Use and favourite on each voice](docs/media/screenshot-desktop-library.png)
+### Connect your account
+
+Open **Voices** before saving your first key. **Use Fish for speech** starts checked when Hermes is using its
+built-in Edge fallback. Clear it to keep Edge. If you already chose a provider, including Edge, check the box
+to replace it. **Use Fish for dictation** is a separate opt-in. Managed providers and disabled dictation stay unchanged.
+
+![First connection with speech selected and dictation off](docs/media/desktop-v1-activation.png)
+
+Save the key in Hermes. Once the gateway sees the new key, it verifies your account and applies your choices
+together. Verification reads account information without generating audio. Future speech and transcription
+can incur charges. Keep the same agent and Desktop window open during setup. If the key takes time to appear,
+return to **Voices** and choose **Check again**. A gateway restart can also pick up the key.
+
+Opening Desktop with an existing key leaves your providers alone. If you restarted Desktop, switched agents
+or skipped activation, use the controls below.
+
+![Voices in Desktop v1 with Edge speaking and Clara saved for Fish](docs/media/desktop-v1-library.png)
+
+The [split view](docs/media/desktop-v1-split.png) shows the same controls beside a chat.
+The v1 screenshots use example voices and a simulated account.
+
+### Make Hermes speak with the voice you picked
+
+1. Check the agent and machine in **Voices**. Choose **Use** on a voice. If no provider was explicitly
+   selected, this also selects Fish for speech. An existing provider stays in place.
+2. **In use** means Fish is selected for speech and the row matches the configured voice.
+   **Saved for Fish** means another provider still speaks replies. At the top of **Library** or
+   **My voices**, choose **Use Fish for speech**, review the agent and provider, then choose **Confirm**.
+   You can also switch before picking a voice.
+3. If you also want Fish to transcribe microphone input, open **Voice settings** and confirm **Use Fish for dictation**.
+   This leaves disabled dictation off. Operator-managed settings stay locked.
+4. For voice conversations, check **Hermes voice settings**. **Chained** uses the speech and transcription
+   providers. GPT-Live uses its own voice. A Fish preview tests only the sample. To check ordinary playback,
+   try reading a short Hermes reply aloud, which can incur a charge.
+
+![Voice settings with separate speech and dictation controls, model, speed and voice names](docs/media/desktop-v1-settings.png)
 
 The Voices page follows Hermes Desktop's display language: English, Simplified Chinese (`zh`), Traditional Chinese
 (`zh-hant`), Japanese (`ja`), Arabic (`ar`), Russian (`ru`), French (`fr`), German (`de`) and Spanish (`es`).
@@ -194,11 +230,12 @@ are welcome as pull requests to `devtools/src/desktop/locales/`.
 
 The plugin adds a **Voices** page to Hermes Desktop for the selected agent:
 
-- **Library:** search Fish Audio's voices by name and language, preview them (a short billed sample), star
-  favourites, and choose **Use** to make a voice the agent's voice.
+- **Library** lets you search by name and language and star favourites. **Preview** generates a billed sample.
+  **Replay** plays a cached sample for free. Changing the text, configured model or speed can require a new preview.
 - **My voices:** the voices you cloned or designed; edit a voice's title and description, or delete one by typing its name.
 - **Create:** clone a voice from 1–3 recordings (up to 10 MB each, with the speaker's permission), or describe a
-  voice and save the candidate you like.
+  voice and save the candidate you like. Switching tabs keeps the current design and candidate names in memory.
+  Save within an hour, before starting another design, changing agents or closing Voices.
 - **Account:** API credit, plan credits and top-up links. The status bar shows your API credit, in orange when it
   runs low.
 
@@ -208,8 +245,8 @@ The plugin adds a **Voices** page to Hermes Desktop for the selected agent:
 
 The page has two halves in one package: routes that run **on the agent's gateway** and screens that run **in
 Hermes Desktop**. On the same computer, where Desktop and the agent share a Hermes home (the usual local install),
-Desktop picks up the desktop half by itself after the CLI install. Open **Capabilities → Plugins → Fish Audio**,
-switch on **Desktop**, and restart the gateway once.
+Desktop picks up the desktop half by itself after the CLI install. In Plugins, enable Fish Audio for the
+selected agent and switch on the app-wide **Desktop** component.
 
 For Desktop connected to an agent on another machine, install from Desktop:
 
@@ -218,24 +255,24 @@ For Desktop connected to an agent on another machine, install from Desktop:
    the desktop half on this computer.
 2. On Desktop 0.21.7 and newer, **Install** with **Enable after install** also switches on the desktop half. On
    older Desktop, open **Fish Audio** in **Capabilities → Plugins** and switch on **Desktop**.
-3. **Restart the agent's gateway** once. Hermes mounts plugin routes only at startup.
+3. Open **Fish Audio · Setup** from the command palette and choose **Check again** if needed.
+   If the agent's gateway still cannot find the enabled plugin, restart that gateway and retry.
 
-The **Voices** row appears only
-for agents whose gateway has the plugin; an agent without a Fish Audio key shows a card that links to the key page
-and the plugin's settings.
+The **Voices** row appears when the agent's gateway responds. **Fish Audio · Setup** remains available
+while the Desktop component is enabled, even when the gateway is offline. If a split view points at
+another agent or machine, select the same one in chat and in the sidebar before continuing.
 
-### Settings page (Hermes Desktop 0.21.6 and newer)
+### Fish settings and older versions
 
-**Settings ▸ Plugins ▸ Fish Audio** shows the selected agent's voice, speech model, reading speed and saved voice names, and lets you
-change them. **Reading speed** ranges from 0.5× to 2.0× in steps of 0.05; choose **Save speed** to apply it to voice replies,
+**Voices ▸ Voice settings** brings together the selected agent's Fish voice, speech model, reading speed and saved
+voice names. **Reading speed** ranges from 0.5× to 2.0× in steps of 0.05. Choose **Save speed** to apply it to voice replies,
 read-aloud and streaming. **Reset** removes `tts.fish-audio.speed`, returning to 1.0×. Operator-managed settings stay locked.
-**Change** opens the Voices page to pick a voice. The plugin's own options (API key, server address,
-streaming and transport) sit under the same entry as **Agent settings**.
+**Change** opens the Library. **Enter API key** opens the agent's plugin form, which also holds the server address,
+streaming and transport options. Desktop 0.21.6 and newer also support a separate Fish Audio plugin settings page.
 
-The page acts on the agent selected in Desktop. Its header names that agent, or says "this agent" for the default
-profile. Desktop's own **Settings ▸ Voice** doesn't list plugin speech providers or their voices yet
-(NousResearch/hermes-agent#136485), so pick Fish voices here or on the Voices page. Desktop 0.21.5 has no plugin
-settings pages; use the Voices page and `/fish` there.
+If the provider summary is missing, update the plugin on the agent's gateway as well as in Desktop.
+On older gateways, check `/fish setup` and use `hermes tools` on that profile if the native picker omits Fish.
+On Desktop 0.21.5, use the gear beside Fish Audio in **Capabilities ▸ Plugins** for the key.
 
 ## Configuration
 
@@ -417,6 +454,9 @@ the wallet that users can't see.
   after the clone, or by the next upload once idle for 15 minutes. With a key set, Desktop reads your Fish
   wallet when an agent is selected and about every five minutes, for the status-bar credit; favourites stay in
   Desktop's plugin storage on that computer, and fetched previews stay in the window's memory until it closes.
+- During first connection, Desktop applies the selected providers to that profile. Later switches in **Voices**
+  change only the provider you confirm.
+  Future text or audio sent to Fish may incur charges.
 
 ## Compatibility
 

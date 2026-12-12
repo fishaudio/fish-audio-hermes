@@ -11,6 +11,13 @@ from fish_audio import client, models, stt
 URL = "https://api.fish.audio/v1/asr"
 
 
+def test_setup_schema_describes_transcription_cost():
+    schema = stt.FishAudioTranscriptionProvider().get_setup_schema()
+    assert schema["badge"] == "paid"
+    assert "transcription" in schema["tag"] and "dictation" in schema["tag"]
+    assert schema["env_vars"][0]["key"] == "FISH_API_KEY"
+
+
 def multipart(request):
     message = BytesParser(policy=default).parsebytes(
         f"Content-Type: {request.headers['content-type']}\r\n\r\n".encode() + request.content)
