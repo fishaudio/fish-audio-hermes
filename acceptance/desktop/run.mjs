@@ -107,15 +107,6 @@ async function setup(s) {
     await s.page.evaluate(() => location.reload())
     await s.page.waitForLoadState('domcontentloaded', { timeout: 60000 }).catch(() => {})
   }
-  // Hermes 1.0 covers the window while it prepares its own backend on a first launch.
-  const overlay = s.page.locator('.fixed.inset-0[class*="--z-setup"]').first()
-  await c.sleep(2000)
-  if (await overlay.count()) {
-    const says = (await overlay.innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 200)
-    console.log(`[${H}] waiting for the first-launch screen: ${says}`)
-    await c.shot(s, shotPath('first-launch', ''))
-    await overlay.waitFor({ state: 'hidden', timeout: 300000 })
-  }
   await c.clickText(s, 'No thanks', { timeout: 1500 }).catch(() => {})
   return enableDesktopHalf(s)
 }
@@ -283,10 +274,9 @@ async function paletteRow(s, theme) {
   const evidence = [await c.shot(s, shotPath('B-PAL-1', theme))]
   let found = cmds.length > 0
   if (H === 'upstream') {
-    const setup = s.page.locator('[cmdk-item],[role=option]').filter({ hasText: 'Fish Audio · Setup' }).first()
     // Choose it from the keyboard: the palette list can cover its last row, where a click lands on the list itself.
     await s.page.keyboard.type(' · Setup'); await c.sleep(700)
-    if (await setup.getAttribute('aria-selected', { timeout: 5000 }) !== 'true') throw Error('Fish Audio · Setup is not the selected palette row')
+    await s.page.locator('[cmdk-item][aria-selected=true]').filter({ hasText: 'Fish Audio · Setup' }).first().waitFor({ timeout: 10000 })
     await s.page.keyboard.press('Enter')
     const pane = s.page.locator('[data-fish-voices]:visible').first()
     await pane.getByRole('button', { name: 'Enter API key', exact: true }).waitFor({ timeout: 10000 })

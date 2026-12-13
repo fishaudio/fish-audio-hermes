@@ -70,6 +70,16 @@ export async function page_escape({ page }) {
 
 export async function text({ page }) { return page.evaluate(() => document.body.innerText) }
 
+// Hermes 1.0 covers the whole window while it prepares its own backend on a first launch, for a few minutes and
+// starting some time after load. Wait for it to finish, as a user would, and say what it showed if it does not.
+export async function waitForFirstLaunch({ page }) {
+  const cover = page.locator('div.fixed.inset-0.backdrop-blur-md').first()
+  if (!(await cover.count())) return
+  const says = (await cover.innerText().catch(() => '')).replace(/\s+/g, ' ').trim().slice(0, 200)
+  console.log(`waiting for the first-launch screen: ${says}`)
+  await cover.waitFor({ state: 'hidden', timeout: 420000 })
+}
+
 // The app's own Settings > Appearance > Theme control (a segmented Light/Dark/System control under a "Theme"
 // sub-page on current builds). Retries: the first Settings open after launch can still be loading.
 export async function setTheme(s, mode) {
@@ -77,8 +87,10 @@ export async function setTheme(s, mode) {
   let last
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
+      await waitForFirstLaunch(s)
       await page_escape(s)
       await nav(s, '#/settings'); await sleep(1000 + attempt * 1000)
+      await waitForFirstLaunch(s)
       await clickText(s, 'Appearance'); await sleep(700)
       // Hermes 1.0 shows the modes as radio thumbnails; earlier builds use buttons, some under a "Theme" sub-page.
       const pick = s.page.getByRole('button', { name: label, exact: true })
