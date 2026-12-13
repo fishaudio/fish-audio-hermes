@@ -236,7 +236,7 @@ for (const selected of ['B-SET-1', 'B-MINE-EDIT', 'B-VOICE-SWITCH']) test(`${sel
     gw:async()=>({body:{credit:'1.00'}}), row:()=>assert.fail('unexpected row'),
     finish:async result=>Object.assign(meta,result)
   })
-  assert.deepEqual(themes, ['light','dark']); assert.deepEqual(commands, ['clear-key','set-real-key','clear-key'])
+  assert.deepEqual(themes, ['light','dark']); assert.deepEqual(commands, ['down','clear-key','set-real-key','clear-key'])
   assert.deepEqual({...meta.wallet}, {before:'1.00',after:'1.00'})
   const spec = JSON.parse(fs.readFileSync(new URL('./rows.yaml', import.meta.url))).find(r=>r.id === 'B-SET-1')
   const version = fs.readFileSync(new URL('../plugin.yaml', import.meta.url), 'utf8').match(/^version:\s*(.+)$/m)[1]

@@ -356,7 +356,8 @@ class Host:
             raise RuntimeError('gateway process group still alive; retained gateway-pid.json')
 
     def restart(self):
-        self.down()
+        # Leave Hermes 1.0's detached chat process alone: losing it strands an open Desktop on its "Connecting" screen.
+        self.down_worker()
         self.up()
 
     def wallet(self):
