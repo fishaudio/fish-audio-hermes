@@ -49,7 +49,8 @@ export interface Candidate {
 export interface VoiceSetup {
   tts: string
   stt: string
-  mode: 'chained' | 'gpt-live'
+  /** `chained`, `auto`, or the live engine that holds the conversation with its own voice. */
+  mode: string
   voice: string | null
   model: string | null
   speed: number

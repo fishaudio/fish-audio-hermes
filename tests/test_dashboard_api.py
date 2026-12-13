@@ -192,6 +192,24 @@ def test_available_reports_managed_and_legacy_settings_without_secrets(env, mana
         assert not mock.calls
 
 
+@pytest.mark.parametrize("raw, old, new", [
+    ("gpt_live", "gpt-live", "gpt-live"), ("chained", "chained", "chained"), ("auto", "chained", "auto"),
+    ("grok", "chained", "grok-live"), ("elevenlabs-live", "chained", "elevenlabs-live"), ("sk-secret", "chained", "chained")])
+def test_available_reports_the_conversation_mode_hermes_uses(env, monkeypatch, raw, old, new):
+    cfg = env.active().config
+    cfg["voice"] = {"voice_chat_mode": raw}
+    # Before 1.0 Hermes knows only GPT-Live; anything else is a chained conversation there.
+    monkeypatch.setitem(sys.modules, "speech.voice.live_engines", None)
+    assert env.get("/available")["setup"]["mode"] == old
+    names = {"gpt_live": "gpt-live", "grok": "grok-live", "auto": "auto", "elevenlabs-live": "elevenlabs-live"}
+    engines = ModuleType("speech.voice.live_engines")
+    engines.voice_chat_mode = lambda voice: names.get(voice["voice_chat_mode"], "chained")
+    for name in ("speech", "speech.voice"):
+        monkeypatch.setitem(sys.modules, name, ModuleType(name))
+    monkeypatch.setitem(sys.modules, "speech.voice.live_engines", engines)
+    assert env.get("/available")["setup"]["mode"] == new
+
+
 def test_available_handles_bad_config_and_never_returns_credentials(env):
     cfg = env.active().config
     cfg["tts"]["fish-audio"] = {"voice": env.active().key, "model": [], "speed": "fast"}
