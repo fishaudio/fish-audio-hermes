@@ -264,6 +264,41 @@ class Host:
         raise RuntimeError('gateway startup timed out; see sanitized gateway.log')
 
     def down(self):
+        try:
+            self.down_worker()
+        finally:
+            self.down_runtime()
+
+    def down_runtime(self):
+        """Stop the `gateway run` Hermes 1.0 detaches to answer chats; it would otherwise keep the old key."""
+        path = self.out / 'home/gateway.pid'
+        try:
+            pid, recorded = int(json.loads(path.read_text())['pid']), path.stat().st_mtime
+        except (OSError, ValueError, KeyError, TypeError):
+            return  # Hermes before 1.0, or it already exited and removed its record
+        def ours():
+            p = subprocess.run(['ps', '-ww', '-p', str(pid), '-o', 'lstart=,command='], capture_output=True, text=True,
+                               env={**os.environ, 'LC_ALL': 'C'}).stdout.strip()
+            try:
+                started = time.mktime(time.strptime(' '.join(p.split()[:5]), '%a %b %d %H:%M:%S %Y'))
+            except ValueError:
+                return False
+            # A reused pid is another command, or did not start when this home's record was written.
+            return f'{self.src}/.venv/bin/' in p and ' gateway run' in p and abs(started - recorded) < 300
+        for sig, ticks in ((signal.SIGTERM, 200), (signal.SIGKILL, 50)):
+            if not ours():
+                return
+            try:
+                os.kill(pid, sig)
+            except ProcessLookupError:
+                return
+            for _ in range(ticks):
+                if not ours():
+                    return
+                time.sleep(.1)
+        raise RuntimeError(f'detached gateway process {pid} is still running')
+
+    def down_worker(self):
         path = self.out / 'gateway-pid.json'
         if not path.exists():
             return
