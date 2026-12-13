@@ -79,7 +79,7 @@ def rpc(h, method, params):
 def command(h, arg):
     result = rpc(h, 'command.dispatch', {'name': 'fish', 'arg': arg})
     text = result.get('output', '')
-    assert result.get('type') == 'plugin' and text, scrub(result)
+    assert result.get('type') in ('plugin', 'exec') and text, scrub(result)  # Hermes 1.0 answers exec
     assert not re.search(r'(?i)\b(error|failed|invalid|unavailable)\b', text), scrub(text)
     return text
 
