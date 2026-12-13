@@ -165,7 +165,7 @@ const brief = (m, valid = false) => `statuses ${m.statuses.join('→')}; submits
 // through the composer's own voice fan, as a user would; returns what was done.
 async function ensureReadAloud(s) {
   await c.page_escape(s); await c.nav(s, '#/'); await c.sleep(800)
-  await s.page.locator('[aria-label="Voice dictation"]').first().hover().catch(() => {}); await c.sleep(700)
+  await s.page.locator(':is([aria-label="Voice dictation"], [aria-label="Dictate"])').first().hover().catch(() => {}); await c.sleep(700)
   const on = s.page.locator('[aria-label="Read replies aloud"]')
   if (await on.count()) { await on.first().click(); await c.sleep(500); return 'turned on by the harness (voice fan)' }
   return (await s.page.locator('[aria-label="Stop reading replies aloud"]').count()) ? 'already on' : 'toggle not found'
@@ -397,7 +397,7 @@ p.write_text(yaml.safe_dump(c))`, cfg], { env: Object.fromEntries(Object.entries
     const readComposer = () => s.page.evaluate(() => { const e = document.querySelector('textarea, [contenteditable=true]'); return e ? (e.value ?? e.innerText).trim() : null })
     const composerBefore = await readComposer() // baseline: only text this capture adds is judged
     const f0 = rec.frames.length, s0 = rec.sockets.size
-    await s.page.locator('[aria-label="Voice dictation"]').first().click({ timeout: 8000 })
+    await s.page.locator(':is([aria-label="Voice dictation"], [aria-label="Dictate"])').first().click({ timeout: 8000 })
     const u = utter(dir, DICTATE); const tS = Date.now()
     const said = s.page.evaluate(b => window.__mic.say(b), u.b64)
     // Capture the caption pill once the first partial caption arrives (or at the end of speech).
@@ -410,7 +410,7 @@ p.write_text(yaml.safe_dump(c))`, cfg], { env: Object.fromEntries(Object.entries
     // Back to idle: the dictation control offers "Voice dictation" again and no "Stop dictation" remains.
     let idle = false
     for (let i = 0; i < 50 && !idle; i++) {
-      idle = !(await s.page.locator('[aria-label="Stop dictation"]').count()) && (await s.page.locator('[aria-label="Voice dictation"]').count()) > 0
+      idle = !(await s.page.locator('[aria-label="Stop dictation"]').count()) && (await s.page.locator(':is([aria-label="Voice dictation"], [aria-label="Dictate"])').count()) > 0
       if (!idle) await c.sleep(200)
     }
     await c.sleep(1200)

@@ -274,8 +274,10 @@ async function paletteRow(s, theme) {
   const evidence = [await c.shot(s, shotPath('B-PAL-1', theme))]
   let found = cmds.length > 0
   if (H === 'upstream') {
-    const setup = s.page.locator('[cmdk-item],[role=option]').filter({ hasText: 'Fish Audio · Setup' }).first()
-    await setup.click({ timeout: 5000 })
+    // Choose it from the keyboard: the palette list can cover its last row, where a click lands on the list itself.
+    await s.page.keyboard.type(' · Setup'); await c.sleep(700)
+    await s.page.locator('[cmdk-item][aria-selected=true]').filter({ hasText: 'Fish Audio · Setup' }).first().waitFor({ timeout: 10000 })
+    await s.page.keyboard.press('Enter')
     const pane = s.page.locator('[data-fish-voices]:visible').first()
     await pane.getByRole('button', { name: 'Enter API key', exact: true }).waitFor({ timeout: 10000 })
     found = !cmds.some(t => t.startsWith('Fish Audio: Account')) && !await pane.locator('[data-fish-voice]').count()
@@ -600,10 +602,13 @@ async function libraryRows(s, theme, account) {
     }
     // The Account card owns this label; the separate status-bar chip cannot satisfy this row. The card loads after the
     // tab opens (a skeleton first), so wait up to 20 s for it rather than reading it once.
-    const credit = account?.credit == null || account.credit === '' ? NaN : Number(account.credit)
+    const creditOf = a => a?.credit == null || a.credit === '' ? NaN : Number(a.credit)
+    let credit = creditOf(account)
     const card = library.getByText('API credit', { exact: true }).first().locator('..')
     if (Number.isFinite(credit)) await card.filter({ hasText: credit.toFixed(2) }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
     const t = await card.innerText({ timeout: 1000 }).catch(() => '')
+    // Fish bills the previews above a little later, so the card can be newer than the balance read at the start.
+    if (Number.isFinite(credit) && !t.includes(credit.toFixed(2))) credit = creditOf((await gw('/api/plugins/fish-audio/account')).body)
     const shown = Number.isFinite(credit) && t.includes(credit.toFixed(2))
     const r = row('B-LIB-4', !errs.length && shown ? 'pass' : 'fail', `${errs.length ? errs.join('; ') : 'both tabs render, no error banner'}; Account shows credit ${shown ? credit.toFixed(2) : (Number.isFinite(credit) ? 'NOT matching ' + credit.toFixed(2) : 'missing or non-finite wallet value')}`, { theme, evidence: ev })
     r.metrics = { account_credit: account?.credit }
