@@ -602,10 +602,13 @@ async function libraryRows(s, theme, account) {
     }
     // The Account card owns this label; the separate status-bar chip cannot satisfy this row. The card loads after the
     // tab opens (a skeleton first), so wait up to 20 s for it rather than reading it once.
-    const credit = account?.credit == null || account.credit === '' ? NaN : Number(account.credit)
+    const creditOf = a => a?.credit == null || a.credit === '' ? NaN : Number(a.credit)
+    let credit = creditOf(account)
     const card = library.getByText('API credit', { exact: true }).first().locator('..')
     if (Number.isFinite(credit)) await card.filter({ hasText: credit.toFixed(2) }).waitFor({ state: 'visible', timeout: 20000 }).catch(() => {})
     const t = await card.innerText({ timeout: 1000 }).catch(() => '')
+    // Fish bills the previews above a little later, so the card can be newer than the balance read at the start.
+    if (!t.includes(credit.toFixed(2))) credit = creditOf((await gw('/api/plugins/fish-audio/account')).body)
     const shown = Number.isFinite(credit) && t.includes(credit.toFixed(2))
     const r = row('B-LIB-4', !errs.length && shown ? 'pass' : 'fail', `${errs.length ? errs.join('; ') : 'both tabs render, no error banner'}; Account shows credit ${shown ? credit.toFixed(2) : (Number.isFinite(credit) ? 'NOT matching ' + credit.toFixed(2) : 'missing or non-finite wallet value')}`, { theme, evidence: ev })
     r.metrics = { account_credit: account?.credit }

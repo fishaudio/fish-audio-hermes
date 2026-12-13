@@ -34,7 +34,26 @@ if [ "$CMD" = down ]; then
   while IFS=$'\t' read -r p s; do signal -TERM "$p" "$s"; done < "$OWNED"
   [ -s "$OWNED" ] && sleep 2
   while IFS=$'\t' read -r p s; do signal -KILL "$p" "$s"; done < "$OWNED"
-  : > "$PIDS"; exit 0
+  : > "$PIDS"
+  # Hermes 1.0 also installs and starts a backend of its own in desk-home, detached from Electron.
+  python3 -I - "$OUT/desk-home" <<'PY'
+import json, os, signal, subprocess, sys, time
+home = os.path.realpath(sys.argv[1])
+try:
+    raw = open(os.path.join(home, 'gateway.pid')).read()
+    pid = int(json.loads(raw)['pid'])
+except (OSError, ValueError, KeyError, TypeError):
+    sys.exit(0)
+command = lambda: subprocess.run(['ps', '-p', str(pid), '-ww', '-o', 'command='], capture_output=True, text=True).stdout.strip()
+ours = lambda: command().startswith(home + '/')  # its interpreter lives inside this run's desk-home
+if ours():
+    os.kill(pid, signal.SIGTERM)
+    for _ in range(40):
+        if not ours(): break
+        time.sleep(.5)
+    else: print(f'desk-home backend {pid} is still running', file=sys.stderr)
+PY
+  exit 0
 fi
 record() { printf '%s\t%s\t%s\n' "$1" "$2" "$(started "$1")" >> "$PIDS"; }
 for p in $VPORT $CPORT; do lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1 && { echo "port $p busy" >&2; exit 1; }; done
@@ -52,6 +71,21 @@ if [ -n "$HALF" ]; then
 fi
 cd "$TREE/apps/desktop"
 node scripts/assert-root-install.mjs >&2
+# Hermes 1.0 routes agent pages by saved connection; one named only by the environment has no id, so those pages
+# would open the backend in desk-home. Attach the way a user does, with the host gateway saved as the primary.
+REMOTE=(HERMES_DESKTOP_REMOTE_URL="$GW" HERMES_DESKTOP_REMOTE_TOKEN="$(cat "$TOKF")")
+if [ -f electron/gateway-connections-store.ts ]; then
+  REMOTE=()
+  python3 -I - "$DH/gateway-connections.json" "$GW" "$TOKF" <<'PY'
+import json, os, sys
+path, url, token = sys.argv[1], sys.argv[2], open(sys.argv[3]).read().strip()
+with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
+    json.dump({'version': 2, 'revision': 1, 'primary': 'acceptance', 'launchMode': 'primary', 'lastUsed': 'acceptance', 'connections': [
+        {'id': 'local', 'kind': 'local', 'label': 'This device'},
+        {'id': 'acceptance', 'kind': 'remote', 'label': 'Acceptance', 'url': url, 'authMode': 'token',
+         'token': {'encoding': 'plain', 'value': token}}]}, f)
+PY
+fi
 ( exec npx vite --host 127.0.0.1 --port "$VPORT" --strictPort ) > "$OUT/vite.log" 2>&1 &
 record "$!" vite
 npx tsc --build tsconfig.electron.json >&2
@@ -59,7 +93,7 @@ npx wait-on -t 60000 "http://127.0.0.1:$VPORT" >&2
 node scripts/bundle-electron-main.mjs --dev > "$OUT/bundle.log" 2>&1
 ( exec env XCURSOR_SIZE=24 HERMES_DESKTOP_DEV_SERVER="http://127.0.0.1:$VPORT" HERMES_ACCEPTANCE_FAKE_MIC=1 \
     HERMES_HOME="$DH" HERMES_DESKTOP_USER_DATA_DIR="$UD" HERMES_DESKTOP_CDP_PORT="$CPORT" \
-    HERMES_DESKTOP_CWD="$OUT" HERMES_DESKTOP_REMOTE_URL="$GW" HERMES_DESKTOP_REMOTE_TOKEN="$(cat "$TOKF")" npx electron . ) > "$OUT/desktop.log" 2>&1 &
+    HERMES_DESKTOP_CWD="$OUT" ${REMOTE[@]+"${REMOTE[@]}"} npx electron . ) > "$OUT/desktop.log" 2>&1 &
 record "$!" electron
 for i in $(seq 1 60); do curl -s -o /dev/null "http://127.0.0.1:$CPORT/json/version" && break; sleep 1; done
 curl -s -o /dev/null "http://127.0.0.1:$CPORT/json/version" || { echo "CDP did not come up" >&2; exit 1; }
