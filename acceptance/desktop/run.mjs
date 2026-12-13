@@ -275,6 +275,8 @@ async function paletteRow(s, theme) {
   let found = cmds.length > 0
   if (H === 'upstream') {
     const setup = s.page.locator('[cmdk-item],[role=option]').filter({ hasText: 'Fish Audio · Setup' }).first()
+    // Narrow the list first: the last match can sit on the clipped edge, where a click lands on the list itself.
+    await s.page.keyboard.type(' · Setup'); await c.sleep(700)
     await setup.click({ timeout: 5000 })
     const pane = s.page.locator('[data-fish-voices]:visible').first()
     await pane.getByRole('button', { name: 'Enter API key', exact: true }).waitFor({ timeout: 10000 })

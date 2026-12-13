@@ -56,15 +56,24 @@ def rpc(h, method, params):
     from websockets.sync.client import connect
     with connect(h.meta['gateway_url'].replace('http:', 'ws:') + '/api/ws?token=' + h.token,
                  additional_headers={'Authorization': 'Bearer ' + h.token}, open_timeout=30) as ws:
-        ws.send(json.dumps({'jsonrpc': '2.0', 'id': 101, 'method': method, 'params': params}))
-        deadline = time.monotonic() + 120
-        while time.monotonic() < deadline:
-            for line in ws.recv(timeout=120).splitlines():
-                obj = json.loads(line)
-                if obj.get('id') == 101:
-                    assert 'error' not in obj, scrub(obj.get('error'))
-                    return obj['result']
-        pytest.fail('RPC timed out')
+        def call(ident, method, params):
+            ws.send(json.dumps({'jsonrpc': '2.0', 'id': ident, 'method': method, 'params': params}))
+            deadline = time.monotonic() + 120
+            while time.monotonic() < deadline:
+                for line in ws.recv(timeout=120).splitlines():
+                    obj = json.loads(line)
+                    if obj.get('id') == ident:
+                        return obj
+            pytest.fail('RPC timed out')
+
+        obj = call(101, method, params)
+        if method == 'command.dispatch' and (obj.get('error') or {}).get('message') == 'not_found':
+            # Hermes 1.0 runs slash commands only in a live session, as its clients do.
+            session = call(102, 'session.create', {})
+            assert 'error' not in session, scrub(session.get('error'))
+            obj = call(103, method, {**params, 'session_id': session['result']['session_id']})
+        assert 'error' not in obj, scrub(obj.get('error'))
+        return obj['result']
 
 
 def command(h, arg):

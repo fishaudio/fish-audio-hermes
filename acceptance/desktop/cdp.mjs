@@ -80,9 +80,11 @@ export async function setTheme(s, mode) {
       await page_escape(s)
       await nav(s, '#/settings'); await sleep(1000 + attempt * 1000)
       await clickText(s, 'Appearance'); await sleep(700)
-      const btn = s.page.getByRole('button', { name: label, exact: true })
-      if (!(await btn.count())) { await clickText(s, 'Theme'); await sleep(700) }
-      await btn.first().click({ timeout: 5000 }); await sleep(700)
+      // Hermes 1.0 shows the modes as radio thumbnails; earlier builds use buttons, some under a "Theme" sub-page.
+      const pick = s.page.getByRole('button', { name: label, exact: true })
+        .or(s.page.locator('label').filter({ has: s.page.getByRole('radio', { name: label, exact: true }) }))
+      if (!(await pick.count())) { await clickText(s, 'Theme'); await sleep(700) }
+      await pick.first().click({ timeout: 5000 }); await sleep(700)
       await page_escape(s); await sleep(400)
       const cls = await s.page.evaluate(() => document.documentElement.className)
       if ((mode === 'dark') === /\bdark\b/.test(cls)) return cls || '(no class)'
