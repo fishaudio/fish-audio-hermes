@@ -151,7 +151,7 @@ function Frame({ children, profile, tabs }: { children: ReactNode; profile: stri
         [data-fish-voices] > * { --fish-gutter: clamp(12px, 4cqi, 24px) }
         [data-fish-voices] .fish-row { grid-template-columns: 36px minmax(0, 1fr) auto }
         [data-fish-voices] .fish-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
-        [data-fish-voices] .fish-preview:not(:focus-within) > span { display: none }
+        [data-fish-voices] .fish-preview:not(:focus-within) > span { visibility: hidden }
         [data-fish-voices] .fish-actions button { min-height: 26px }
         [data-fish-voices] .fish-actions button[data-selected] { opacity: 1 !important; color: var(--ui-text-primary); white-space: normal; height: auto }
         @container (max-width: 36rem) {
