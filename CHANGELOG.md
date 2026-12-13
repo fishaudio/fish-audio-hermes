@@ -2,7 +2,17 @@
 
 ## Unreleased
 
-- **Fixed:** the Desktop Voices page no longer disappears when Hermes cannot name the connection that owns the open chat, for example a chat on a named profile of a local install. It still refuses to act when its requests would reach a different agent from the one shown.
+## 1.18.0 — 2026-12-13
+
+Brings the Desktop Voices page up to date with Hermes Desktop 1.0 and makes it clear which provider speaks.
+
+- **Switch providers from Voices:** Library and My voices show when another provider still speaks, and can switch speech to Fish Audio after a confirmation. Voice settings does the same for dictation. A saved voice reads **Saved for Fish** until Fish Audio speaks.
+- **First setup:** when you add your first Fish key, the plugin checks it and makes Fish Audio the speech provider if you never chose one. A provider you chose, including Edge, stays unless you opt in. Dictation is always opt-in. To keep another voice, clear **Use Fish for speech** in Voices before you add the key.
+- **Setup is always reachable:** **Fish Audio · Setup** stays in the command palette when the agent has no key or the gateway is unavailable.
+- **Narrow windows:** the Voices page fits a split view beside a chat, down to about 350 pixels.
+- **Fixed:** a slow preview no longer plays over a voice you picked later, and a preview you already heard replays without a new request.
+- **Fixed:** voice designs you have not saved stay available when you switch tabs.
+- **Fixed:** providers whose names only contain "fish-audio" are no longer taken for Fish Audio.
 
 ## 1.17.2 — 2026-12-05
 
