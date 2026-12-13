@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed:** Voices now names the live voice Hermes 1.0 uses for conversations (GPT-Live, Grok, Gemini or ElevenLabs) or shows Automatic, instead of always showing Chained, and explains how to use Fish Audio there.
+
 ## 1.18.0 — 2026-12-13
 
 Brings the Desktop Voices page up to date with Hermes Desktop 1.0 and makes it clear which provider speaks.

@@ -12,6 +12,17 @@ type Service = 'tts' | 'stt'
 
 export const providerName = (provider: string) => provider === 'edge' ? 'Edge' : provider
 
+/** Hermes's live voice engines, by `voice.voice_chat_mode`. Product names are not translated. */
+const LIVE_VOICES: Record<string, string> = {
+  'gpt-live': 'GPT-Live', 'grok-live': 'Grok Voice', 'gemini-live': 'Gemini Live', 'elevenlabs-live': 'ElevenLabs Realtime'
+}
+
+/** For any mode but `chained`: the conversation may not use this profile's speech and dictation providers. */
+export function ConversationHint({ mode }: { mode: string }) {
+  const t = usePluginI18n(PLUGIN_ID)
+  return <>{mode === 'auto' ? t('autoVoiceHint') : t('liveVoiceHint', LIVE_VOICES[mode] ?? mode)}</>
+}
+
 /** One explicit change per confirmation. Keep the provider visible at the time of consent
  *  so a concurrent config change cannot silently replace a different provider. */
 export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup: VoiceSetup; expanded: boolean }) {
@@ -46,8 +57,7 @@ export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup
   }
   const display = (provider: string) => {
     if (provider === 'auto' || provider === 'disabled' || provider === 'chained') return t(provider)
-    if (provider === 'gpt-live') return 'GPT-Live'
-    return providerName(provider)
+    return LIVE_VOICES[provider] ?? providerName(provider)
   }
   const providerControl = (service: Service) => {
     if (setup[`${service}_managed`]) {
@@ -87,7 +97,7 @@ export function ProviderSummary({ pin, setup, expanded }: { pin: AgentPin; setup
           {setup.voice && !setup.tts_managed && <span style={muted}>{t('switchSpeech', display(setup.tts))}</span>}
         </div>
       )}
-      {(expanded || pending) && setup.mode === 'gpt-live' && <p style={{ ...muted, marginBottom: 0 }}>{t('gptLiveHint')}</p>}
+      {(expanded || pending) && setup.mode !== 'chained' && <p style={{ ...muted, marginBottom: 0 }}><ConversationHint mode={setup.mode} /></p>}
       {pending && (
         <div style={{ paddingTop: 12 }} role="group" aria-label={t('confirm')}>
           <p style={{ margin: '0 0 8px' }}>

@@ -124,7 +124,25 @@ it('shows a stale provider error inline and offers the updated choice', async ()
 it('explains that GPT-Live uses its own voice before confirming a Library switch', async () => {
   await mount({ mode: 'gpt-live' })
   click(en.selectSpeech)
-  expect(screen.getByText(en.gptLiveHint)).toBeTruthy()
+  expect(screen.getByText(en.liveVoiceHint('GPT-Live'))).toBeTruthy()
+})
+
+it.each([['grok-live', 'Grok Voice'], ['gemini-live', 'Gemini Live'], ['elevenlabs-live', 'ElevenLabs Realtime'], ['new-live', 'new-live']])(
+  'names %s as the conversation voice and says it is not Fish', async (mode, name) => {
+    await mount({ mode })
+    expect(screen.getByText(name)).toBeTruthy()
+    click(en.voiceSettings)
+    await flush()
+    expect(screen.getByText(en.liveVoiceHint(name))).toBeTruthy()
+  })
+
+it.each([['auto', en.auto, true], ['chained', en.chained, false]])('explains an %s conversation only when it may use another voice', async (mode, name, hint) => {
+  await mount({ mode, stt: 'fish-audio', fish_stt: true })
+  expect(screen.getByText(name)).toBeTruthy()
+  click(en.voiceSettings)
+  await flush()
+  expect(!!screen.queryByText(en.autoVoiceHint)).toBe(hint)
+  expect(screen.queryByText(en.liveVoiceHint(mode))).toBeNull()
 })
 
 it('changes dictation independently and rejects a stale speech confirmation', async () => {
@@ -152,7 +170,7 @@ it('keeps operator controls locked, disabled dictation off, and GPT-Live distinc
   click(en.voiceSettings)
   await flush()
   for (const name of [en.selectSpeech, en.selectDictation, en.enterKey]) expect(screen.queryByText(name)).toBeNull()
-  expect(screen.getByText(en.gptLiveHint)).toBeTruthy()
+  expect(screen.getByText(en.liveVoiceHint('GPT-Live'))).toBeTruthy()
 })
 
 it.each(['404: missing', 'offline'])('offers setup and retries after %s without exposing account actions', async message => {

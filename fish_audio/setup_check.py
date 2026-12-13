@@ -31,6 +31,16 @@ def transcription_enabled(stt):
     return value is None or bool(value)
 
 
+def conversation_mode(voice):
+    """The voice-chat mode Hermes uses: "chained" (this profile's speech and dictation providers), "auto" or a live engine."""
+    try:
+        from speech.voice.live_engines import voice_chat_mode  # Hermes 1.0: several live engines, "auto" when unset
+        return str(voice_chat_mode(voice))
+    except Exception:
+        mode = _name(voice.get("voice_chat_mode"), "chained").lower().replace("_", "-")
+        return "gpt-live" if mode in {"gpt-live", "gptlive", "live"} else "chained"
+
+
 def profile_status():
     """Offline view shared by /fish setup and Desktop. Report automatic STT without probing other providers."""
     cfg = settings._config()
@@ -39,14 +49,13 @@ def profile_status():
     pinned = commands._managed_provider()
     provider = _name(pinned or tts.get("provider"), "edge")
     transcription = _name(stt.get("provider"), "auto") if transcription_enabled(stt) else "disabled"
-    mode = _name(settings._mapping(cfg.get("voice")).get("voice_chat_mode"), "chained").lower().replace("_", "-")
     return {
         "tts": provider, "fish_tts": settings.is_fish_provider(provider),
         "tts_managed": bool(pinned) or settings.managed_leaf("tts", "provider"), "tts_explicit": bool(_own_provider()),
         "stt": transcription, "fish_stt": settings.is_fish_provider(transcription),
         "stt_managed": settings.managed_leaf("stt", "provider") or (
             transcription == "disabled" and settings.managed_leaf("stt", "enabled")),
-        "mode": "gpt-live" if mode in {"gpt-live", "gptlive", "live"} else "chained",
+        "mode": conversation_mode(settings._mapping(cfg.get("voice"))),
         "voice": settings.resolve_voice_source(tts.get("voice"), nested)[0],
         "voice_managed": settings.managed_leaf("tts", "fish-audio", "voice"),
         **settings.configured_model_speed(nested, settings.transport_settings().get("allow_free_model") is not False),

@@ -6,7 +6,7 @@ import {
   type Account, ambiguousRoute, ApiError, type Availability, currentPin, errorText,
   pluginCtx, post, samePin, type VoiceSetup
 } from './api'
-import { providerName } from './providers'
+import { ConversationHint, providerName } from './providers'
 import { PLUGIN_ID } from './strings'
 import { muted } from './ui'
 
@@ -44,7 +44,7 @@ export function ActivationOptions() {
       {selectable(setup, 'tts') && option('speech', t('selectSpeech'), automatic(setup) ? null : setup.tts)}
       {selectable(setup, 'stt') && option('dictation', t('selectDictation'), setup.stt === 'auto' ? null : setup.stt)}
       <span style={{ ...muted, fontSize: 12 }}>{t('providerCost')}</span>
-      {setup.mode === 'gpt-live' && <span style={muted}>{t('gptLiveHint')}</span>}
+      {setup.mode !== 'chained' && <span style={muted}><ConversationHint mode={setup.mode} /></span>}
     </fieldset>
   )
 }

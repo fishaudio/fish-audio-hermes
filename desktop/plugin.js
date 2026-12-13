@@ -294,6 +294,16 @@ function LoadError({ error, onRetry }) {
 // src/desktop/providers.tsx
 import { Fragment, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var providerName = (provider) => provider === "edge" ? "Edge" : provider;
+var LIVE_VOICES = {
+  "gpt-live": "GPT-Live",
+  "grok-live": "Grok Voice",
+  "gemini-live": "Gemini Live",
+  "elevenlabs-live": "ElevenLabs Realtime"
+};
+function ConversationHint({ mode }) {
+  const t = usePluginI18n3(PLUGIN_ID);
+  return /* @__PURE__ */ jsx2(Fragment, { children: mode === "auto" ? t("autoVoiceHint") : t("liveVoiceHint", LIVE_VOICES[mode] ?? mode) });
+}
 function ProviderSummary({ pin, setup, expanded }) {
   const t = usePluginI18n3(PLUGIN_ID);
   const available = useValue3($available);
@@ -328,8 +338,7 @@ function ProviderSummary({ pin, setup, expanded }) {
   };
   const display = (provider) => {
     if (provider === "auto" || provider === "disabled" || provider === "chained") return t(provider);
-    if (provider === "gpt-live") return "GPT-Live";
-    return providerName(provider);
+    return LIVE_VOICES[provider] ?? providerName(provider);
   };
   const providerControl = (service) => {
     if (setup[`${service}_managed`]) {
@@ -369,7 +378,7 @@ function ProviderSummary({ pin, setup, expanded }) {
       shortcut,
       setup.voice && !setup.tts_managed && /* @__PURE__ */ jsx2("span", { style: muted, children: t("switchSpeech", display(setup.tts)) })
     ] }),
-    (expanded || pending) && setup.mode === "gpt-live" && /* @__PURE__ */ jsx2("p", { style: { ...muted, marginBottom: 0 }, children: t("gptLiveHint") }),
+    (expanded || pending) && setup.mode !== "chained" && /* @__PURE__ */ jsx2("p", { style: { ...muted, marginBottom: 0 }, children: /* @__PURE__ */ jsx2(ConversationHint, { mode: setup.mode }) }),
     pending && /* @__PURE__ */ jsxs2("div", { style: { paddingTop: 12 }, role: "group", "aria-label": t("confirm"), children: [
       /* @__PURE__ */ jsxs2("p", { style: { margin: "0 0 8px" }, children: [
         t(pending.service === "tts" ? "replaceSpeech" : "replaceDictation", display(pending.previous), pin.profile),
@@ -422,7 +431,7 @@ function ActivationOptions() {
     selectable(setup, "tts") && option("speech", t("selectSpeech"), automatic(setup) ? null : setup.tts),
     selectable(setup, "stt") && option("dictation", t("selectDictation"), setup.stt === "auto" ? null : setup.stt),
     /* @__PURE__ */ jsx3("span", { style: { ...muted, fontSize: 12 }, children: t("providerCost") }),
-    setup.mode === "gpt-live" && /* @__PURE__ */ jsx3("span", { style: muted, children: t("gptLiveHint") })
+    setup.mode !== "chained" && /* @__PURE__ */ jsx3("span", { style: muted, children: /* @__PURE__ */ jsx3(ConversationHint, { mode: setup.mode }) })
   ] });
 }
 var CHOICE_LIFETIME = 15 * 6e4;
@@ -1913,7 +1922,8 @@ var en = {
   providerCost: "This sends future content to Fish Audio and may incur charges.",
   confirm: "Confirm",
   providerChanged: "Settings changed. Review the current providers and try again.",
-  gptLiveHint: "GPT-Live uses its own voice. Select Chained in Hermes voice settings to use these providers in conversation.",
+  liveVoiceHint: (name) => `${name} uses its own voice. Select Chained in Hermes voice settings to use these providers in conversation.`,
+  autoVoiceHint: "Automatic uses GPT-Live, Grok or Gemini with its own voice when one is set up. Select Chained in Hermes voice settings to use these providers in conversation.",
   switchAgent: "Select the same agent and machine in the chat and the sidebar to manage voices.",
   savedForFish: "Saved for Fish",
   savedVoice: (title) => `Saved ${title} for Fish Audio.`,
@@ -2156,7 +2166,8 @@ var zh = {
   providerCost: "\u4ECA\u540E\u7684\u5185\u5BB9\u4F1A\u53D1\u9001\u81F3 Fish Audio\uFF0C\u53EF\u80FD\u4EA7\u751F\u8D39\u7528\u3002",
   confirm: "\u786E\u8BA4",
   providerChanged: "\u8BBE\u7F6E\u5DF2\u66F4\u6539\uFF0C\u8BF7\u68C0\u67E5\u5F53\u524D\u670D\u52A1\u5546\u5E76\u91CD\u8BD5\u3002",
-  gptLiveHint: "GPT-Live \u4F7F\u7528\u81EA\u5DF1\u7684\u58F0\u97F3\u3002\u8981\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u8FD9\u4E9B\u670D\u52A1\uFF0C\u8BF7\u5728 Hermes \u8BED\u97F3\u8BBE\u7F6E\u4E2D\u9009\u62E9\u4E32\u8054\u6A21\u5F0F\u3002",
+  liveVoiceHint: (name) => `${name} \u4F7F\u7528\u81EA\u5DF1\u7684\u58F0\u97F3\u3002\u8981\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u8FD9\u4E9B\u670D\u52A1\uFF0C\u8BF7\u5728 Hermes \u8BED\u97F3\u8BBE\u7F6E\u4E2D\u9009\u62E9\u4E32\u8054\u6A21\u5F0F\u3002`,
+  autoVoiceHint: "\u81EA\u52A8\u6A21\u5F0F\u4F1A\u4F7F\u7528\u5DF2\u8BBE\u7F6E\u7684 GPT-Live\u3001Grok \u6216 Gemini\uFF0C\u5E76\u4F7F\u7528\u5B83\u4EEC\u81EA\u5DF1\u7684\u58F0\u97F3\u3002\u8981\u5728\u5BF9\u8BDD\u4E2D\u4F7F\u7528\u8FD9\u4E9B\u670D\u52A1\uFF0C\u8BF7\u5728 Hermes \u8BED\u97F3\u8BBE\u7F6E\u4E2D\u9009\u62E9\u4E32\u8054\u6A21\u5F0F\u3002",
   switchAgent: "\u8981\u7BA1\u7406\u58F0\u97F3\uFF0C\u8BF7\u5728\u804A\u5929\u548C\u4FA7\u8FB9\u680F\u4E2D\u9009\u62E9\u540C\u4E00\u4E2A\u667A\u80FD\u4F53\u548C\u8BBE\u5907\u3002",
   savedForFish: "\u5DF2\u4E3A Fish \u4FDD\u5B58",
   savedVoice: (title) => `\u5DF2\u4E3A Fish Audio \u4FDD\u5B58 ${title}\u3002`,
@@ -2394,7 +2405,8 @@ var zhHant = {
   providerCost: "\u65E5\u5F8C\u7684\u5167\u5BB9\u6703\u50B3\u9001\u81F3 Fish Audio\uFF0C\u53EF\u80FD\u7522\u751F\u8CBB\u7528\u3002",
   confirm: "\u78BA\u8A8D",
   providerChanged: "\u8A2D\u5B9A\u5DF2\u8B8A\u66F4\uFF0C\u8ACB\u6AA2\u67E5\u76EE\u524D\u7684\u670D\u52D9\u4F9B\u61C9\u5546\u4E26\u91CD\u8A66\u3002",
-  gptLiveHint: "GPT-Live \u4F7F\u7528\u81EA\u5DF1\u7684\u8072\u97F3\u3002\u82E5\u8981\u5728\u5C0D\u8A71\u4E2D\u4F7F\u7528\u9019\u4E9B\u670D\u52D9\uFF0C\u8ACB\u5728 Hermes \u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u9078\u64C7\u4E32\u63A5\u6A21\u5F0F\u3002",
+  liveVoiceHint: (name) => `${name} \u4F7F\u7528\u81EA\u5DF1\u7684\u8072\u97F3\u3002\u82E5\u8981\u5728\u5C0D\u8A71\u4E2D\u4F7F\u7528\u9019\u4E9B\u670D\u52D9\uFF0C\u8ACB\u5728 Hermes \u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u9078\u64C7\u4E32\u63A5\u6A21\u5F0F\u3002`,
+  autoVoiceHint: "\u81EA\u52D5\u6A21\u5F0F\u6703\u4F7F\u7528\u5DF2\u8A2D\u5B9A\u7684 GPT-Live\u3001Grok \u6216 Gemini\uFF0C\u4E26\u4F7F\u7528\u5B83\u5011\u81EA\u5DF1\u7684\u8072\u97F3\u3002\u82E5\u8981\u5728\u5C0D\u8A71\u4E2D\u4F7F\u7528\u9019\u4E9B\u670D\u52D9\uFF0C\u8ACB\u5728 Hermes \u8A9E\u97F3\u8A2D\u5B9A\u4E2D\u9078\u64C7\u4E32\u63A5\u6A21\u5F0F\u3002",
   switchAgent: "\u82E5\u8981\u7BA1\u7406\u8072\u97F3\uFF0C\u8ACB\u5728\u804A\u5929\u8207\u5074\u908A\u6B04\u4E2D\u9078\u64C7\u76F8\u540C\u7684\u4EE3\u7406\u7A0B\u5F0F\u8207\u88DD\u7F6E\u3002",
   savedForFish: "\u5DF2\u70BA Fish \u5132\u5B58",
   savedVoice: (title) => `\u5DF2\u70BA Fish Audio \u5132\u5B58 ${title}\u3002`,
@@ -2632,7 +2644,8 @@ var ja = {
   providerCost: "\u4ECA\u5F8C\u306E\u5185\u5BB9\u306F Fish Audio \u306B\u9001\u4FE1\u3055\u308C\u3001\u6599\u91D1\u304C\u767A\u751F\u3059\u308B\u5834\u5408\u304C\u3042\u308A\u307E\u3059\u3002",
   confirm: "\u78BA\u5B9A",
   providerChanged: "\u8A2D\u5B9A\u304C\u5909\u66F4\u3055\u308C\u307E\u3057\u305F\u3002\u73FE\u5728\u306E\u30D7\u30ED\u30D0\u30A4\u30C0\u30FC\u3092\u78BA\u8A8D\u3057\u3066\u518D\u8A66\u884C\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
-  gptLiveHint: "GPT-Live \u306F\u72EC\u81EA\u306E\u97F3\u58F0\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002\u4F1A\u8A71\u306B\u3053\u308C\u3089\u306E\u30B5\u30FC\u30D3\u30B9\u3092\u4F7F\u3046\u306B\u306F\u3001Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A\u3067\u9023\u643A\u30E2\u30FC\u30C9\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
+  liveVoiceHint: (name) => `${name} \u306F\u72EC\u81EA\u306E\u97F3\u58F0\u3092\u4F7F\u7528\u3057\u307E\u3059\u3002\u4F1A\u8A71\u306B\u3053\u308C\u3089\u306E\u30B5\u30FC\u30D3\u30B9\u3092\u4F7F\u3046\u306B\u306F\u3001Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A\u3067\u9023\u643A\u30E2\u30FC\u30C9\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002`,
+  autoVoiceHint: "\u81EA\u52D5\u3067\u306F\u3001\u8A2D\u5B9A\u6E08\u307F\u306E GPT-Live\u3001Grok\u3001Gemini \u304C\u305D\u308C\u305E\u308C\u72EC\u81EA\u306E\u97F3\u58F0\u3067\u4F1A\u8A71\u3057\u307E\u3059\u3002\u4F1A\u8A71\u306B\u3053\u308C\u3089\u306E\u30B5\u30FC\u30D3\u30B9\u3092\u4F7F\u3046\u306B\u306F\u3001Hermes \u306E\u97F3\u58F0\u8A2D\u5B9A\u3067\u9023\u643A\u30E2\u30FC\u30C9\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   switchAgent: "\u97F3\u58F0\u3092\u7BA1\u7406\u3059\u308B\u306B\u306F\u3001\u30C1\u30E3\u30C3\u30C8\u3068\u30B5\u30A4\u30C9\u30D0\u30FC\u3067\u540C\u3058\u30A8\u30FC\u30B8\u30A7\u30F3\u30C8\u3068\u30DE\u30B7\u30F3\u3092\u9078\u629E\u3057\u3066\u304F\u3060\u3055\u3044\u3002",
   savedForFish: "Fish \u7528\u306B\u4FDD\u5B58\u6E08\u307F",
   savedVoice: (title) => `\u300C${title}\u300D\u3092 Fish Audio \u7528\u306B\u4FDD\u5B58\u3057\u307E\u3057\u305F\u3002`,
@@ -2872,7 +2885,8 @@ var ar = {
   providerCost: "\u0633\u064A\u064F\u0631\u0633\u0644 \u0627\u0644\u0645\u062D\u062A\u0648\u0649 \u0627\u0644\u0644\u0627\u062D\u0642 \u0625\u0644\u0649 Fish Audio \u0648\u0642\u062F \u062A\u064F\u0641\u0631\u0636 \u0631\u0633\u0648\u0645.",
   confirm: "\u062A\u0623\u0643\u064A\u062F",
   providerChanged: "\u062A\u063A\u064A\u0651\u0631\u062A \u0627\u0644\u0625\u0639\u062F\u0627\u062F\u0627\u062A. \u0631\u0627\u062C\u0639 \u0645\u0632\u0648\u0651\u062F\u064A \u0627\u0644\u062E\u062F\u0645\u0629 \u0648\u062D\u0627\u0648\u0644 \u0645\u062C\u062F\u062F\u064B\u0627.",
-  gptLiveHint: "\u064A\u0633\u062A\u062E\u062F\u0645 GPT-Live \u0635\u0648\u062A\u0647 \u0627\u0644\u062E\u0627\u0635. \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0647\u0630\u0647 \u0627\u0644\u062E\u062F\u0645\u0627\u062A \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629.",
+  liveVoiceHint: (name) => `\u064A\u0633\u062A\u062E\u062F\u0645 ${name} \u0635\u0648\u062A\u0647 \u0627\u0644\u062E\u0627\u0635. \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0647\u0630\u0647 \u0627\u0644\u062E\u062F\u0645\u0627\u062A \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629.`,
+  autoVoiceHint: "\u064A\u0633\u062A\u062E\u062F\u0645 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u062A\u0644\u0642\u0627\u0626\u064A GPT-Live \u0623\u0648 Grok \u0623\u0648 Gemini \u0628\u0635\u0648\u062A\u0647 \u0627\u0644\u062E\u0627\u0635 \u0639\u0646\u062F \u0625\u0639\u062F\u0627\u062F \u0623\u062D\u062F\u0647\u0627. \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0636\u0639 \u0627\u0644\u0645\u062A\u0633\u0644\u0633\u0644 \u0641\u064A \u0625\u0639\u062F\u0627\u062F\u0627\u062A \u0635\u0648\u062A Hermes \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645 \u0647\u0630\u0647 \u0627\u0644\u062E\u062F\u0645\u0627\u062A \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629.",
   switchAgent: "\u0644\u0625\u062F\u0627\u0631\u0629 \u0627\u0644\u0623\u0635\u0648\u0627\u062A\u060C \u0627\u062E\u062A\u0631 \u0627\u0644\u0648\u0643\u064A\u0644 \u0648\u0627\u0644\u062C\u0647\u0627\u0632 \u0646\u0641\u0633\u064A\u0647\u0645\u0627 \u0641\u064A \u0627\u0644\u0645\u062D\u0627\u062F\u062B\u0629 \u0648\u0627\u0644\u0634\u0631\u064A\u0637 \u0627\u0644\u062C\u0627\u0646\u0628\u064A.",
   savedForFish: "\u0645\u062D\u0641\u0648\u0638 \u0644\u0640 Fish",
   savedVoice: (title) => `\u062D\u064F\u0641\u0638 ${isolate(title)} \u0644\u0627\u0633\u062A\u062E\u062F\u0627\u0645\u0647 \u0645\u0639 Fish Audio.`,
@@ -3110,7 +3124,8 @@ var ru = {
   providerCost: "\u0414\u0430\u043D\u043D\u044B\u0435 \u0431\u0443\u0434\u0443\u0442 \u043E\u0442\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C\u0441\u044F \u0432 Fish Audio. \u0412\u043E\u0437\u043C\u043E\u0436\u043D\u0430 \u043F\u043B\u0430\u0442\u0430 \u0437\u0430 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u0435.",
   confirm: "\u041F\u043E\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u044C",
   providerChanged: "\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438 \u0438\u0437\u043C\u0435\u043D\u0438\u043B\u0438\u0441\u044C. \u041F\u0440\u043E\u0432\u0435\u0440\u044C\u0442\u0435 \u0441\u0435\u0440\u0432\u0438\u0441\u044B \u0438 \u043F\u043E\u0432\u0442\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044B\u0442\u043A\u0443.",
-  gptLiveHint: "\u0423 GPT-Live \u0441\u0432\u043E\u0439 \u0433\u043E\u043B\u043E\u0441. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0436\u0438\u043C \u043F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435 \u0432 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 Hermes \u0434\u043B\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F \u044D\u0442\u0438\u0445 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432 \u0432 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0435.",
+  liveVoiceHint: (name) => `\u0423 ${name} \u0441\u0432\u043E\u0439 \u0433\u043E\u043B\u043E\u0441. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0436\u0438\u043C \u043F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435 \u0432 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 Hermes \u0434\u043B\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F \u044D\u0442\u0438\u0445 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432 \u0432 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0435.`,
+  autoVoiceHint: "\u0412 \u0440\u0435\u0436\u0438\u043C\u0435 \xAB\u0410\u0432\u0442\u043E\xBB \u0433\u043E\u0432\u043E\u0440\u0438\u0442 GPT-Live, Grok \u0438\u043B\u0438 Gemini \u0441\u0432\u043E\u0438\u043C \u0433\u043E\u043B\u043E\u0441\u043E\u043C, \u0435\u0441\u043B\u0438 \u043E\u0434\u0438\u043D \u0438\u0437 \u043D\u0438\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0435\u043D. \u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0440\u0435\u0436\u0438\u043C \u043F\u043E \u0446\u0435\u043F\u043E\u0447\u043A\u0435 \u0432 \u0433\u043E\u043B\u043E\u0441\u043E\u0432\u044B\u0445 \u043D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0430\u0445 Hermes \u0434\u043B\u044F \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u043E\u0432\u0430\u043D\u0438\u044F \u044D\u0442\u0438\u0445 \u0441\u0435\u0440\u0432\u0438\u0441\u043E\u0432 \u0432 \u0440\u0430\u0437\u0433\u043E\u0432\u043E\u0440\u0435.",
   switchAgent: "\u0427\u0442\u043E\u0431\u044B \u0443\u043F\u0440\u0430\u0432\u043B\u044F\u0442\u044C \u0433\u043E\u043B\u043E\u0441\u0430\u043C\u0438, \u0432\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043E\u0434\u043D\u043E\u0433\u043E \u0438 \u0442\u043E\u0433\u043E \u0436\u0435 \u0430\u0433\u0435\u043D\u0442\u0430 \u0438 \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E \u0432 \u0447\u0430\u0442\u0435 \u0438 \u0431\u043E\u043A\u043E\u0432\u043E\u0439 \u043F\u0430\u043D\u0435\u043B\u0438.",
   savedForFish: "\u0414\u043B\u044F Fish",
   savedVoice: (title) => `\u0413\u043E\u043B\u043E\u0441 ${title} \u0441\u043E\u0445\u0440\u0430\u043D\u0451\u043D \u0434\u043B\u044F Fish Audio.`,
@@ -3348,7 +3363,8 @@ var fr = {
   providerCost: "Les prochains contenus seront envoy\xE9s \xE0 Fish Audio et pourront \xEAtre factur\xE9s.",
   confirm: "Confirmer",
   providerChanged: "Les r\xE9glages ont chang\xE9. V\xE9rifiez les fournisseurs et r\xE9essayez.",
-  gptLiveHint: "GPT-Live emploie sa propre voix. S\xE9lectionnez le mode encha\xEEn\xE9 dans les r\xE9glages vocaux de Hermes pour utiliser ces fournisseurs en conversation.",
+  liveVoiceHint: (name) => `${name} emploie sa propre voix. S\xE9lectionnez le mode encha\xEEn\xE9 dans les r\xE9glages vocaux de Hermes pour utiliser ces fournisseurs en conversation.`,
+  autoVoiceHint: "Le mode automatique emploie GPT-Live, Grok ou Gemini avec sa propre voix si l\u2019un d\u2019eux est configur\xE9. S\xE9lectionnez le mode encha\xEEn\xE9 dans les r\xE9glages vocaux de Hermes pour utiliser ces fournisseurs en conversation.",
   switchAgent: "S\xE9lectionnez le m\xEAme agent et la m\xEAme machine dans le chat et la barre lat\xE9rale pour g\xE9rer les voix.",
   savedForFish: "Pour Fish",
   savedVoice: (title) => `Voix ${title} enregistr\xE9e pour Fish Audio.`,
@@ -3586,7 +3602,8 @@ var de = {
   providerCost: "K\xFCnftige Inhalte werden an Fish Audio gesendet. Dabei k\xF6nnen Kosten entstehen.",
   confirm: "Best\xE4tigen",
   providerChanged: "Die Einstellungen haben sich ge\xE4ndert. Pr\xFCfe die Anbieter und versuche es erneut.",
-  gptLiveHint: "GPT-Live nutzt eine eigene Stimme. W\xE4hle in den Hermes-Sprachoptionen den verketteten Modus, um diese Anbieter im Gespr\xE4ch zu nutzen.",
+  liveVoiceHint: (name) => `${name} nutzt eine eigene Stimme. W\xE4hle in den Hermes-Sprachoptionen den verketteten Modus, um diese Anbieter im Gespr\xE4ch zu nutzen.`,
+  autoVoiceHint: "Automatisch nutzt GPT-Live, Grok oder Gemini mit eigener Stimme, wenn eines davon eingerichtet ist. W\xE4hle in den Hermes-Sprachoptionen den verketteten Modus, um diese Anbieter im Gespr\xE4ch zu nutzen.",
   switchAgent: "W\xE4hle im Chat und in der Seitenleiste denselben Agenten auf demselben Ger\xE4t aus.",
   savedForFish: "F\xFCr Fish gespeichert",
   savedVoice: (title) => `${title} f\xFCr Fish Audio gespeichert.`,
@@ -3824,7 +3841,8 @@ var es = {
   providerCost: "El contenido futuro se enviar\xE1 a Fish Audio y puede generar cargos.",
   confirm: "Confirmar",
   providerChanged: "Los ajustes han cambiado. Revisa los proveedores y vuelve a intentarlo.",
-  gptLiveHint: "GPT-Live usa su propia voz. Selecciona el modo encadenado en los ajustes de voz de Hermes para usar estos proveedores en la conversaci\xF3n.",
+  liveVoiceHint: (name) => `${name} usa su propia voz. Selecciona el modo encadenado en los ajustes de voz de Hermes para usar estos proveedores en la conversaci\xF3n.`,
+  autoVoiceHint: "El modo autom\xE1tico usa GPT-Live, Grok o Gemini con su propia voz si alguno est\xE1 configurado. Selecciona el modo encadenado en los ajustes de voz de Hermes para usar estos proveedores en la conversaci\xF3n.",
   switchAgent: "Elige el mismo agente y equipo en el chat y la barra lateral para gestionar las voces.",
   savedForFish: "Guardada para Fish",
   savedVoice: (title) => `Se guard\xF3 ${title} para Fish Audio.`,
