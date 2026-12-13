@@ -405,6 +405,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -423,6 +427,10 @@ entries:
     required: true
     responses:
       '401':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -446,6 +454,12 @@ entries:
     required: false
     responses:
       '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
         type:
         - 'null'
         - string
@@ -646,6 +660,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -664,6 +682,10 @@ entries:
     required: true
     responses:
       '401':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -687,6 +709,12 @@ entries:
     required: false
     responses:
       '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
         type:
         - 'null'
         - string
@@ -909,6 +937,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -931,6 +963,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -965,6 +1001,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -993,6 +1035,7 @@ entries:
     - s2.1-pro
     - s2.1-pro-free
     - s3-pro
+    - s3-pro-free
     required: false
 - path: /v1/tts
   method: post
@@ -1578,6 +1621,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -1600,6 +1647,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -1634,6 +1685,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -1657,6 +1714,7 @@ entries:
     - s2.1-pro
     - s2.1-pro-free
     - s3-pro
+    - s3-pro-free
     required: false
 - path: /v1/tts/stream/with-timestamp
   method: post
@@ -2347,6 +2405,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -2369,6 +2431,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -2403,6 +2469,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -2425,6 +2497,7 @@ entries:
     - s2.1-pro
     - s2.1-pro-free
     - s3-pro
+    - s3-pro-free
     required: false
   reason: The plugin does not connect to /v1/tts/live/with-timestamp, so it never sends this header there. PCM streaming sends the same model header to /v1/tts/live; timestamp synthesis uses /v1/tts/stream/with-timestamp (SSE). Binding tests from either other endpoint would not verify this field on the mapped endpoint.
 - path: /v1/tts/live/with-timestamp
@@ -2590,6 +2663,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -2622,6 +2701,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -2685,6 +2768,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: integer
+        enum: null
+        required: true
+      '403':
         type: integer
         enum: null
         required: true
@@ -2860,6 +2947,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -2882,6 +2973,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -2911,6 +3006,12 @@ entries:
         enum: null
         required: false
       '402':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
         type:
         - 'null'
         - string
@@ -3392,7 +3493,9 @@ entries:
   status: equivalent
   tests: []
   spec:
-    type: boolean
+    type:
+    - boolean
+    - 'null'
     enum: null
     required: false
   equivalent_to: form
@@ -3566,7 +3669,9 @@ entries:
   - tests/test_w1.py::test_clone_generate_sample_boolean[False]
   - tests/test_w1.py::test_clone_generate_sample_boolean[True]
   spec:
-    type: boolean
+    type:
+    - boolean
+    - 'null'
     enum: null
     required: false
 - path: /model
@@ -3729,7 +3834,9 @@ entries:
   status: equivalent
   tests: []
   spec:
-    type: boolean
+    type:
+    - boolean
+    - 'null'
     enum: null
     required: false
   equivalent_to: form
@@ -4377,6 +4484,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -4395,6 +4506,10 @@ entries:
     required: true
     responses:
       '401':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -4418,6 +4533,12 @@ entries:
     required: false
     responses:
       '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
         type:
         - 'null'
         - string
@@ -5194,6 +5315,7 @@ entries:
   spec:
     type:
     - array
+    - 'null'
     - string
     enum: null
     required: false
@@ -5273,6 +5395,7 @@ entries:
   spec:
     type:
     - array
+    - 'null'
     - string
     enum: null
     required: false
@@ -5345,6 +5468,7 @@ entries:
   spec:
     type:
     - array
+    - 'null'
     - string
     enum: null
     required: false
@@ -5366,6 +5490,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -5384,6 +5512,10 @@ entries:
     required: true
     responses:
       '401':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -5412,6 +5544,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -5435,6 +5573,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -5453,6 +5595,10 @@ entries:
     required: true
     responses:
       '401':
+        type: string
+        enum: null
+        required: true
+      '403':
         type: string
         enum: null
         required: true
@@ -5481,6 +5627,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -5495,9 +5647,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "has_more", "surface": "fish_pronunciations list returned has_more", "status": "implemented", "spec": {"type": "boolean", "enum": null, "required": true, "responses": {"200": {"type": "boolean", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "next_cursor", "surface": "fish_pronunciations list returned next_cursor", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"200": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "total", "surface": "fish_pronunciations list returned total", "status": "implemented", "spec": {"type": ["integer", "null"], "enum": null, "required": false, "responses": {"200": {"type": ["integer", "null"], "enum": null, "required": false}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"400": {"type": "integer", "enum": null, "required": true}, "401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"400": {"type": "string", "enum": null, "required": true}, "401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"400": {"type": ["null", "string"], "enum": null, "required": false}, "401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"400": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"400": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations list; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"400": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "json", "field": "name", "surface": "fish_pronunciations create name", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "json", "field": "description", "surface": "fish_pronunciations create description", "status": "implemented", "spec": {"type": "string", "enum": null, "required": false}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "id", "surface": "fish_pronunciations create returned id", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"201": {"type": "string", "enum": null, "required": true}}}}
@@ -5509,9 +5661,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "preview_model", "surface": "fish_pronunciations create returned preview_model", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"201": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "created_at", "surface": "fish_pronunciations create returned created_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"201": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "updated_at", "surface": "fish_pronunciations create returned updated_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"201": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "status", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "message", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "reason", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "status", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "message", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries", "method": "post", "location": "response", "field": "reason", "surface": "fish_pronunciations create; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "id", "surface": "fish_pronunciations get returned id", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "name", "surface": "fish_pronunciations get returned name", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "description", "surface": "fish_pronunciations get returned description", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
@@ -5521,9 +5673,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "preview_model", "surface": "fish_pronunciations get returned preview_model", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"200": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "created_at", "surface": "fish_pronunciations get returned created_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "updated_at", "surface": "fish_pronunciations get returned updated_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations get; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "json", "field": "name", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "json", "field": "description", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "id", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
@@ -5535,12 +5687,12 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "preview_model", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"200": {"type": ["null", "string"], "enum": null, "required": false}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "created_at", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "updated_at", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "status", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "message", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "reason", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "status", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "message", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "reason", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "status", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "message", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "patch", "location": "response", "field": "reason", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "status", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "message", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}", "method": "delete", "location": "response", "field": "reason", "surface": "fish_pronunciations delete; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "query", "field": "cursor", "surface": "fish_pronunciations versions", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "query", "field": "page", "surface": "fish_pronunciations versions", "status": "implemented", "spec": {"type": ["integer", "null"], "enum": null, "required": false}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "query", "field": "include_total", "surface": "fish_pronunciations versions", "status": "implemented", "spec": {"type": "boolean", "enum": null, "required": false}}
@@ -5549,9 +5701,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "has_more", "surface": "fish_pronunciations versions returned has_more", "status": "implemented", "spec": {"type": "boolean", "enum": null, "required": true, "responses": {"200": {"type": "boolean", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "next_cursor", "surface": "fish_pronunciations versions returned next_cursor", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"200": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "total", "surface": "fish_pronunciations versions returned total", "status": "implemented", "spec": {"type": ["integer", "null"], "enum": null, "required": false, "responses": {"200": {"type": ["integer", "null"], "enum": null, "required": false}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"400": {"type": "integer", "enum": null, "required": true}, "401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"400": {"type": "string", "enum": null, "required": true}, "401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"400": {"type": ["null", "string"], "enum": null, "required": false}, "401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"400": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"400": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations versions; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"400": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "json", "field": "expected_latest_version_id", "surface": "fish_pronunciations publish expected_latest_version_id", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "json", "field": "description", "surface": "fish_pronunciations publish description", "status": "implemented", "spec": {"type": "string", "enum": null, "required": false}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "json", "field": "items", "surface": "fish_pronunciations publish rules → items", "status": "implemented", "spec": {"type": "array", "enum": null, "required": false}}
@@ -5565,9 +5717,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "item_count", "surface": "fish_pronunciations publish returned item_count", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": false, "responses": {"201": {"type": "integer", "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "created_at", "surface": "fish_pronunciations publish returned created_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"201": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "items", "surface": "fish_pronunciations publish returned items", "status": "implemented", "spec": {"type": "array", "enum": null, "required": true, "responses": {"201": {"type": "array", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "status", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "message", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "reason", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "status", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "message", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions", "method": "post", "location": "response", "field": "reason", "surface": "fish_pronunciations publish; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "id", "surface": "fish_pronunciations get_version returned id", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "dictionary_id", "surface": "fish_pronunciations get_version returned dictionary_id", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "description", "surface": "fish_pronunciations get_version returned description", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
@@ -5578,12 +5730,12 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "item_count", "surface": "fish_pronunciations get_version returned item_count", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": false, "responses": {"200": {"type": "integer", "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "created_at", "surface": "fish_pronunciations get_version returned created_at", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "items", "surface": "fish_pronunciations get_version returned items", "status": "implemented", "spec": {"type": "array", "enum": null, "required": true, "responses": {"200": {"type": "array", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "status", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "message", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "reason", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "status", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "message", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "get", "location": "response", "field": "reason", "surface": "fish_pronunciations get_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "status", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "409": {"type": "integer", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "message", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "409": {"type": "string", "enum": null, "required": true}}}}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}", "method": "delete", "location": "response", "field": "reason", "surface": "fish_pronunciations delete_version; client.response_error → safe tool error", "status": "implemented", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "409": {"type": ["null", "string"], "enum": null, "required": false}}}}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "query", "field": "base_version_id", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "version_id", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "base_version_id", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"200": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
@@ -5591,9 +5743,9 @@ entries:
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "removed", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"200": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "changed", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"200": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "rows", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "array", "enum": null, "required": true, "responses": {"200": {"type": "array", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "status", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"401": {"type": "integer", "enum": null, "required": true}, "403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}, "503": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "message", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"401": {"type": "string", "enum": null, "required": true}, "403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}, "503": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
-- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "reason", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"401": {"type": ["null", "string"], "enum": null, "required": false}, "403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}, "503": {"type": ["null", "string"], "enum": null, "required": false}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "status", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "integer", "enum": null, "required": true, "responses": {"403": {"type": "integer", "enum": null, "required": true}, "404": {"type": "integer", "enum": null, "required": true}, "422": {"type": "integer", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "message", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": "string", "enum": null, "required": true, "responses": {"403": {"type": "string", "enum": null, "required": true}, "404": {"type": "string", "enum": null, "required": true}, "422": {"type": "string", "enum": null, "required": true}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
+- {"path": "/v1/pronunciation-dictionaries/{dictionary_id}/versions/{version_id}/compare", "method": "get", "location": "response", "field": "reason", "surface": "Fish web dictionary editor", "status": "excluded", "spec": {"type": ["null", "string"], "enum": null, "required": false, "responses": {"403": {"type": ["null", "string"], "enum": null, "required": false}, "404": {"type": ["null", "string"], "enum": null, "required": false}, "422": {"type": ["null", "string"], "enum": null, "required": false}}}, "reason": "Metadata updates and version comparisons are outside the dictionary lifecycle tool scope; use the Fish web editor."}
 - path: /apikey/revoke
   method: post
   location: json
@@ -6090,6 +6242,10 @@ entries:
         type: string
         enum: null
         required: true
+      '403':
+        type: string
+        enum: null
+        required: true
       '503':
         type: string
         enum: null
@@ -6127,6 +6283,12 @@ entries:
         - string
         enum: null
         required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
       '503':
         type:
         - 'null'
@@ -6155,6 +6317,10 @@ entries:
         enum: null
         required: true
       '402':
+        type: integer
+        enum: null
+        required: true
+      '403':
         type: integer
         enum: null
         required: true
@@ -6610,6 +6776,756 @@ entries:
         required: false
   reason: 'Not read: the plugin decides credit from `credit` and `cumulative_top_up`; Fish added these summary fields
     on 2026-11-30 without documentation.'
+- path: /apikey/self
+  method: get
+  location: response
+  field: _id
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: created_at
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: effective_scopes
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: array
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: array
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: expires_at
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: key_type
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum:
+    - classic
+    - scoped
+    required: true
+    responses:
+      '200':
+        type: string
+        enum:
+        - classic
+        - scoped
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: masked_key
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: message
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '401':
+        type: string
+        enum: null
+        required: true
+      '403':
+        type: string
+        enum: null
+        required: true
+      '503':
+        type: string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: name
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: reason
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '503':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: scopes
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: array
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: array
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_current_usd
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_limit_exceeded
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: false
+    responses:
+      '200':
+        type: boolean
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_limit_reset
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum:
+    - daily
+    - monthly
+    - never
+    - weekly
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum:
+        - daily
+        - monthly
+        - never
+        - weekly
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_limit_usd
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_remaining_usd
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: spend_resets_at
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '200':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: status
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: true
+    responses:
+      '401':
+        type: integer
+        enum: null
+        required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
+      '503':
+        type: integer
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /apikey/self
+  method: get
+  location: response
+  field: team_id
+  surface: 'Not exposed: details of the current API key'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '200':
+        type: string
+        enum: null
+        required: true
+  reason: Reports the key's scopes and spend limits. The plugin reads the wallet for balance; showing key limits
+    would be a new feature.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: allowed_origins
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - array
+    - 'null'
+    enum: null
+    required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: end_user_id
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: max_session_duration_seconds
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: scopes
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: array
+    enum: null
+    required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: single_use
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: json
+  field: ttl_seconds
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: expires_at
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: string
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: expires_in
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: integer
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: max_session_duration_seconds
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: integer
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: message
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '400':
+        type: string
+        enum: null
+        required: true
+      '401':
+        type: string
+        enum: null
+        required: true
+      '402':
+        type: string
+        enum: null
+        required: true
+      '403':
+        type: string
+        enum: null
+        required: true
+      '422':
+        type: string
+        enum: null
+        required: true
+      '429':
+        type: string
+        enum: null
+        required: true
+      '503':
+        type: string
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: reason
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type:
+    - 'null'
+    - string
+    enum: null
+    required: false
+    responses:
+      '400':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '401':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '402':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '422':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '429':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '503':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: scopes
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: array
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: array
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: single_use
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: boolean
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: boolean
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: status
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: integer
+    enum: null
+    required: true
+    responses:
+      '400':
+        type: integer
+        enum: null
+        required: true
+      '401':
+        type: integer
+        enum: null
+        required: true
+      '402':
+        type: integer
+        enum: null
+        required: true
+      '403':
+        type: integer
+        enum: null
+        required: true
+      '422':
+        type: integer
+        enum: null
+        required: true
+      '429':
+        type: integer
+        enum: null
+        required: true
+      '503':
+        type: integer
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: token
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: string
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
+- path: /v1/auth/tokens
+  method: post
+  location: response
+  field: token_id
+  surface: 'Not exposed: short-lived tokens for browser clients'
+  status: excluded
+  tests: []
+  spec:
+    type: string
+    enum: null
+    required: true
+    responses:
+      '201':
+        type: string
+        enum: null
+        required: true
+  reason: Mints short-lived keys for browsers and apps. The plugin calls Fish only from the Hermes gateway, so it
+    never hands out a key.
 doc_only:
 - field: asr_realtime
   surface: 'Live dictation: native realtime STT (realtime_model: transcribe-stream-2 by default, or transcribe-stream-1),
