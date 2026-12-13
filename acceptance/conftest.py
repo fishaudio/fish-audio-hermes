@@ -270,33 +270,36 @@ class Host:
             self.down_runtime()
 
     def down_runtime(self):
-        """Stop the `gateway run` Hermes 1.0 detaches to answer chats; it would otherwise keep the old key."""
-        path = self.out / 'home/gateway.pid'
-        try:
-            pid, recorded = int(json.loads(path.read_text())['pid']), path.stat().st_mtime
-        except (OSError, ValueError, KeyError, TypeError):
-            return  # Hermes before 1.0, or it already exited and removed its record
-        def ours():
-            p = subprocess.run(['ps', '-ww', '-p', str(pid), '-o', 'lstart=,command='], capture_output=True, text=True,
-                               env={**os.environ, 'LC_ALL': 'C'}).stdout.strip()
-            try:
-                started = time.mktime(time.strptime(' '.join(p.split()[:5]), '%a %b %d %H:%M:%S %Y'))
-            except ValueError:
-                return False
-            # A reused pid is another command, or did not start when this home's record was written.
-            return f'{self.src}/.venv/bin/' in p and ' gateway run' in p and abs(started - recorded) < 300
-        for sig, ticks in ((signal.SIGTERM, 200), (signal.SIGKILL, 50)):
-            if not ours():
+        """Stop every `gateway run` Hermes 1.0 detached for this home to answer chats; each would keep the old key.
+
+        Several can start together and only one is recorded, so find them by this run's build and an open file in its home.
+        """
+        if not (self.out / 'home').is_dir() or not shutil.which('lsof'):
+            return
+        home = str((self.out / 'home').resolve()) + '/'
+        def detached():
+            listing = subprocess.run(['ps', '-axww', '-o', 'pid=,command='], capture_output=True, text=True).stdout
+            found = []
+            for line in listing.splitlines():
+                pid, _, command = line.strip().partition(' ')
+                if f'{self.src}/.venv/bin/' in command and ' gateway run' in command and pid.isdigit():
+                    files = subprocess.run(['lsof', '-a', '-p', pid, '-Fn'], capture_output=True, text=True).stdout
+                    if 'n' + home in files:
+                        found.append(int(pid))
+            return found
+        quiet = 0  # one that has only just started may not have opened its home yet
+        for attempt in range(40):
+            pids = detached()
+            quiet = 0 if pids else quiet + 1
+            if quiet == 2:
                 return
-            try:
-                os.kill(pid, sig)
-            except ProcessLookupError:
-                return
-            for _ in range(ticks):
-                if not ours():
-                    return
-                time.sleep(.1)
-        raise RuntimeError(f'detached gateway process {pid} is still running')
+            for pid in pids:
+                try:
+                    os.kill(pid, signal.SIGKILL if attempt >= 20 else signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+            time.sleep(1)
+        raise RuntimeError(f'detached gateway processes are still running: {pids}')
 
     def down_worker(self):
         path = self.out / 'gateway-pid.json'

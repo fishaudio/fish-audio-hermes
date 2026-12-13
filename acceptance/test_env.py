@@ -264,32 +264,29 @@ def test_gateway_shutdown_reaps_a_worker_this_process_started(tmp_path):
             pass
 
 
-@pytest.mark.parametrize('mode', ['ours', 'ignores-term', 'other-build', 'older-process', 'no-record'])
-def test_down_stops_the_detached_runtime_of_this_run_only(monkeypatch, tmp_path, mode):
-    # Hermes 1.0 answers chats from a detached `gateway run`, which would keep the old key after a restart.
-    cache = tmp_path / 'cache' / 'build'
-    (tmp_path / 'home').mkdir()
+@pytest.mark.skipif(not shutil.which('lsof'), reason='needs lsof')
+@pytest.mark.parametrize('mode', ['ours', 'ignores-term', 'other-build', 'other-home'])
+def test_down_stops_the_detached_runtimes_of_this_run_only(monkeypatch, tmp_path, mode):
+    # Hermes 1.0 answers chats from detached `gateway run` processes, which would keep the old key after a restart.
     host = object.__new__(harness.Host)
-    host.out, host.home, host.src = tmp_path, tmp_path / 'home', cache
-    seen = tmp_path / ('elsewhere' if mode == 'other-build' else 'cache/build')
-    code = ('import signal, time; '
+    host.out, host.src = tmp_path / 'run', tmp_path / 'build'
+    home = tmp_path / ('elsewhere' if mode == 'other-home' else 'run') / 'home'
+    home.mkdir(parents=True); host.out.mkdir(exist_ok=True)
+    build = tmp_path / ('older' if mode == 'other-build' else 'build')
+    code = ('import signal, sys, time; f = open(sys.argv[1], "w"); '
             + ('signal.signal(signal.SIGTERM, signal.SIG_IGN); ' if mode == 'ignores-term' else '') + 'time.sleep(60)')
-    p = subprocess.Popen([sys.executable, '-c', code, f'{seen}/.venv/bin/python', 'gateway', 'run', '--quiet'], start_new_session=True)
-    record = host.home / 'gateway.pid'
-    if mode != 'no-record':
-        record.write_text(json.dumps({'pid': p.pid}))
-    if mode == 'older-process':
-        later = time.time() + 3600
-        os.utime(record, (later, later))
+    procs = [subprocess.Popen([sys.executable, '-c', code, str(home / f'log{i}'), f'{build}/.venv/bin/python', 'gateway', 'run'],
+                              start_new_session=True) for i in range(2)]
     real_sleep = time.sleep
     try:
-        real_sleep(.5)
-        monkeypatch.setattr(harness.time, 'sleep', lambda sec: (p.poll(), real_sleep(sec / 10)))
+        real_sleep(.7)
+        monkeypatch.setattr(harness.time, 'sleep', lambda sec: ([p.poll() for p in procs], real_sleep(sec / 10)))
         host.down()
-        assert (p.poll() is not None) == (mode in ('ours', 'ignores-term'))
+        assert [p.poll() is not None for p in procs] == [mode in ('ours', 'ignores-term')] * 2
     finally:
         monkeypatch.undo()
-        p.kill(); p.wait()
+        for p in procs:
+            p.kill(); p.wait()
 
 
 def test_gateway_shutdown_kills_a_descendant_that_outlives_the_worker(monkeypatch, tmp_path):

@@ -53,6 +53,19 @@ def set_config(h, value):
 
 
 def rpc(h, method, params):
+    from websockets.exceptions import ConnectionClosed
+    for _ in range(12):
+        try:
+            return rpc_once(h, method, params)
+        except ConnectionClosed as closed:
+            # Hermes 1.0 starts its chat process on demand and refuses calls, unprocessed, until it is ready.
+            if 'gateway_starting' not in str(closed):
+                raise
+            time.sleep(5)
+    pytest.fail('the chat process did not start')
+
+
+def rpc_once(h, method, params):
     from websockets.sync.client import connect
     with connect(h.meta['gateway_url'].replace('http:', 'ws:') + '/api/ws?token=' + h.token,
                  additional_headers={'Authorization': 'Bearer ' + h.token}, open_timeout=30) as ws:
