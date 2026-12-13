@@ -220,6 +220,7 @@ export function useAgentPin(): AgentPin {
   useValue(host.state.profile)
   useValue(host.state.focusedSessionOwner ?? host.state.connectionId)
   useValue(host.state.focusedStoredSessionId ?? host.state.activeSessionId)
+  useValue(host.state.gatewayProfile ?? host.state.profile)
   return currentPin()
 }
 
@@ -227,7 +228,14 @@ export function ambiguousRoute(): boolean {
   if (!host.state.focusedStoredSessionId?.get()) return false
   const owner = host.state.focusedSessionOwner?.get()
   const pin = currentPin()
-  return !owner || owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId
+  // Hermes reports no owner for a chat it cannot tie to one connection, such as a named profile's local chat.
+  // ctx.rest then goes to the window's own agent: the one `profile` names on earlier shells. Where `profile`
+  // follows the chat instead (gatewayProfile hosts), the two must match or a save would reach another agent.
+  if (!owner) {
+    const { gatewayProfile } = host.state
+    return !!gatewayProfile && (gatewayProfile.get() || 'default') !== (pin.profile || 'default')
+  }
+  return owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId
 }
 
 export const samePin = (a: AgentPin, b: AgentPin) => a.connectionId === b.connectionId && a.profile === b.profile

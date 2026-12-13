@@ -219,6 +219,34 @@ it('blocks an ambiguous v1 split view before it can read another machine, then r
   expect(button(en.enterKey)).toBeTruthy()
 })
 
+it('keeps Voices usable when Hermes cannot name the owner of a local chat', async () => {
+  Object.assign(host.state, { focusedStoredSessionId: atom('session-1') })
+  host.state.profile.set('work')
+  host.state.focusedSessionOwner.set(null)
+  const t = activate(async () => ({ key: false, account: true }))
+  render(<VoicesPage />)
+  await flush()
+  expect(screen.queryByText(en.switchAgent)).toBeNull()
+  expect(button(en.enterKey)).toBeTruthy()
+  expect(t.live.has('nav')).toBe(true)
+})
+
+it('without an owner, blocks a host whose requests would reach another agent, then recovers', async () => {
+  const gatewayProfile = atom('default')
+  Object.assign(host.state, { focusedStoredSessionId: atom('session-1'), gatewayProfile })
+  host.state.profile.set('work')
+  host.state.focusedSessionOwner.set(null)
+  const rest = vi.fn(async () => ({ key: false }))
+  activate(rest)
+  render(<VoicesPage />)
+  await flush()
+  expect(screen.getByText(en.switchAgent)).toBeTruthy()
+  expect(rest).not.toHaveBeenCalled()
+  await act(async () => gatewayProfile.set('work'))
+  expect(rest).toHaveBeenCalled()
+  expect(button(en.enterKey)).toBeTruthy()
+})
+
 it('follows the focused REST owner on newer hosts and clears confirmation across same-name profiles', async () => {
   Object.assign(host.state, { focusedStoredSessionId: atom('s'), gatewayProfile: atom('default'), activeOverviewKey: atom(null) })
   const { writes } = await mount()

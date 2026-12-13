@@ -160,13 +160,18 @@ function useAgentPin() {
   useValue2(host2.state.profile);
   useValue2(host2.state.focusedSessionOwner ?? host2.state.connectionId);
   useValue2(host2.state.focusedStoredSessionId ?? host2.state.activeSessionId);
+  useValue2(host2.state.gatewayProfile ?? host2.state.profile);
   return currentPin();
 }
 function ambiguousRoute() {
   if (!host2.state.focusedStoredSessionId?.get()) return false;
   const owner = host2.state.focusedSessionOwner?.get();
   const pin = currentPin();
-  return !owner || owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId;
+  if (!owner) {
+    const { gatewayProfile } = host2.state;
+    return !!gatewayProfile && (gatewayProfile.get() || "default") !== (pin.profile || "default");
+  }
+  return owner.profile !== pin.profile || (owner.connectionId || null) !== pin.connectionId;
 }
 var samePin = (a, b) => a.connectionId === b.connectionId && a.profile === b.profile;
 function patchVoice(pin, id, fields) {
@@ -4237,9 +4242,10 @@ function registerAvailabilityGate(ctx) {
     show(false);
     show(true, accountShown);
   }), stopInterval];
-  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host9.state;
+  const { focusedSessionOwner, focusedStoredSessionId, gateway, gatewayProfile } = host9.state;
   if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange));
   if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange));
+  if (gatewayProfile) stops.push(gatewayProfile.listen(onAgentChange));
   if (gateway) stops.push(gateway.listen((state) => {
     if (state === "open") void probe();
   }));
