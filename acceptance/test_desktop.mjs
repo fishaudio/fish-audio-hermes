@@ -122,8 +122,10 @@ test('only-done signature requires actual sent done frame; silent-count intersec
 
 test('B-LIB-4 requires the Account card credit; a matching status chip cannot count', async () => {
   const start = run.indexOf("  if (want('B-LIB-4'))"), end = run.indexOf('\n}\n\nasync function mineEditRow', start)
-  for (const [credit, text, expected, pageText = text] of [[undefined,'NaN','fail'], [null,'0.00','fail'], ['NaN','NaN','fail'],
-    ['Infinity','Infinity','fail'], ['1.2','1.2','fail'], ['1.2','1.20','pass'], ['1.2','unavailable','fail','Voices Fish $1.20']]) {
+  // The last value is the balance on a second read: Fish can bill a preview after the first.
+  for (const [credit, text, expected, pageText = text, later = credit] of [[undefined,'NaN','fail'], [null,'0.00','fail'], ['NaN','NaN','fail'],
+    ['Infinity','Infinity','fail'], ['1.2','1.2','fail'], ['1.2','1.20','pass'], ['1.2','unavailable','fail','Voices Fish $1.20'],
+    ['1.2','1.19','pass','1.19','1.19'], ['1.2','1.18','fail','1.18','1.19'], ['1.2','NaN','fail','NaN',null], [null,'1.19','fail','1.19','1.19']]) {
     const rows = [], c = {clickText:async()=>{}, sleep:async()=>{}, text:async()=>pageText, shot:async()=>''}
     const card = { innerText:async()=>text, filter:()=>({waitFor:async()=>{}}) }
     const library = {getByText:label=>{
@@ -131,7 +133,7 @@ test('B-LIB-4 requires the Account card credit; a matching status chip cannot co
       return {first:()=>({locator:sel=>{ assert.equal(sel, '..'); return card }})}
     }}
     await vm.runInNewContext(`(async()=>{${run.slice(start, end)}})()`, {
-      want:()=>true, s:{}, scoped:false, library, theme:'dark', account:{credit}, c, shotPath(){},
+      want:()=>true, s:{}, scoped:false, library, theme:'dark', account:{credit}, c, shotPath(){}, gw:async()=>({body:{credit:later}}),
       row:(id,status,reason)=>{ const r={metrics:{}}; rows.push({status,reason}); return r }
     })
     assert.equal(rows[0].status, expected)
