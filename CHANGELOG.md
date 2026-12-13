@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed:** the Desktop Voices page no longer disappears when Hermes cannot name the connection that owns the open chat, for example a chat on a named profile of a local install. It still refuses to act when its requests would reach a different agent from the one shown.
+
 ## 1.17.2 — 2026-12-05
 
 - If Hermes's environment lacks `httpx` or `websockets`, the plugin now says so by name when it loads.

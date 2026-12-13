@@ -249,9 +249,10 @@ export function registerAvailabilityGate(ctx: PluginContext) {
     show(false)
     show(true, accountShown)
   }), stopInterval]
-  const { focusedSessionOwner, focusedStoredSessionId, gateway } = host.state
+  const { focusedSessionOwner, focusedStoredSessionId, gateway, gatewayProfile } = host.state
   if (focusedSessionOwner) stops.push(focusedSessionOwner.listen(onAgentChange))
   if (focusedStoredSessionId) stops.push(focusedStoredSessionId.listen(onAgentChange))
+  if (gatewayProfile) stops.push(gatewayProfile.listen(onAgentChange))
   if (gateway) stops.push(gateway.listen(state => { if (state === 'open') void probe() }))
   if (ctx.onEvent) stops.push(ctx.onEvent('plugin.fish-audio.settings.changed', () => void probe(false, true)))
   // A settings round trip may keep the route tile mounted.
