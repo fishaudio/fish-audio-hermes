@@ -1,6 +1,6 @@
 {
-  "fetch_date": "2026-12-01",
-  "fish_audio_api_skill_sha256": "7a04a0020febddbf1ea61a90a567643d1bafdced58fb2c66e3664f1e143a514e",
+  "fetch_date": "2026-12-13",
+  "fish_audio_api_skill_sha256": "9a654c11f5ff2dda032503d656d1e5006845d187d9d57f898c9148407378f977",
   "known_model_ids": [
     "drama-3",
     "s1",
@@ -8,38 +8,77 @@
     "s2-pro",
     "s2.1-pro",
     "s2.1-pro-free",
+    "s3-pro",
+    "s3-pro-free",
     "transcribe-1",
     "transcribe-1-pro",
-    "transcribe-1-pro-realtime",
-    "transcribe-1pro",
+    "transcribe-2",
+    "transcribe-2-pro",
+    "transcribe-2pro",
     "transcribe-stream-1",
+    "transcribe-stream-2",
     "voice-design-1"
   ],
   "changelog_labels_seen": [
+    "API: s3-pro is the default text-to-speech model",
     "Background sound and voice effects for Voice Agents",
+    "Compatible APIs: /tts/live WebSocket handshakes and X-Fish-Model on synthesis",
+    "Compatible APIs: provider.options keys and Realtime ignored-header lists",
     "Drama 3",
     "Drama 3 audio infill",
+    "Duplex API Converse — General Availability",
     "Exposed API key revocation",
     "Fish Audio S1",
     "Fish Audio S1 retirement",
     "Fish Audio S2",
     "Fish Audio S2.1 Pro",
+    "Fish Audio S3 Pro",
+    "Fish Audio S3 Pro Free",
+    "Go SDK 1.0.0",
+    "Go SDK 1.1.1: complete audio from TTS.Stream",
+    "Go SDK 1.2.0: S2.1 Pro by default and User-Agent",
+    "Go SDK 1.3: S3 Pro by default and realtime speech to text",
     "JavaScript SDK 0.2.0",
+    "JavaScript SDK 0.3.0: User-Agent and Apache-2.0 license",
+    "JavaScript SDK 0.4.0: S3 Pro by default",
+    "JavaScript SDK 0.5.0: retiring-model warnings and realtime text-to-speech failures",
+    "JavaScript SDK 0.6.0: Pro transcription options and an error class per status",
+    "JavaScript SDK 0.7.0: realtime text-to-speech errors",
+    "JavaScript SDK: timeouts and retries for all HTTP calls",
     "Live 3 full-duplex model",
     "More normalization languages",
     "Pronunciation dictionaries API, alias rules, and IPA on Drama 3",
+    "Python SDK 1.0.0: the fishaudio package",
+    "Python SDK 1.1.0: WebSocket options",
+    "Python SDK 1.10: one error family",
+    "Python SDK 1.2.0: advanced generation parameters",
+    "Python SDK 1.4.0: S2.1 Pro by default",
     "Python SDK 1.5.0: realtime speech to text",
     "Python SDK 1.6.0: word timestamps",
+    "Python SDK 1.8: S3 Pro by default",
     "Realtime Speech to Text (`transcribe-stream-1`)",
+    "Realtime Speech to Text: 3-hour sessions",
+    "Realtime Speech to Text: choose the model from a browser",
+    "S1 retirement: requests move to S3 Pro",
+    "SDKs: Pro transcription options and one-line errors in Python 1.9.0 and Go 1.4.0",
+    "SDKs: S2 Pro by default",
+    "SDKs: Voice Agents and webhook verification",
+    "SDKs: automatic Opus bitrate, best match first, word timings by default",
+    "SDKs: realtime speech during pauses, and transcribe-stream-2 options",
+    "SDKs: realtime text-to-speech fixes in Python 1.9.1 and Go 1.4.1",
+    "SDKs: transcribe-stream-2 is the default realtime speech-to-text model",
     "Swedish and Malay normalization",
     "TTS language field",
     "Transcribe 1 Pro",
+    "Transcribe 2",
     "Voice Agent test progress, run history, cancellation, and folders",
     "Voice Agents",
     "Voice Agents React Native SDK and widget",
     "Voice Agents native iOS and Android SDKs",
+    "Voice Agents: the knowledge sources API covers private sources",
     "n8n node 0.5.0",
     "transcribe-1 retirement",
+    "transcribe-1 retirement: requests move to transcribe-2-pro",
     "v0.2.0",
     "v1.0.0",
     "v1.1.0",
@@ -55,7 +94,7 @@
     "v1.5.1"
   ],
   "compat_model_prices": {
-    "s2.1-pro": [
+    "s3-pro": [
       "0.000015",
       "0"
     ],
@@ -63,13 +102,35 @@
       "0",
       "0"
     ],
+    "s2.1-pro": [
+      "0.000015",
+      "0"
+    ],
+    "s2.1-pro-free": [
+      "0",
+      "0"
+    ],
     "s2-pro": [
       "0.000015",
+      "0"
+    ],
+    "drama-3": [
+      "0.00005",
       "0"
     ],
     "s1": [
       "0.000015",
       "0"
+    ],
+    "transcribe-2-pro": [
+      "0",
+      "0",
+      "0.0000444444"
+    ],
+    "transcribe-1-pro": [
+      "0",
+      "0",
+      "0.0001"
     ],
     "transcribe-1": [
       "0",
@@ -78,15 +139,19 @@
     ]
   },
   "doc_prices": {
+    "s3-pro": "\\$15.00 / M UTF-8 bytes",
+    "s3-pro-free": "\\$0.00 / M UTF-8 bytes",
     "drama-3": "\\$50.00 / M UTF-8 bytes",
     "s2.1-pro": "\\$15.00 / M UTF-8 bytes",
-    "s3-pro-free": "\\$0.00 / M UTF-8 bytes",
     "s2-pro": "\\$15.00 / M UTF-8 bytes",
     "s1": "\\$15.00 / M UTF-8 bytes",
+    "transcribe-2-pro": "\\$0.16 / audio hour",
     "transcribe-1-pro": "\\$0.36 / audio hour",
     "transcribe-1": "\\$0.36 / audio hour",
-    "transcribe-stream-1": "\\$0.36 / session hour"
+    "transcribe-stream-1": "\\$0.36 / session hour",
+    "transcribe-stream-2": "\\$0.26 / session hour",
+    "live-3": "\\$1.00 / session hour"
   },
-  "fish_agent_plugin_version": "0.1.11",
+  "fish_agent_plugin_version": "0.1.18",
   "fish_mcp_config_sha256": "7761b377319d78aa99d23c8cc9832b5618247979728cfb3187b60b0e3de60a3f"
 }

@@ -285,6 +285,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -519,6 +556,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -620,6 +694,299 @@
           },
           "429": {
             "description": "The user has sent too many requests in a given amount of time (\"rate limiting\")",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OpenAPI"
+        ]
+      }
+    },
+    "/apikey/self": {
+      "get": {
+        "summary": "Introspect the calling API key.",
+        "description": "Accepts any valid Fish API key (classic or scoped) without requiring any\nextra scope. Returns key metadata, granted scopes, and current-period\nspend-limit state when a spend limit is configured.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Self-introspection payload returned by ``GET /apikey/self`` (FISH-2376).",
+                  "properties": {
+                    "_id": {
+                      "title": "Id",
+                      "type": "string"
+                    },
+                    "name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Name"
+                    },
+                    "masked_key": {
+                      "title": "Masked Key",
+                      "type": "string"
+                    },
+                    "team_id": {
+                      "title": "Team Id",
+                      "type": "string"
+                    },
+                    "key_type": {
+                      "enum": [
+                        "classic",
+                        "scoped"
+                      ],
+                      "title": "Key Type",
+                      "type": "string"
+                    },
+                    "scopes": {
+                      "description": "Explicit scopes stored on the key (empty for classic keys).",
+                      "items": {
+                        "type": "string"
+                      },
+                      "title": "Scopes",
+                      "type": "array"
+                    },
+                    "effective_scopes": {
+                      "description": "Effective capabilities of this key: explicit `scopes` for scoped keys, or the implicit classic capability set for classic keys.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "title": "Effective Scopes",
+                      "type": "array"
+                    },
+                    "created_at": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Created At"
+                    },
+                    "expires_at": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "title": "Expires At"
+                    },
+                    "spend_limit_usd": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Spend Limit Usd"
+                    },
+                    "spend_limit_reset": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "daily",
+                            "weekly",
+                            "monthly",
+                            "never"
+                          ],
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Spend Limit Reset"
+                    },
+                    "spend_current_usd": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Spend Current Usd"
+                    },
+                    "spend_remaining_usd": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Spend Remaining Usd"
+                    },
+                    "spend_resets_at": {
+                      "anyOf": [
+                        {
+                          "format": "date-time",
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Spend Resets At"
+                    },
+                    "spend_limit_exceeded": {
+                      "default": false,
+                      "title": "Spend Limit Exceeded",
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "_id",
+                    "name",
+                    "masked_key",
+                    "team_id",
+                    "key_type",
+                    "created_at",
+                    "expires_at"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -1550,6 +1917,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -1607,6 +2011,352 @@
             "label": "Join Two Clips",
             "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'prefix_audio=@first.wav' \\\n  --form 'suffix_audio=@second.wav' \\\n  --form-string 'transcript=Close the chamber door. Wait for the pressure to stabilize. Then start the recipe.' \\\n  --form 'format=mp3' \\\n  --output joined.mp3"
           }
+        ]
+      }
+    },
+    "/v1/auth/tokens": {
+      "post": {
+        "summary": "Mint a short-lived single-use ephemeral token (`ek-fish-...`).",
+        "description": "Call this endpoint from your trusted backend using a **scoped** API key\nwith `tokens:mint` and the inference/session scopes you want to delegate\n(classic API keys cannot mint ephemeral tokens). Hand the returned\n`ek-fish-...` token to an untrusted client (browser, mobile, desktop) to\nopen a direct connection to Fish Audio inference endpoints such as\n`wss://api.fish.audio/v1/asr/realtime`.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEphemeralTokenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Document created, URL follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "token": {
+                      "description": "Single-use ephemeral token plaintext (`ek-fish-...`). Returned once.",
+                      "title": "Token",
+                      "type": "string"
+                    },
+                    "token_id": {
+                      "description": "Stable non-secret identifier (`etk_...`).",
+                      "title": "Token Id",
+                      "type": "string"
+                    },
+                    "expires_at": {
+                      "description": "UTC timestamp after which this token can no longer be redeemed.",
+                      "format": "date-time",
+                      "title": "Expires At",
+                      "type": "string"
+                    },
+                    "expires_in": {
+                      "description": "Remaining lifetime in seconds at issuance.",
+                      "title": "Expires In",
+                      "type": "integer"
+                    },
+                    "scopes": {
+                      "description": "Granted scopes for this ephemeral token.",
+                      "items": {
+                        "type": "string"
+                      },
+                      "title": "Scopes",
+                      "type": "array"
+                    },
+                    "single_use": {
+                      "description": "Whether this token is single-use.",
+                      "title": "Single Use",
+                      "type": "boolean"
+                    },
+                    "max_session_duration_seconds": {
+                      "description": "Maximum session duration in seconds once connected.",
+                      "title": "Max Session Duration Seconds",
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "token",
+                    "token_id",
+                    "expires_at",
+                    "expires_in",
+                    "scopes",
+                    "single_use",
+                    "max_session_duration_seconds"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "No payment -- see charging schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has sent too many requests in a given amount of time (\"rate limiting\")",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot process the request due to a high load",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Auth"
         ]
       }
     },
@@ -1812,6 +2562,43 @@
           },
           "402": {
             "description": "No payment -- see charging schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
             "headers": {},
             "content": {
               "application/json": {
@@ -2062,43 +2849,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -2138,43 +2888,6 @@
           },
           "422": {
             "description": "",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -2354,43 +3067,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -2430,43 +3106,6 @@
           },
           "422": {
             "description": "",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -2651,43 +3290,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -2727,43 +3329,6 @@
           },
           "404": {
             "description": "Nothing matches the given URI",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -2956,43 +3521,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -3140,43 +3668,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -3208,43 +3699,6 @@
           "204": {
             "description": "Request fulfilled, nothing follows",
             "headers": {}
-          },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
           },
           "403": {
             "description": "Request forbidden -- authorization will not help",
@@ -3285,43 +3739,6 @@
           },
           "404": {
             "description": "Nothing matches the given URI",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -3548,43 +3965,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -3661,43 +4041,6 @@
           },
           "422": {
             "description": "",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -3884,43 +4227,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -4034,43 +4340,6 @@
           },
           "422": {
             "description": "",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -4260,43 +4529,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -4336,43 +4568,6 @@
           },
           "404": {
             "description": "Nothing matches the given URI",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -4450,43 +4645,6 @@
             "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -4563,43 +4721,6 @@
           },
           "409": {
             "description": "Request conflict",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
             "headers": {},
             "content": {
               "application/json": {
@@ -4759,43 +4880,6 @@
               }
             }
           },
-          "401": {
-            "description": "No permission -- see authorization schemes",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
-          },
           "403": {
             "description": "Request forbidden -- authorization will not help",
             "headers": {},
@@ -4906,43 +4990,6 @@
                 }
               }
             }
-          },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
-            "headers": {},
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -4964,17 +5011,18 @@
           {
             "in": "header",
             "name": "model",
-            "description": "Specify which TTS model to use. Use `s2.1-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s2.1-pro`.",
+            "description": "Specify which TTS model to use. Use `s3-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s3-pro`.",
             "required": false,
             "schema": {
-              "default": "s2.1-pro",
+              "default": "s3-pro",
               "enum": [
                 "s1",
                 "s2-pro",
                 "s2.1-pro",
                 "s2.1-pro-free",
                 "drama-3",
-                "s3-pro"
+                "s3-pro",
+                "s3-pro-free"
               ],
               "title": "Model",
               "type": "string"
@@ -5083,6 +5131,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -5128,12 +5213,12 @@
           {
             "lang": "bash",
             "label": "Single Speaker",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s2.1-pro-free' \\\n  --data '{\n    \"text\": \"Hello! Welcome to Fish Audio.\",\n    \"reference_id\": \"model-id\",\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
+            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"Hello! Welcome to Fish Audio.\",\n    \"reference_id\": \"model-id\",\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
           },
           {
             "lang": "bash",
-            "label": "Multi Speaker (S2 family only)",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s2.1-pro-free' \\\n  --data '{\n    \"text\": \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\",\n    \"reference_id\": [\"speaker-a-id\", \"speaker-b-id\"],\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
+            "label": "Multi Speaker (not available on s1)",
+            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\",\n    \"reference_id\": [\"speaker-a-id\", \"speaker-b-id\"],\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
           }
         ]
       }
@@ -5150,17 +5235,18 @@
           {
             "in": "header",
             "name": "model",
-            "description": "Specify which TTS model to use. Use `s2.1-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s2.1-pro`.",
+            "description": "Specify which TTS model to use. Use `s3-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s3-pro`.",
             "required": false,
             "schema": {
-              "default": "s2.1-pro",
+              "default": "s3-pro",
               "enum": [
                 "s1",
                 "s2-pro",
                 "s2.1-pro",
                 "s2.1-pro-free",
                 "drama-3",
-                "s3-pro"
+                "s3-pro",
+                "s3-pro-free"
               ],
               "title": "Model",
               "type": "string"
@@ -6049,6 +6135,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -6094,7 +6217,7 @@
           {
             "lang": "bash",
             "label": "Stream With Timestamps",
-            "source": "curl --no-buffer --request POST \\\n  --url https://api.fish.audio/v1/tts/stream/with-timestamp \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s2.1-pro-free' \\\n  --data '{\n    \"text\": \"[happy] I can\u2019t believe it\u2019s been this long. It feels like forever since we last really talked. I\u2019ve missed hearing your voice, your stories, even the little things you used to say. How have you been? I\u2019ve thought about calling you so many times, but I never knew where to start. Seeing you again now makes me realize just how much I\u2019ve missed you. We have so much to catch up on, and I don\u2019t even know which part of my life to tell you about first.\",\n    \"format\": \"opus\",\n    \"normalize\": true,\n    \"temperature\": 0.9,\n    \"chunk_length\": 100,\n    \"top_p\": 0.9,\n    \"latency\": \"balanced\",\n    \"sample_rate\": 48000,\n    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\"\n  }'"
+            "source": "curl --no-buffer --request POST \\\n  --url https://api.fish.audio/v1/tts/stream/with-timestamp \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"[happy] I can\u2019t believe it\u2019s been this long. It feels like forever since we last really talked. I\u2019ve missed hearing your voice, your stories, even the little things you used to say. How have you been? I\u2019ve thought about calling you so many times, but I never knew where to start. Seeing you again now makes me realize just how much I\u2019ve missed you. We have so much to catch up on, and I don\u2019t even know which part of my life to tell you about first.\",\n    \"format\": \"opus\",\n    \"normalize\": true,\n    \"temperature\": 0.9,\n    \"chunk_length\": 100,\n    \"top_p\": 0.9,\n    \"latency\": \"balanced\",\n    \"sample_rate\": 48000,\n    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\"\n  }'"
           }
         ]
       }
@@ -6102,7 +6225,7 @@
     "/v1/tts/live/with-timestamp": {
       "get": {
         "summary": "Text to Speech Live with Timestamps (WebSocket)",
-        "description": "Streaming text-to-speech over a WebSocket that returns word-level timestamps\nalongside the audio. Connect to `wss://api.fish.audio/v1/tts/live/with-timestamp`;\nthis is a WebSocket upgrade, not a plain HTTP request.\n\nUse it when you need to feed text in as it is produced \u2014 an LLM token stream,\na live caption feed \u2014 and want word timings for lip-sync, subtitles or\nhighlighting. For a one-shot request use `POST /v1/tts/stream/with-timestamp`\ninstead.\n\n## Handshake\n\nSend the same headers as any other API call:\n\n- `Authorization: Bearer <your-api-key>`\n- `model: <model>` \u2014 optional, defaults to `s2.1-pro`.\n\n## Framing\n\nEvery frame in both directions is a MessagePack-encoded **binary** frame\nholding a map with an `event` key. Text frames are ignored by the server and\nshould be ignored by your client.\n\n## Client to server\n\nThe inbound protocol is identical to `/v1/tts/live`:\n\n- `start` \u2014 opens the session. Send it once per session, before any other\n  event. Carries a `request` object with the same fields as the\n  `POST /v1/tts` body; leave `text` empty and stream the words with `text`\n  events. After a `finish` you may send another `start` to run a new session\n  on the same socket.\n- `text` \u2014 appends a text fragment to the session buffer.\n- `flush` \u2014 forces buffered text through generation without waiting for the\n  chunk to fill. The session stays open.\n- `stop` \u2014 ends the session. The server drains the buffer and answers with a\n  final `finish` event.\n\n## Server to client\n\n- `audio` \u2014 one audio chunk. Beyond the `audio` bytes it carries `content`,\n  `alignment`, `chunk_seq` and `chunk_audio_offset_sec`; these last three are\n  what this endpoint adds over `/v1/tts/live`. Concatenate every `audio`\n  payload in arrival order to reconstruct the full audio. Note that `audio`\n  here is raw MessagePack `bin`, not the base64 string used by the SSE\n  endpoint.\n- `finish` \u2014 terminal event, with `reason` of `stop` or `error`.\n- `error` \u2014 a request-level failure such as an invalid `start` request or a\n  concurrency refusal; the socket closes afterwards.\n\n## Reading the alignment\n\n`alignment` is a **cumulative snapshot** for its `chunk_seq`, not a delta:\nwhen it is non-null, replace the alignment you stored for that chunk rather\nthan appending to it. A `null` alignment means nothing new has been committed\nfor the chunk yet, which is normal early on.\n\nSegment times inside `alignment` are relative to the start of their chunk.\n`chunk_audio_offset_sec` is the chunk's own start time within the full audio,\nso the absolute time of a word is `chunk_audio_offset_sec + segment.start`.\nBoth `chunk_seq` and `chunk_audio_offset_sec` are monotonically\nnon-decreasing. A frame may be labelled with the previous chunk's\n`chunk_seq` while carrying the next chunk's audio bytes, so never use\n`chunk_seq` to attribute audio bytes \u2014 only alignment.",
+        "description": "Streaming text-to-speech over a WebSocket that returns word-level timestamps\nalongside the audio. Connect to `wss://api.fish.audio/v1/tts/live/with-timestamp`;\nthis is a WebSocket upgrade, not a plain HTTP request.\n\nUse it when you need to feed text in as it is produced \u2014 an LLM token stream,\na live caption feed \u2014 and want word timings for lip-sync, subtitles or\nhighlighting. For a one-shot request use `POST /v1/tts/stream/with-timestamp`\ninstead.\n\n## Handshake\n\nSend the same headers as any other API call:\n\n- `Authorization: Bearer <your-api-key>`\n- `model: <model>` \u2014 optional, defaults to `s3-pro`.\n\n## Framing\n\nEvery frame in both directions is a MessagePack-encoded **binary** frame\nholding a map with an `event` key. Text frames are ignored by the server and\nshould be ignored by your client.\n\n## Client to server\n\nThe inbound protocol is identical to `/v1/tts/live`:\n\n- `start` \u2014 opens the session. Send it once per session, before any other\n  event. Carries a `request` object with the same fields as the\n  `POST /v1/tts` body; leave `text` empty and stream the words with `text`\n  events. After a `finish` you may send another `start` to run a new session\n  on the same socket.\n- `text` \u2014 appends a text fragment to the session buffer.\n- `flush` \u2014 forces buffered text through generation without waiting for the\n  chunk to fill. The session stays open.\n- `stop` \u2014 ends the session. The server drains the buffer and answers with a\n  final `finish` event.\n\n## Server to client\n\n- `audio` \u2014 one audio chunk. Beyond the `audio` bytes it carries `content`,\n  `alignment`, `chunk_seq` and `chunk_audio_offset_sec`; these last three are\n  what this endpoint adds over `/v1/tts/live`. Concatenate every `audio`\n  payload in arrival order to reconstruct the full audio. Note that `audio`\n  here is raw MessagePack `bin`, not the base64 string used by the SSE\n  endpoint.\n- `finish` \u2014 ends the session, with `reason` of `stop` or `error`. The\n  socket stays open; send another `start` to run a new session on it.\n- `error` \u2014 a request-level failure that ends the session. After a `start`\n  request that fails validation, a missing or unusable voice reference, or\n  another error in what you sent, the session ends but the socket stays\n  open; send another `start`. A concurrency refusal closes the socket, and\n  a server-side failure can close it too.\n\n## Reading the alignment\n\n`alignment` is a **cumulative snapshot** for its `chunk_seq`, not a delta:\nwhen it is non-null, replace the alignment you stored for that chunk rather\nthan appending to it. A `null` alignment means nothing new has been committed\nfor the chunk yet, which is normal early on.\n\nSegment times inside `alignment` are relative to the start of their chunk.\n`chunk_audio_offset_sec` is the chunk's own start time within the full audio,\nso the absolute time of a word is `chunk_audio_offset_sec + segment.start`.\nBoth `chunk_seq` and `chunk_audio_offset_sec` are monotonically\nnon-decreasing. A frame may be labelled with the previous chunk's\n`chunk_seq` while carrying the next chunk's audio bytes, so never use\n`chunk_seq` to attribute audio bytes \u2014 only alignment.",
         "security": [
           {
             "BearerAuth": []
@@ -6112,17 +6235,18 @@
           {
             "in": "header",
             "name": "model",
-            "description": "Specify which TTS model to use. Use `s2.1-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s2.1-pro`.",
+            "description": "Specify which TTS model to use. Use `s3-pro-free` for the free developer tier. If omitted or set to an unrecognized value, the request falls back to `s3-pro`.",
             "required": false,
             "schema": {
-              "default": "s2.1-pro",
+              "default": "s3-pro",
               "enum": [
                 "s1",
                 "s2-pro",
                 "s2.1-pro",
                 "s2.1-pro-free",
                 "drama-3",
-                "s3-pro"
+                "s3-pro",
+                "s3-pro-free"
               ],
               "title": "Model",
               "type": "string"
@@ -6132,7 +6256,7 @@
         ],
         "responses": {
           "200": {
-            "description": "WebSocket handshake accepted (the server answers `101 Switching Protocols` on the wire). Every frame the server then sends is a MessagePack-encoded binary frame holding one of the events below. `audio` events carry the audio chunk together with `alignment`, `chunk_seq` and `chunk_audio_offset_sec`; `alignment` is the cumulative snapshot for its `chunk_seq` and replaces the previous one rather than extending it. Segment times are relative to the chunk, so absolute time is `chunk_audio_offset_sec + segment.start`. The stream ends with a `finish` event.",
+            "description": "WebSocket handshake accepted (the server answers `101 Switching Protocols` on the wire). Every frame the server then sends is a MessagePack-encoded binary frame holding one of the events below. `audio` events carry the audio chunk together with `alignment`, `chunk_seq` and `chunk_audio_offset_sec`; `alignment` is the cumulative snapshot for its `chunk_seq` and replaces the previous one rather than extending it. Segment times are relative to the chunk, so absolute time is `chunk_audio_offset_sec + segment.start`. A `finish` event ends a session, and so does an `error` event, which reports a request-level failure; the endpoint description says when the socket stays open afterwards.",
             "content": {
               "application/msgpack": {
                 "schema": {
@@ -6233,6 +6357,43 @@
               }
             }
           },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -6278,7 +6439,7 @@
           {
             "lang": "python",
             "label": "Live WebSocket With Timestamps",
-            "source": "import asyncio\n\nimport ormsgpack\nimport websockets\n\nTEXT = \"Hello there. This is a live synthesis, streamed word by word.\"\n\n\nasync def send_text(socket) -> None:\n    # `request` takes the same fields as POST /v1/tts. Leave `text` empty and\n    # stream the words in as they become available.\n    await socket.send(\n        ormsgpack.packb(\n            {\n                \"event\": \"start\",\n                \"request\": {\n                    \"text\": \"\",\n                    \"format\": \"opus\",\n                    \"latency\": \"balanced\",\n                    \"chunk_length\": 100,\n                    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\",\n                },\n            }\n        )\n    )\n    for word in TEXT.split(\" \"):\n        await socket.send(ormsgpack.packb({\"event\": \"text\", \"text\": word + \" \"}))\n    await socket.send(ormsgpack.packb({\"event\": \"stop\"}))\n\n\nasync def main() -> None:\n    async with websockets.connect(\n        \"wss://api.fish.audio/v1/tts/live/with-timestamp\",\n        additional_headers={\n            \"Authorization\": \"Bearer <token>\",\n            \"model\": \"s2.1-pro-free\",\n        },\n        max_size=None,\n    ) as socket:\n        # Send and receive concurrently. Sending everything before reading can\n        # stall on flow control once the audio outpaces your receive buffer.\n        sender = asyncio.create_task(send_text(socket))\n\n        audio = bytearray()\n        alignments: dict[int, dict] = {}\n        offsets: dict[int, float] = {}\n\n        try:\n            async for frame in socket:\n                if isinstance(frame, str):\n                    continue\n                message = ormsgpack.unpackb(frame)\n                if message[\"event\"] == \"audio\":\n                    audio += message[\"audio\"]\n                    offsets[message[\"chunk_seq\"]] = message[\"chunk_audio_offset_sec\"]\n                    if message[\"alignment\"] is not None:\n                        # Cumulative snapshot: replace the chunk, never append.\n                        alignments[message[\"chunk_seq\"]] = message[\"alignment\"]\n                elif message[\"event\"] == \"finish\":\n                    if message[\"reason\"] == \"error\":\n                        raise RuntimeError(message.get(\"message\", \"synthesis failed\"))\n                    break\n                elif message[\"event\"] == \"error\":\n                    raise RuntimeError(message[\"error\"])\n        finally:\n            sender.cancel()\n\n        with open(\"output.opus\", \"wb\") as f:\n            f.write(audio)\n\n        # Segment times are chunk-relative; fold in the offset to get absolute.\n        for chunk_seq in sorted(alignments):\n            offset = offsets[chunk_seq]\n            for segment in alignments[chunk_seq][\"segments\"]:\n                start = offset + segment[\"start\"]\n                end = offset + segment[\"end\"]\n                print(f\"{start:6.2f}s -> {end:6.2f}s  {segment['text']}\")\n\n\nasyncio.run(main())"
+            "source": "import asyncio\n\nimport ormsgpack\nimport websockets\n\nTEXT = \"Hello there. This is a live synthesis, streamed word by word.\"\n\n\nasync def send_text(socket) -> None:\n    # `request` takes the same fields as POST /v1/tts. Leave `text` empty and\n    # stream the words in as they become available.\n    await socket.send(\n        ormsgpack.packb(\n            {\n                \"event\": \"start\",\n                \"request\": {\n                    \"text\": \"\",\n                    \"format\": \"opus\",\n                    \"latency\": \"balanced\",\n                    \"chunk_length\": 100,\n                    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\",\n                },\n            }\n        )\n    )\n    for word in TEXT.split(\" \"):\n        await socket.send(ormsgpack.packb({\"event\": \"text\", \"text\": word + \" \"}))\n    await socket.send(ormsgpack.packb({\"event\": \"stop\"}))\n\n\nasync def main() -> None:\n    async with websockets.connect(\n        \"wss://api.fish.audio/v1/tts/live/with-timestamp\",\n        additional_headers={\n            \"Authorization\": \"Bearer <token>\",\n            \"model\": \"s3-pro\",\n        },\n        max_size=None,\n    ) as socket:\n        # Send and receive concurrently. Sending everything before reading can\n        # stall on flow control once the audio outpaces your receive buffer.\n        sender = asyncio.create_task(send_text(socket))\n\n        audio = bytearray()\n        alignments: dict[int, dict] = {}\n        offsets: dict[int, float] = {}\n\n        try:\n            async for frame in socket:\n                if isinstance(frame, str):\n                    continue\n                message = ormsgpack.unpackb(frame)\n                if message[\"event\"] == \"audio\":\n                    audio += message[\"audio\"]\n                    offsets[message[\"chunk_seq\"]] = message[\"chunk_audio_offset_sec\"]\n                    if message[\"alignment\"] is not None:\n                        # Cumulative snapshot: replace the chunk, never append.\n                        alignments[message[\"chunk_seq\"]] = message[\"alignment\"]\n                elif message[\"event\"] == \"finish\":\n                    if message[\"reason\"] == \"error\":\n                        raise RuntimeError(message.get(\"message\", \"synthesis failed\"))\n                    break\n                elif message[\"event\"] == \"error\":\n                    raise RuntimeError(message[\"error\"])\n        finally:\n            sender.cancel()\n\n        with open(\"output.opus\", \"wb\") as f:\n            f.write(audio)\n\n        # Segment times are chunk-relative; fold in the offset to get absolute.\n        for chunk_seq in sorted(alignments):\n            offset = offsets[chunk_seq]\n            for segment in alignments[chunk_seq][\"segments\"]:\n                start = offset + segment[\"start\"]\n                end = offset + segment[\"end\"]\n                print(f\"{start:6.2f}s -> {end:6.2f}s  {segment['text']}\")\n\n\nasyncio.run(main())"
           }
         ],
         "x-fish-websocket": {
@@ -6412,6 +6573,43 @@
           },
           "402": {
             "description": "No payment -- see charging schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
             "headers": {},
             "content": {
               "application/json": {
@@ -6668,8 +6866,8 @@
                 {
                   "enum": [
                     "public",
-                    "unlist",
-                    "private"
+                    "private",
+                    "unlist"
                   ],
                   "type": "string"
                 },
@@ -6943,10 +7141,17 @@
                     "type": "boolean"
                   },
                   "generate_sample": {
-                    "default": false,
-                    "description": "Generate default text",
-                    "title": "Generate Sample",
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
+                    "title": "Generate Sample"
                   }
                 },
                 "required": [
@@ -7099,10 +7304,17 @@
                     "type": "boolean"
                   },
                   "generate_sample": {
-                    "default": false,
-                    "description": "Generate default text",
-                    "title": "Generate Sample",
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
+                    "title": "Generate Sample"
                   }
                 },
                 "required": [
@@ -7255,10 +7467,17 @@
                     "type": "boolean"
                   },
                   "generate_sample": {
-                    "default": false,
-                    "description": "Generate default text",
-                    "title": "Generate Sample",
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
+                    "title": "Generate Sample"
                   }
                 },
                 "required": [
@@ -7411,10 +7630,17 @@
                     "type": "boolean"
                   },
                   "generate_sample": {
-                    "default": false,
-                    "description": "Generate default text",
-                    "title": "Generate Sample",
-                    "type": "boolean"
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
+                    "title": "Generate Sample"
                   }
                 },
                 "required": [
@@ -7713,6 +7939,43 @@
           },
           "401": {
             "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
             "headers": {},
             "content": {
               "application/json": {
@@ -8242,8 +8505,8 @@
                       {
                         "enum": [
                           "public",
-                          "unlist",
-                          "private"
+                          "private",
+                          "unlist"
                         ],
                         "type": "string"
                       },
@@ -8264,8 +8527,12 @@
                       },
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ],
+                    "default": null,
                     "title": "Tags"
                   }
                 },
@@ -8317,8 +8584,8 @@
                       {
                         "enum": [
                           "public",
-                          "unlist",
-                          "private"
+                          "private",
+                          "unlist"
                         ],
                         "type": "string"
                       },
@@ -8339,8 +8606,12 @@
                       },
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ],
+                    "default": null,
                     "title": "Tags"
                   }
                 },
@@ -8392,8 +8663,8 @@
                       {
                         "enum": [
                           "public",
-                          "unlist",
-                          "private"
+                          "private",
+                          "unlist"
                         ],
                         "type": "string"
                       },
@@ -8414,8 +8685,12 @@
                       },
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ],
+                    "default": null,
                     "title": "Tags"
                   }
                 },
@@ -8467,8 +8742,8 @@
                       {
                         "enum": [
                           "public",
-                          "unlist",
-                          "private"
+                          "private",
+                          "unlist"
                         ],
                         "type": "string"
                       },
@@ -8489,8 +8764,12 @@
                       },
                       {
                         "type": "string"
+                      },
+                      {
+                        "type": "null"
                       }
                     ],
+                    "default": null,
                     "title": "Tags"
                   }
                 },
@@ -8506,6 +8785,43 @@
           },
           "401": {
             "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
             "headers": {},
             "content": {
               "application/json": {
@@ -8610,6 +8926,43 @@
           },
           "401": {
             "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
             "headers": {},
             "content": {
               "application/json": {
@@ -8996,6 +9349,83 @@
           }
         },
         "title": "AuditLogV1Target",
+        "type": "object"
+      },
+      "CreateEphemeralTokenRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "scopes": {
+            "description": "Requested ephemeral inference/session scopes. Must be a non-empty subset of both the parent API key's scopes and allowed ephemeral scopes (`tts:write`, `stt:write`, `voice_design:write`, `realtime:write`, `agents:session`).",
+            "items": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 16,
+            "minItems": 1,
+            "title": "Scopes",
+            "type": "array"
+          },
+          "single_use": {
+            "default": true,
+            "description": "Whether the token is consumed atomically on its first connection. Phase 1 requires `true`.",
+            "title": "Single Use",
+            "type": "boolean"
+          },
+          "ttl_seconds": {
+            "default": 900,
+            "description": "Time-to-live before the token must be redeemed, in seconds (30-900, default 900).",
+            "maximum": 900,
+            "minimum": 30,
+            "title": "Ttl Seconds",
+            "type": "integer"
+          },
+          "max_session_duration_seconds": {
+            "default": 3600,
+            "description": "Maximum duration of a WebSocket session established with this token, in seconds (60-14400, default 3600).",
+            "maximum": 14400,
+            "minimum": 60,
+            "title": "Max Session Duration Seconds",
+            "type": "integer"
+          },
+          "allowed_origins": {
+            "anyOf": [
+              {
+                "items": {
+                  "maxLength": 256,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional list of allowed browser `Origin` values (e.g. `https://app.example.com`). When set, redemption requires a matching `Origin`.",
+            "title": "Allowed Origins"
+          },
+          "end_user_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional customer-supplied end-user identifier for audit and attribution.",
+            "title": "End User Id"
+          }
+        },
+        "required": [
+          "scopes"
+        ],
+        "title": "CreateEphemeralTokenRequest",
         "type": "object"
       },
       "ASRSegment": {
@@ -9610,7 +10040,7 @@
         "type": "object"
       },
       "TTSRequest": {
-        "description": "Request body for text-to-speech synthesis. Supports single-speaker synthesis on all compatible TTS models. Multi-speaker dialogue synthesis is available with the S2 family (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`) and `drama-3`, not `s1`.\n\n## Single Speaker\nProvide either `reference_id` (string) pointing to a voice model, or `references` (array of ReferenceAudio) for zero-shot cloning.\n\n## Multiple Speakers (Dialogue \u2014 S2 family and `drama-3`)\nFor multi-speaker synthesis, provide:\n- `reference_id`: array of voice model IDs, e.g., [\"speaker-0-id\", \"speaker-1-id\"]\n- `text`: use speaker tags `<|speaker:0|>`, `<|speaker:1|>`, etc. to indicate speaker changes, e.g., \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\"\n\nAlternatively, for zero-shot multi-speaker:\n- `references`: 2D array where each inner array contains references for one speaker\n- `reference_id`: array of identifiers (can be arbitrary strings for zero-shot)\n\n## Example (Multi-Speaker with Model IDs)\n```json\n{\n  \"text\": \"<|speaker:0|>Good morning!<|speaker:1|>Good morning! How are you?<|speaker:0|>I'm great, thanks!\",\n  \"reference_id\": [\"model-id-alice\", \"model-id-bob\"]\n}\n```",
+        "description": "Request body for text-to-speech synthesis. Supports single-speaker synthesis on all compatible TTS models. Multi-speaker dialogue synthesis is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.\n\n## Single Speaker\nProvide either `reference_id` (string) pointing to a voice model, or `references` (array of ReferenceAudio) for zero-shot cloning.\n\n## Multiple Speakers (Dialogue \u2014 `s3-pro`, `s3-pro-free`, S2 family and `drama-3`)\nFor multi-speaker synthesis, provide:\n- `reference_id`: array of voice model IDs, e.g., [\"speaker-0-id\", \"speaker-1-id\"]\n- `text`: use speaker tags `<|speaker:0|>`, `<|speaker:1|>`, etc. to indicate speaker changes, e.g., \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\"\n\nAlternatively, for zero-shot multi-speaker:\n- `references`: 2D array where each inner array contains references for one speaker\n- `reference_id`: array of identifiers (can be arbitrary strings for zero-shot)\n\n## Example (Multi-Speaker with Model IDs)\n```json\n{\n  \"text\": \"<|speaker:0|>Good morning!<|speaker:1|>Good morning! How are you?<|speaker:0|>I'm great, thanks!\",\n  \"reference_id\": [\"model-id-alice\", \"model-id-bob\"]\n}\n```",
         "properties": {
           "text": {
             "description": "Text to convert to speech.",
@@ -9656,7 +10086,7 @@
                 "type": "null"
               }
             ],
-            "description": "Inline voice references for zero-shot cloning. Requires MessagePack (not JSON). For single speaker, provide an array of ReferenceAudio objects. For multiple speakers, provide an array of arrays where each inner array contains references for one speaker. **Multi-speaker is available with the S2 family (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`) and `drama-3`, not `s1`.** The speaker index corresponds to the index in reference_id array. Example for multi-speaker: [[{audio, text}], [{audio, text}, {audio, text}]] for 2 speakers where speaker 1 has 2 reference samples.",
+            "description": "Inline voice references for zero-shot cloning. Requires MessagePack (not JSON). For single speaker, provide an array of ReferenceAudio objects. For multiple speakers, provide an array of arrays where each inner array contains references for one speaker. **Multi-speaker is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.** The speaker index corresponds to the index in reference_id array. Example for multi-speaker: [[{audio, text}], [{audio, text}, {audio, text}]] for 2 speakers where speaker 1 has 2 reference samples.",
             "title": "References"
           },
           "reference_id": {
@@ -9677,7 +10107,7 @@
               }
             ],
             "default": null,
-            "description": "Voice model ID(s) from Fish Audio library or your custom models. For single-speaker synthesis, provide a string. For multi-speaker synthesis (dialogue), provide an array of model IDs. **Multi-speaker is available with the S2 family (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`) and `drama-3`, not `s1`.** When using multiple speakers, use speaker tags in your text like `<|speaker:0|>` and `<|speaker:1|>` to indicate speaker changes. Example: `<|speaker:0|>Hello!<|speaker:1|>Hi there!<|speaker:0|>How are you?` with `reference_id: [\"speaker-a-id\", \"speaker-b-id\"]`.",
+            "description": "Voice model ID(s) from Fish Audio library or your custom models. For single-speaker synthesis, provide a string. For multi-speaker synthesis (dialogue), provide an array of model IDs. **Multi-speaker is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.** When using multiple speakers, use speaker tags in your text like `<|speaker:0|>` and `<|speaker:1|>` to indicate speaker changes. Example: `<|speaker:0|>Hello!<|speaker:1|>Hi there!<|speaker:0|>How are you?` with `reference_id: [\"speaker-a-id\", \"speaker-b-id\"]`.",
             "title": "Reference Id"
           },
           "prosody": {
@@ -10042,7 +10472,7 @@
                 "type": "null"
               }
             ],
-            "description": "Inline voice references for zero-shot cloning. Requires MessagePack (not JSON). For single speaker, provide an array of ReferenceAudio objects. For multiple speakers, provide an array of arrays where each inner array contains references for one speaker. **Multi-speaker is available with the S2 family (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`) and `drama-3`, not `s1`.** The speaker index corresponds to the index in reference_id array. Example for multi-speaker: [[{audio, text}], [{audio, text}, {audio, text}]] for 2 speakers where speaker 1 has 2 reference samples.",
+            "description": "Inline voice references for zero-shot cloning. Requires MessagePack (not JSON). For single speaker, provide an array of ReferenceAudio objects. For multiple speakers, provide an array of arrays where each inner array contains references for one speaker. **Multi-speaker is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.** The speaker index corresponds to the index in reference_id array. Example for multi-speaker: [[{audio, text}], [{audio, text}, {audio, text}]] for 2 speakers where speaker 1 has 2 reference samples.",
             "title": "References"
           },
           "reference_id": {
@@ -10063,7 +10493,7 @@
               }
             ],
             "default": null,
-            "description": "Voice model ID(s) from Fish Audio library or your custom models. For single-speaker synthesis, provide a string. For multi-speaker synthesis (dialogue), provide an array of model IDs. **Multi-speaker is available with the S2 family (`s2-pro`, `s2.1-pro`, `s2.1-pro-free`) and `drama-3`, not `s1`.** When using multiple speakers, use speaker tags in your text like `<|speaker:0|>` and `<|speaker:1|>` to indicate speaker changes. Example: `<|speaker:0|>Hello!<|speaker:1|>Hi there!<|speaker:0|>How are you?` with `reference_id: [\"speaker-a-id\", \"speaker-b-id\"]`.",
+            "description": "Voice model ID(s) from Fish Audio library or your custom models. For single-speaker synthesis, provide a string. For multi-speaker synthesis (dialogue), provide an array of model IDs. **Multi-speaker is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.** When using multiple speakers, use speaker tags in your text like `<|speaker:0|>` and `<|speaker:1|>` to indicate speaker changes. Example: `<|speaker:0|>Hello!<|speaker:1|>Hi there!<|speaker:0|>How are you?` with `reference_id: [\"speaker-a-id\", \"speaker-b-id\"]`.",
             "title": "Reference Id"
           },
           "prosody": {
@@ -10881,7 +11311,7 @@
         "type": "object"
       },
       "TTSLiveErrorEvent": {
-        "description": "Request-level failure raised before or instead of synthesis \u2014 an invalid `start` request, a missing voice reference, or a concurrency refusal. The socket closes afterwards.",
+        "description": "Request-level failure that ends the session. After a `start` request that fails validation, a missing or unusable voice reference, or another error in what you sent, the session ends but the socket stays open; send another `start`. A concurrency refusal closes the socket, and a server-side failure can close it too.",
         "examples": [
           {
             "error": "Concurrency limit exceeded",
@@ -11612,7 +12042,7 @@
   },
   "x-source": {
     "url": "https://docs.fish.audio/api-reference/openapi.json",
-    "sha256": "f73046d552766efccef1f64548ad5728a7a5d665e7ceb82c69da3309f90ee603",
-    "fetch_date": "2026-12-01"
+    "sha256": "2775690a4be3bb4ada5d380a86ca5085b1863481fab72aab7d7a5964e801905f",
+    "fetch_date": "2026-12-13"
   }
 }
