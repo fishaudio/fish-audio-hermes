@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- **Fixed:** Voices now names the live voice Hermes 1.0 uses for conversations (GPT-Live, Grok, Gemini or ElevenLabs) or shows Automatic, instead of always showing Chained, and explains how to use Fish Audio there.
+## 1.18.1 — 2026-12-14
+
+- **Fixed:** the Voices page showed every conversation mode except GPT-Live as Chained. It now names the live voice Hermes 1.0 uses (GPT-Live, Grok, Gemini or ElevenLabs) or shows Automatic, and explains how to use Fish Audio in conversations.
 
 ## 1.18.0 — 2026-12-13
 
