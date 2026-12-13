@@ -276,7 +276,10 @@ async function paletteRow(s, theme) {
   if (H === 'upstream') {
     // Choose it from the keyboard: the palette list can cover its last row, where a click lands on the list itself.
     await s.page.keyboard.type(' · Setup'); await c.sleep(700)
-    await s.page.locator('[cmdk-item][aria-selected=true]').filter({ hasText: 'Fish Audio · Setup' }).first().waitFor({ timeout: 10000 })
+    // Another matching row can hold the highlight, so move down to this one as a keyboard user does.
+    const chosen = s.page.locator('[cmdk-item][aria-selected=true]').filter({ hasText: 'Fish Audio · Setup' })
+    for (let i = 0; i < 12 && !await chosen.count(); i++) { await s.page.keyboard.press('ArrowDown'); await c.sleep(200) }
+    if (!await chosen.count()) throw Error('Fish Audio · Setup cannot be reached with the arrow keys')
     await s.page.keyboard.press('Enter')
     const pane = s.page.locator('[data-fish-voices]:visible').first()
     await pane.getByRole('button', { name: 'Enter API key', exact: true }).waitFor({ timeout: 10000 })
