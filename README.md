@@ -215,8 +215,9 @@ The v1 screenshots use example voices and a simulated account.
 3. If you also want Fish to transcribe microphone input, open **Voice settings** and confirm **Use Fish for dictation**.
    This leaves disabled dictation off. Operator-managed settings stay locked.
 4. For voice conversations, check **Hermes voice settings**. **Chained** uses the speech and transcription
-   providers. GPT-Live uses its own voice. A Fish preview tests only the sample. To check ordinary playback,
-   try reading a short Hermes reply aloud, which can incur a charge.
+   providers. GPT-Live, Grok, Gemini and ElevenLabs use their own voices, and **Auto** (the default on new
+   Hermes 1.0 profiles) uses GPT-Live, Grok or Gemini when one is set up. A Fish preview tests only the
+   sample. To check ordinary playback, try reading a short Hermes reply aloud, which can incur a charge.
 
 ![Voice settings with separate speech and dictation controls, model, speed and voice names](docs/media/desktop-v1-settings.png)
 

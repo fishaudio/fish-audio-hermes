@@ -33,7 +33,7 @@ export const ja = {
   confirm: '確定',
   providerChanged: '設定が変更されました。現在のプロバイダーを確認して再試行してください。',
   liveVoiceHint: (name: string) => `${name} は独自の音声を使用します。会話にこれらのサービスを使うには、Hermes の音声設定で連携モードを選択してください。`,
-  autoVoiceHint: '自動では、設定済みの GPT-Live、Grok、Gemini がそれぞれ独自の音声で会話します。会話にこれらのサービスを使うには、Hermes の音声設定で連携モードを選択してください。',
+  autoVoiceHint: '自動では、GPT-Live、Grok、Gemini のいずれかが設定されている場合、そのうちの 1 つが独自の音声で会話します。会話にこれらのサービスを使うには、Hermes の音声設定で連携モードを選択してください。',
   switchAgent: '音声を管理するには、チャットとサイドバーで同じエージェントとマシンを選択してください。',
   savedForFish: 'Fish 用に保存済み',
   savedVoice: (title: string) => `「${title}」を Fish Audio 用に保存しました。`,

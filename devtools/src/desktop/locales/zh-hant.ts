@@ -33,7 +33,7 @@ export const zhHant = {
   confirm: '確認',
   providerChanged: '設定已變更，請檢查目前的服務供應商並重試。',
   liveVoiceHint: (name: string) => `${name} 使用自己的聲音。若要在對話中使用這些服務，請在 Hermes 語音設定中選擇串接模式。`,
-  autoVoiceHint: '自動模式會使用已設定的 GPT-Live、Grok 或 Gemini，並使用它們自己的聲音。若要在對話中使用這些服務，請在 Hermes 語音設定中選擇串接模式。',
+  autoVoiceHint: '如果設定了 GPT-Live、Grok 或 Gemini，自動模式會使用其中一個，並使用它自己的聲音。若要在對話中使用這些服務，請在 Hermes 語音設定中選擇串接模式。',
   switchAgent: '若要管理聲音，請在聊天與側邊欄中選擇相同的代理程式與裝置。',
   savedForFish: '已為 Fish 儲存',
   savedVoice: (title: string) => `已為 Fish Audio 儲存 ${title}。`,
