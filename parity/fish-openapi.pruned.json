@@ -8998,6 +8998,43 @@
               }
             }
           },
+          "429": {
+            "description": "The user has sent too many requests in a given amount of time (\"rate limiting\")",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -12042,7 +12079,7 @@
   },
   "x-source": {
     "url": "https://docs.fish.audio/api-reference/openapi.json",
-    "sha256": "2775690a4be3bb4ada5d380a86ca5085b1863481fab72aab7d7a5964e801905f",
-    "fetch_date": "2026-12-13"
+    "sha256": "522e8ca9a4129a1965919c88ff403372f6d20fb712828ce7d32d5c2a94f42577",
+    "fetch_date": "2026-12-15"
   }
 }

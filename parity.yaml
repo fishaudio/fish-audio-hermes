@@ -5577,6 +5577,10 @@ entries:
         type: integer
         enum: null
         required: true
+      '429':
+        type: integer
+        enum: null
+        required: true
       '503':
         type: integer
         enum: null
@@ -5599,6 +5603,10 @@ entries:
         enum: null
         required: true
       '403':
+        type: string
+        enum: null
+        required: true
+      '429':
         type: string
         enum: null
         required: true
@@ -5628,6 +5636,12 @@ entries:
         enum: null
         required: false
       '403':
+        type:
+        - 'null'
+        - string
+        enum: null
+        required: false
+      '429':
         type:
         - 'null'
         - string
