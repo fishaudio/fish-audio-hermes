@@ -7,6 +7,8 @@ import os from 'node:os'
 import path from 'node:path'
 import * as c from './cdp.mjs'
 
+const STOP_DICTATION = ':is([aria-label="Stop dictation"], [aria-label="Turn off dictation"])'
+
 const PROMPTS = [
   'In one short sentence, what is the capital of France?',
   'In one short sentence, name a colour of the sky.',
@@ -404,13 +406,14 @@ p.write_text(yaml.safe_dump(c))`, cfg], { env: Object.fromEntries(Object.entries
     for (let i = 0; i < 60 && !rec.frames.slice(f0).some(f => f.json?.type === 'partial'); i++) await c.sleep(100)
     await c.sleep(300); const pill = await c.shot(s, shotPath('B-DICT-1', theme, 'caption'))
     await said
-    const stopped = await s.page.locator('[aria-label="Stop dictation"]').first().click({ timeout: 5000 }).then(() => true, () => false)
+    // Hermes 1.0.4 made dictation an on/off switch ("Turn off dictation" while on); earlier hosts show "Stop dictation".
+    const stopped = await s.page.locator(STOP_DICTATION).first().click({ timeout: 5000 }).then(() => true, () => false)
     let fin = null
     for (let i = 0; i < 80 && !fin; i++) { fin = rec.frames.slice(f0).find(f => f.kind === 'transcribe' && f.json?.type === 'final'); if (!fin) await c.sleep(200) }
-    // Back to idle: the dictation control offers "Voice dictation" again and no "Stop dictation" remains.
+    // Back to idle: the dictation control offers "Voice dictation" or "Dictate" again and no stop control remains.
     let idle = false
     for (let i = 0; i < 50 && !idle; i++) {
-      idle = !(await s.page.locator('[aria-label="Stop dictation"]').count()) && (await s.page.locator(':is([aria-label="Voice dictation"], [aria-label="Dictate"])').count()) > 0
+      idle = !(await s.page.locator(STOP_DICTATION).count()) && (await s.page.locator(':is([aria-label="Voice dictation"], [aria-label="Dictate"])').count()) > 0
       if (!idle) await c.sleep(200)
     }
     await c.sleep(1200)
