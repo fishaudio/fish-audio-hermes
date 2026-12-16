@@ -596,6 +596,7 @@ def test_interrupt_during_forced_replace_passes_through(scripting, tmp_path, mon
     assert target.read_bytes() == b"old" and not [p for p in tmp_path.iterdir() if "fish-tmp" in p.name]
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes; Windows has no umask or mode bits")
 def test_output_mode_follows_the_umask(scripting, tmp_path, capsys):
     previous = os.umask(0o077)
     try:

@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -281,6 +282,7 @@ def test_defaulted_paid_402_carries_hint_and_trace(tmp_path):
         assert exc.value.trace_id == "fish-trace"
 
 
+@pytest.mark.skipif(os.name == "nt", reason="POSIX file modes; Windows has no umask or mode bits")
 def test_atomic_audio_permissions(tmp_path):
     import stat
     path = tmp_path / "audio.ogg"

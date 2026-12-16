@@ -257,7 +257,7 @@ PHRASE = SPEECH * 50 + SILENCE * 35
     (PHRASE + SPEECH * 6, "p1 p2"),  # a short last word while the phrase before it is transcribed
     (PHRASE + PHRASE + SPEECH * 20, "p1 p2"),  # a phrase ends while Fish is busy; the tail joins it
     (PHRASE + PHRASE + SILENCE * 40 + PHRASE, "p1 p2"),  # a pause is never committed on its own
-])
+], ids=["short-last-word", "phrase-while-busy", "pause"])  # PCM ids overflow Windows' environment limit
 def test_commits_wait_for_the_phrase_in_progress(live, pcm, transcript):
     server, session = live(slow=.3)  # Fish takes 300 ms per phrase; everything arrives at once
     session.push_audio(pcm)

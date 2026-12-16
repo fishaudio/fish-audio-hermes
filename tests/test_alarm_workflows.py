@@ -5,9 +5,12 @@ import sys
 from pathlib import Path
 import subprocess
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+# The workflow steps under test are bash scripts that run on the Linux CI runners.
+pytestmark = pytest.mark.skipif(os.name == "nt", reason="workflow shell steps run on Linux runners")
 
 
 def workflow(name):
