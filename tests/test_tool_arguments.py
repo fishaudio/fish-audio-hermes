@@ -122,6 +122,7 @@ def test_output_path_refused_before_any_fish_call(tmp_path, monkeypatch, context
 def test_output_path_expands_and_resolves(tmp_path, monkeypatch, kind):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Windows expands ~ from USERPROFILE
     result = speak(output_path="out.mp3" if kind == "relative" else "~/out.mp3")
     assert result["success"] and result["out_path"] == str(tmp_path / "out.mp3")
 
