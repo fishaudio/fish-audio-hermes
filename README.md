@@ -463,7 +463,7 @@ the wallet that users can't see.
 
 Hermes Agent 0.21.5 or newer, Python 3.11+, macOS and Linux. Streaming voice and live dictation need 0.21.6 or newer. CI tests the
 plugin against Hermes 0.21.5 (the floor), 0.21.6 (the catalog floor), the latest Hermes release, Hermes `main` and the
-Electric Sheep fork. Windows is untested. CI also runs Python 3.14.
+Electric Sheep fork. CI also runs Python 3.14, and the unit tests on Windows; the native Windows Hermes app has not been tested yet, so Hermes Market still lists the plugin for macOS and Linux only.
 
 ### Performance
 

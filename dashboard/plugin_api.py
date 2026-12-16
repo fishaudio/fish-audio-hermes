@@ -30,7 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 PLUGIN_NAME = "fish-audio"
-VERSION = "1.18.1"
+VERSION = "1.18.2"
 
 _HOST_SCOPES = False
 
