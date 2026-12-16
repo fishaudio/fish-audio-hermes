@@ -4,6 +4,7 @@ from types import ModuleType
 
 import pytest
 
+from fish_audio import media
 from fish_audio.media import InputFileError, validate_input_file
 
 MAGIC = {"mp3": b"ID3synthetic", "wav": b"RIFF\x00\x00\x00\x00WAVEsynthetic",
@@ -115,3 +116,17 @@ def test_core_safety_is_first_even_before_open(tmp_path, monkeypatch):
     with pytest.raises(InputFileError, match="Core file safety"):
         validate_input_file(path, max_bytes=100, kinds={"mp3"})
     assert calls == [str(path)]
+
+
+# Audio holds every byte value, including the newline bytes that a Windows text-mode descriptor rewrites.
+AUDIO_BYTES = b"OggS" + bytes(range(256)) * 4 + b"\r\n\n\r\x1a"
+
+
+def test_audio_bytes_round_trip_unchanged(tmp_path):
+    from fish_audio import output
+    written = tmp_path / "a.ogg"
+    media.atomic_write(written, [AUDIO_BYTES])
+    assert written.read_bytes() == AUDIO_BYTES
+    assert validate_input_file(written, max_bytes=len(AUDIO_BYTES), kinds={"ogg"})[2] == AUDIO_BYTES
+    copied, _ = output._new_file_at(tmp_path / "b.ogg", written)
+    assert Path(copied).read_bytes() == AUDIO_BYTES
