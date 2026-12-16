@@ -6,6 +6,9 @@ import shutil
 
 from .tool_support import require, ToolInputError
 
+# Windows opens descriptors in text mode unless told otherwise, which would rewrite newline bytes.
+_BINARY = getattr(os, "O_BINARY", 0)
+
 EXISTS = "Output exists; use --force to replace a file."
 
 
@@ -69,7 +72,7 @@ def _new_file(base, src):
     for attempt in range(100):
         path = base.with_name(f"{base.name}{attempt}")
         try:
-            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+            descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o666)
         except FileExistsError:
             continue
         try:
@@ -111,7 +114,7 @@ def _place_new(temp_path, dest, identity, *, exists_message=EXISTS):
 
 
 def _new_file_at(path, src):
-    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | _BINARY, 0o666)
     identity = None
     try:
         with os.fdopen(descriptor, "wb") as out, src.open("rb") as data:

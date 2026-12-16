@@ -4,6 +4,9 @@ import stat
 import tempfile
 from pathlib import Path
 
+# Windows opens descriptors in text mode unless told otherwise, which would rewrite newline bytes.
+_BINARY = getattr(os, "O_BINARY", 0)
+
 AUDIO_CAP = 64 * 1024 * 1024
 
 
@@ -30,7 +33,8 @@ def atomic_write(path, chunks, cap=AUDIO_CAP):
             if not total:
                 raise ValueError("Fish Audio returned empty audio.")
             handle.flush()
-            os.fchmod(handle.fileno(), 0o644)
+            if hasattr(os, "fchmod"):  # Windows has no fchmod before Python 3.13
+                os.fchmod(handle.fileno(), 0o644)
             os.fsync(handle.fileno())
         os.replace(temporary, path)
         temporary = None
@@ -125,7 +129,7 @@ def validate_input_file(path, *, max_bytes, kinds, sniff=_audio_kind):
             raise InputFileError(f"Secret and credential files cannot be used as {label.lower()} input.")
         if not 0 < info.st_size <= max_bytes:
             raise InputFileError(f"{label} input is empty or exceeds the size limit.")
-        fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+        fd = os.open(resolved, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | _BINARY)
         with os.fdopen(fd, "rb") as handle:
             opened = os.fstat(handle.fileno())
             if (opened.st_dev, opened.st_ino, opened.st_size) != (info.st_dev, info.st_ino, info.st_size):
