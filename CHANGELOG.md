@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 1.18.2 — 2026-12-17
+
+- **Windows:** audio files are now read and written in binary mode, so Windows can no longer change their bytes, and the plugin no longer relies on a file-permission call that Windows Python before 3.13 lacks. The unit tests now run on Windows in CI. The native Windows Hermes app is not tested yet, so Hermes Market still lists the plugin for macOS and Linux only (#208).
+
 ## 1.18.1 — 2026-12-14
 
 - **Fixed:** the Voices page showed every conversation mode except GPT-Live as Chained. It now names the live voice Hermes 1.0 uses (GPT-Live, Grok, Gemini or ElevenLabs) or shows Automatic, and explains how to use Fish Audio in conversations.
