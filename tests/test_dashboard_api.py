@@ -129,6 +129,9 @@ def test_available_reports_version_and_key_state(env, monkeypatch):
     setup = {"tts": "fish-audio", "fish_tts": True, "tts_explicit": True, "tts_managed": False,
              "stt": "auto", "fish_stt": False, "stt_managed": False, "mode": "chained",
              "voice": None, "voice_managed": False, "model": "s2.1-pro", "speed": 1.0}
+    # Unset voice_chat_mode is "auto" on Hermes 1.0+ and "chained" before it; pin the pre-1.0 path so this
+    # test means the same with or without Hermes installed (the 1.0 path is covered by the test below).
+    monkeypatch.setitem(sys.modules, "speech.voice.live_engines", None)
     with respx.mock as mock:
         assert env.get("/available") == {"ok": True, "plugin": "fish-audio", "version": env.api.VERSION,
                                         "key": True, "account": True, "activation": True, "free_model": "active", "setup": setup}
@@ -193,7 +196,7 @@ def test_available_reports_managed_and_legacy_settings_without_secrets(env, mana
 
 
 @pytest.mark.parametrize("raw, old, new", [
-    ("gpt_live", "gpt-live", "gpt-live"), ("chained", "chained", "chained"), ("auto", "chained", "auto"),
+    ("gpt_live", "gpt-live", "gpt-live"), ("chained", "chained", "chained"), ("auto", "chained", "auto"), (None, "chained", "auto"),
     ("grok", "chained", "grok-live"), ("elevenlabs-live", "chained", "elevenlabs-live"), ("sk-secret", "chained", "chained")])
 def test_available_reports_the_conversation_mode_hermes_uses(env, monkeypatch, raw, old, new):
     cfg = env.active().config
@@ -203,7 +206,8 @@ def test_available_reports_the_conversation_mode_hermes_uses(env, monkeypatch, r
     assert env.get("/available")["setup"]["mode"] == old
     names = {"gpt_live": "gpt-live", "grok": "grok-live", "auto": "auto", "elevenlabs-live": "elevenlabs-live"}
     engines = ModuleType("speech.voice.live_engines")
-    engines.voice_chat_mode = lambda voice: names.get(voice["voice_chat_mode"], "chained")
+    # Hermes 1.0: unset means "auto", an unknown word "chained".
+    engines.voice_chat_mode = lambda voice: "auto" if voice["voice_chat_mode"] is None else names.get(voice["voice_chat_mode"], "chained")
     for name in ("speech", "speech.voice"):
         monkeypatch.setitem(sys.modules, name, ModuleType(name))
     monkeypatch.setitem(sys.modules, "speech.voice.live_engines", engines)
