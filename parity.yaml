@@ -1361,8 +1361,7 @@ entries:
   surface: fish_transcribe / pro ASR
   status: verified
   tests:
-  - tests/test_transcribe_tool.py::test_asr_fields_exact_model_timeout_and_raw_markers[transcribe-1-pro-synthetic.ogg-transcribe-1-pro]
-  live: 2026-10-11 probe; probe4-plugin-transcribe-tool.json
+  - tests/test_transcribe_tool.py::test_srt_prefers_turns_and_preserves_text
   spec:
     type:
     - 'null'
@@ -4801,7 +4800,7 @@ entries:
   surface: 'Not echoed: detail of a refused voice creation'
   status: excluded
   tests: []
-  reason: The plugin never forwards Fish's response text; it shows its own safe message with the error code.
+  reason: The plugin never forwards Fish's error text; it shows its own safe message, plus an error code when Fish sends one.
   spec:
     type: array
     enum: null
@@ -4818,7 +4817,7 @@ entries:
   surface: 'Not echoed: detail of a refused voice creation'
   status: excluded
   tests: []
-  reason: The plugin never forwards Fish's response text; it shows its own safe message with the error code.
+  reason: The plugin never forwards Fish's error text; it shows its own safe message, plus an error code when Fish sends one.
   spec:
     type: string
     enum: null
@@ -9742,7 +9741,7 @@ entries:
   surface: 'Not echoed: Fish''s text on a refused connection'
   status: excluded
   tests: []
-  reason: The plugin never forwards Fish's response text; the connection status decides the error kind.
+  reason: The plugin never forwards Fish's response text; the HTTP status of the refused connection decides the error kind.
   spec:
     type: string
     enum: null
@@ -9801,11 +9800,10 @@ entries:
   method: get
   location: response
   field: status
-  surface: 'Live dictation: a refused connection becomes a safe error kind'
-  status: verified
-  tests:
-  - tests/test_live_realtime.py::test_upgrade_refusal[401-auth]
-  - tests/test_live_realtime.py::test_upgrade_refusal[429-unavailable]
+  surface: 'Not read: status in the body of a refused connection'
+  status: excluded
+  tests: []
+  reason: The plugin does not parse the body; the HTTP status of the refused connection decides the error kind.
   spec:
     type: integer
     enum: null
@@ -10424,10 +10422,11 @@ doc_only:
   live: 2026-10-11 probe; probe2-report.json
   url: https://docs.fish.audio/api-reference/observability#bind-business-and-inference-traces
 - field: x-fish-error-code
-  surface: Fish support/error headers
-  status: excluded
-  reason: defensive; undocumented by Fish and absent from every observed error response (2026-10-11)
+  surface: 'FishAudioError code: the header wins over the body code'
+  status: verified
   url: https://docs.fish.audio/api-reference/errors#status-codes
+  tests:
+  - tests/test_errors.py::test_header_code_wins_and_bad_header_falls_to_body
 out_of_scope:
 - path: /v1/agent/*
   reason: later phase

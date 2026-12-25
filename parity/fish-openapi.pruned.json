@@ -2053,23 +2053,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Edit a Take",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'audio=@take.wav' \\\n  --form-string 'transcript=Next, load the wafer into chamber B and run the standard CVD recipe.' \\\n  --form 'prefix_frames=45' \\\n  --form 'suffix_frames=62' \\\n  --form 'format=mp3' \\\n  --output edited.mp3"
-          },
-          {
-            "lang": "bash",
-            "label": "Edit a Take (Seconds)",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'audio=@take.wav' \\\n  --form-string 'transcript=Next, load the wafer into chamber B and run the standard CVD recipe.' \\\n  --form 'prefix_seconds=2.1' \\\n  --form 'suffix_seconds=2.9' \\\n  --form 'format=mp3' \\\n  --output edited.mp3"
-          },
-          {
-            "lang": "bash",
-            "label": "Join Two Clips",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'prefix_audio=@first.wav' \\\n  --form 'suffix_audio=@second.wav' \\\n  --form-string 'transcript=Close the chamber door. Wait for the pressure to stabilize. Then start the recipe.' \\\n  --form 'format=mp3' \\\n  --output joined.mp3"
-          }
         ]
       }
     },
@@ -3031,23 +3014,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Transcribe With Speaker Turns",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/asr \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: transcribe-2-pro' \\\n  --form 'audio=@interview.mp3' \\\n  --form 'ignore_timestamps=false' \\\n  --form 'num_speakers=2'"
-          },
-          {
-            "lang": "bash",
-            "label": "Language Hint and Key Terms",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/asr \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: transcribe-2-pro' \\\n  --form 'audio=@earnings-call.mp3' \\\n  --form 'language=en' \\\n  --form-string 'keyterms=Anika Patel' \\\n  --form-string 'keyterms=Fish Audio'"
-          },
-          {
-            "lang": "python",
-            "label": "Speaker Turns (MessagePack)",
-            "source": "import httpx\nimport ormsgpack\n\nwith open(\"interview.mp3\", \"rb\") as f:\n    audio = f.read()\n\nresponse = httpx.post(\n    \"https://api.fish.audio/v1/asr\",\n    headers={\n        \"Authorization\": \"Bearer <token>\",\n        \"Content-Type\": \"application/msgpack\",\n        \"model\": \"transcribe-2-pro\",\n    },\n    content=ormsgpack.packb(\n        {\n            \"audio\": audio,\n            \"ignore_timestamps\": False,\n            \"num_speakers\": 2,\n            \"keyterms\": [\"Fish Audio\"],\n        }\n    ),\n    # Long recordings can take several minutes.\n    timeout=httpx.Timeout(900.0, connect=10.0),\n)\nresponse.raise_for_status()\nresult = response.json()\nfor turn in result.get(\"speaker_turns\", []):\n    print(f\"{turn['start']:7.2f}s {turn['speaker']}: {turn['text']}\")"
-          }
         ]
       }
     },
@@ -3332,13 +3298,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "python",
-            "label": "Realtime WebSocket",
-            "source": "import asyncio\nimport wave\n\nimport msgpack\nimport websockets\n\nCHUNK_MS = 40  # ms of audio per message; 20-40 ms suits live audio\n\n\nasync def send_audio(socket, wav, rate) -> None:\n    # Send the audio in real time, as a microphone would, then audio_done.\n    loop = asyncio.get_running_loop()\n    start, sent_ms = loop.time(), 0\n    while chunk := wav.readframes(rate * CHUNK_MS // 1000):\n        await socket.send(msgpack.packb({\"type\": \"audio\", \"data\": chunk}))\n        sent_ms += CHUNK_MS\n        await asyncio.sleep(max(0.0, start + sent_ms / 1000 - loop.time()))\n    await socket.send(msgpack.packb({\"type\": \"audio_done\"}))\n\n\nasync def main() -> None:\n    # A 16-bit PCM mono WAV file at 8000, 12000, 16000, 22050, 24000, 32000,\n    # 44100 or 48000 Hz: any other sample rate is refused.\n    wav = wave.open(\"speech.wav\", \"rb\")\n    rate = wav.getframerate()\n    async with websockets.connect(\n        \"wss://api.fish.audio/v1/asr/realtime\",\n        additional_headers={\n            \"Authorization\": \"Bearer <token>\",\n            \"model\": \"transcribe-stream-2\",\n        },\n    ) as socket:\n        await socket.send(\n            msgpack.packb(\n                {\n                    \"type\": \"config\",\n                    \"audio\": {\"format\": \"pcm_s16le\", \"sample_rate\": rate, \"channels\": 1},\n                    \"turn_detection\": {\"mode\": \"auto\"},\n                }\n            )\n        )\n        sender = None\n        try:\n            async for frame in socket:\n                message = msgpack.unpackb(frame)\n                if message[\"type\"] == \"session_started\":\n                    # Send audio once the session has started.\n                    sender = asyncio.create_task(send_audio(socket, wav, rate))\n                elif message[\"type\"] == \"committed\" and message.get(\"user_turn\", True):\n                    print(message[\"text\"])\n                elif message[\"type\"] == \"error\":\n                    print(f\"{message['error_type']}: {message['message']}\")\n                # Ignore message types you do not know.\n        finally:\n            if sender:\n                sender.cancel()\n\n\nasyncio.run(main())"
-          }
         ],
         "externalDocs": {
           "description": "The full WebSocket protocol",
@@ -6498,18 +6457,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Single Speaker",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"Hello! Welcome to Fish Audio.\",\n    \"reference_id\": \"model-id\",\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
-          },
-          {
-            "lang": "bash",
-            "label": "Multi Speaker (not available on s1)",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\",\n    \"reference_id\": [\"speaker-a-id\", \"speaker-b-id\"],\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
-          }
         ]
       }
     },
@@ -7502,13 +7449,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Stream With Timestamps",
-            "source": "curl --no-buffer --request POST \\\n  --url https://api.fish.audio/v1/tts/stream/with-timestamp \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"[happy] I can\u2019t believe it\u2019s been this long. It feels like forever since we last really talked. I\u2019ve missed hearing your voice, your stories, even the little things you used to say. How have you been? I\u2019ve thought about calling you so many times, but I never knew where to start. Seeing you again now makes me realize just how much I\u2019ve missed you. We have so much to catch up on, and I don\u2019t even know which part of my life to tell you about first.\",\n    \"format\": \"opus\",\n    \"normalize\": true,\n    \"temperature\": 0.9,\n    \"chunk_length\": 100,\n    \"top_p\": 0.9,\n    \"latency\": \"balanced\",\n    \"sample_rate\": 48000,\n    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\"\n  }'"
-          }
         ]
       }
     },
@@ -7724,13 +7664,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "python",
-            "label": "Live WebSocket With Timestamps",
-            "source": "import asyncio\n\nimport ormsgpack\nimport websockets\n\nTEXT = \"Hello there. This is a live synthesis, streamed word by word.\"\n\n\nasync def send_text(socket) -> None:\n    # `request` takes the same fields as POST /v1/tts. Leave `text` empty and\n    # stream the words in as they become available.\n    await socket.send(\n        ormsgpack.packb(\n            {\n                \"event\": \"start\",\n                \"request\": {\n                    \"text\": \"\",\n                    \"format\": \"opus\",\n                    \"latency\": \"balanced\",\n                    \"chunk_length\": 100,\n                    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\",\n                },\n            }\n        )\n    )\n    for word in TEXT.split(\" \"):\n        await socket.send(ormsgpack.packb({\"event\": \"text\", \"text\": word + \" \"}))\n    await socket.send(ormsgpack.packb({\"event\": \"stop\"}))\n\n\nasync def main() -> None:\n    async with websockets.connect(\n        \"wss://api.fish.audio/v1/tts/live/with-timestamp\",\n        additional_headers={\n            \"Authorization\": \"Bearer <token>\",\n            \"model\": \"s3-pro\",\n        },\n        max_size=None,\n    ) as socket:\n        # Send and receive concurrently. Sending everything before reading can\n        # stall on flow control once the audio outpaces your receive buffer.\n        sender = asyncio.create_task(send_text(socket))\n\n        audio = bytearray()\n        alignments: dict[int, dict] = {}\n        offsets: dict[int, float] = {}\n\n        try:\n            async for frame in socket:\n                if isinstance(frame, str):\n                    continue\n                message = ormsgpack.unpackb(frame)\n                if message[\"event\"] == \"audio\":\n                    audio += message[\"audio\"]\n                    offsets[message[\"chunk_seq\"]] = message[\"chunk_audio_offset_sec\"]\n                    if message[\"alignment\"] is not None:\n                        # Cumulative snapshot: replace the chunk, never append.\n                        alignments[message[\"chunk_seq\"]] = message[\"alignment\"]\n                elif message[\"event\"] == \"finish\":\n                    if message[\"reason\"] == \"error\":\n                        raise RuntimeError(message.get(\"message\", \"synthesis failed\"))\n                    break\n                elif message[\"event\"] == \"error\":\n                    raise RuntimeError(message[\"error\"])\n        finally:\n            sender.cancel()\n\n        with open(\"output.opus\", \"wb\") as f:\n            f.write(audio)\n\n        # Segment times are chunk-relative; fold in the offset to get absolute.\n        for chunk_seq in sorted(alignments):\n            offset = offsets[chunk_seq]\n            for segment in alignments[chunk_seq][\"segments\"]:\n                start = offset + segment[\"start\"]\n                end = offset + segment[\"end\"]\n                print(f\"{start:6.2f}s -> {end:6.2f}s  {segment['text']}\")\n\n\nasyncio.run(main())"
-          }
         ],
         "x-fish-websocket": {
           "url": "wss://api.fish.audio/v1/tts/live/with-timestamp",
@@ -7975,13 +7908,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Voice Design",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/voice-design \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: voice-design-1' \\\n  --data '{\n    \"instruction\": \"Warm, confident studio narrator with a natural tone\",\n    \"reference_text\": \"Welcome to Fish Audio.\",\n    \"language\": \"en\",\n    \"n\": 2,\n    \"speed\": 1,\n    \"num_step\": 32,\n    \"guidance_scale\": 2,\n    \"instruct_guidance_scale\": 0,\n    \"seed\": 42\n  }'"
-          }
         ]
       }
     },
