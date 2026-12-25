@@ -132,3 +132,16 @@ def test_operator_error_settings_failure_and_public_discovery(monkeypatch):
         raise RuntimeError("config unavailable")
     monkeypatch.setattr(settings, "operator_account", broken)
     assert "https://fish.audio/app/api-keys" in str(response_error(401))
+
+
+@pytest.mark.parametrize("code,says", [
+    ("audio_too_long", "60-minute limit"), ("audio_too_short", "too short"), ("invalid_parameter", "transcription setting"),
+    ("invalid_audio", "could not decode"), (None, "could not decode"),
+])
+def test_transcription_refusal_names_the_real_reason(code, says):
+    body = json.dumps({"status": 400, "message": "x", "code": code}).encode()
+    error = response_error(400, {}, body, model="transcribe-2-pro")
+    assert error.kind == "invalid_request" and says in error.message
+    assert ("could not decode" in error.message) is (says == "could not decode")
+    speech = response_error(400, {}, body, model="s3-pro").message
+    assert speech.startswith("Fish Audio rejected the synthesis request.")
