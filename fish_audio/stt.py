@@ -5,6 +5,7 @@ import logging
 import os
 from pathlib import Path
 import re
+import unicodedata
 from urllib.parse import urlsplit
 
 from ._compat import HAS_STT_STREAM_SEAM, TranscriptionProvider
@@ -36,10 +37,40 @@ def _primary_language(language):
     return None
 
 
+# Fish refuses the whole request when one key term breaks these rules; live dictation has no such rules.
+_KEYTERM_REFUSED = re.compile(r"[,\\<>\[\]{}]|^(style|format|verbatim|tags|language hint|glossary):", re.IGNORECASE)
+_keyterms_warned = [0]
+
+
+def _keyterm_ok(term):
+    return (not _KEYTERM_REFUSED.search(term) and len(term.split()) <= 8 and
+            not any(unicodedata.category(c) in {"Cc", "Cf"} and c not in "\u200c\u200d" for c in term))
+
+
 def keyterm_fields(model):
-    """dictation_terms as transcribe-2-pro keyterms (a repeated multipart field); other models ignore keyterms."""
-    terms = dictation_terms(transport_settings()) if model == "transcribe-2-pro" else []
-    return {"keyterms": terms} if terms else {}
+    """dictation_terms as transcribe-2-pro keyterms (a repeated multipart field); other models ignore keyterms.
+    Terms Fish would refuse are left out. Only the number is logged, never the terms."""
+    listed = dictation_terms(transport_settings()) if model == "transcribe-2-pro" else []
+    terms = {}
+    for term in filter(_keyterm_ok, listed):
+        terms.setdefault(unicodedata.normalize("NFKC", term).casefold(), term)  # ABC and full-width ABC clash
+    skipped = len(listed) - len(terms)
+    warn, _keyterms_warned[0] = skipped and _keyterms_warned[0] != skipped, skipped
+    if warn:
+        logger.warning("Left %d dictation terms out of file transcription: Fish does not accept them as key terms.", skipped)
+    return {"keyterms": list(terms.values())} if terms else {}
+
+
+def transcribe_audio(audio, filename, mime, fields, **options):
+    """client.transcribe_audio, once more without key terms if Fish refuses a setting: a vocabulary list must never
+    cost the user the transcript (for example one over Fish's total token limit, which the plugin cannot count)."""
+    try:
+        return client.transcribe_audio(audio, filename, mime, fields, **options)
+    except FishAudioError as exc:
+        if exc.code != "invalid_parameter" or "keyterms" not in fields:
+            raise
+    logger.warning("Fish Audio refused a transcription setting; trying again without the dictation vocabulary.")
+    return client.transcribe_audio(audio, filename, mime, {k: v for k, v in fields.items() if k != "keyterms"}, **options)
 
 
 def _live_base():
@@ -142,9 +173,8 @@ class FishAudioTranscriptionProvider(TranscriptionProvider):
                 result.update(error_kind="invalid_request", error=str(FishAudioError(
                     "invalid_request", None, None, "Could not read the audio file. Check the path and try again.")))
                 return result
-            data = client.transcribe_audio(audio, path.name,
-                                           MIMES.get(path.suffix.lower(), "application/octet-stream"),
-                                           fields, key=key, base_url=base_url, model=chosen)
+            data = transcribe_audio(audio, path.name, MIMES.get(path.suffix.lower(), "application/octet-stream"),
+                                    fields, key=key, base_url=base_url, model=chosen)
             transcript = re.sub(r"<\|speaker:\d+\|>", " ", data["text"])
             result.update(success=True, transcript=" ".join(transcript.split()))
         except FishAudioError as exc:

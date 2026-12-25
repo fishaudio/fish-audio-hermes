@@ -365,7 +365,8 @@ Set `dictation_terms` to a comma-separated list of names, products and jargon (u
 characters) and the plugin sends it to the realtime endpoint as custom vocabulary when each session opens; blank,
 repeated, over-long and extra terms are skipped (lengths count characters as Unicode code points), so the list
 stays inside Fish's limits. The same list goes with `transcribe-2-pro` voice notes and `fish_transcribe` calls as
-Fish's `keyterms`. The compat endpoint and the older file models take no vocabulary.
+Fish's `keyterms`, without the terms Fish refuses there: any with a comma, `\ < > [ ] { }` or more than 8 words,
+or starting with a reserved word such as `tags:`. The compat endpoint and the older file models take no vocabulary.
 Remote self-hosted endpoints and plugin-host isolation keep file transcription; a loopback `base_url` receives
 live audio. On `transcribe-stream-2` the Hermes language hint is sent as Fish's `language_hints`; prompt hints are
 ignored on both endpoints.
