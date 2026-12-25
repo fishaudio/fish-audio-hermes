@@ -8,6 +8,7 @@
 ## 1.18.2 — 2026-12-17
 
 - **Windows:** audio files are now read and written in binary mode, so Windows can no longer change their bytes, and the plugin no longer relies on a file-permission call that Windows Python before 3.13 lacks. The unit tests now run on Windows in CI. The native Windows Hermes app is not tested yet, so Hermes Market still lists the plugin for macOS and Linux only (#208).
+- **Updating from 1.17.0 or older:** the first update can take longer, because Hermes rebuilds its Python environment once. Later plugin updates don't need this.
 
 ## 1.18.1 — 2026-12-14
 
