@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 import respx
 
@@ -177,6 +178,17 @@ def test_dictation_terms_sent_as_keyterms(monkeypatch, model, sent):
         content = route.calls.last.request.content
         assert (content.count(b'name="keyterms"') == 2) is sent
         assert (b'name="keyterms"\r\n\r\nZephyr' in content) is sent
+
+
+@pytest.mark.parametrize("second,ok", [(200, True), (400, False)])
+def test_refused_vocabulary_is_retried_once_without_it(monkeypatch, second, ok):
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"dictation_terms": "Zephyr"})
+    refusal = {"status": 400, "message": "x", "code": "invalid_parameter"}
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(BASE + "/v1/asr").mock(side_effect=[
+            httpx.Response(400, json=refusal), httpx.Response(second, json={"text": "hi", "segments": []} if ok else refusal)])
+        assert call()["success"] is ok
+        assert [b'name="keyterms"' in c.request.content for c in route.calls] == [True, False]
 
 
 def test_schema_lists_every_asr_model():

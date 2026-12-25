@@ -999,10 +999,13 @@ def test_live_stt_vocabulary(paid, request):
 @pytest.mark.row('A-STT-2PRO')
 def test_core_stt_transcribe_2_pro(paid, request):
     # The default model (no stt.fish-audio.model) and an explicit transcribe-2-pro both transcribe, with a vocabulary
-    # from the clip's own words that the plugin sends as keyterms; Fish refusing keyterms would fail the call.
+    # from the clip's own words that the plugin sends as keyterms. If Fish refuses keyterms the plugin transcribes
+    # again without them, so the row also checks that the one call was the one with keyterms.
     words = sorted({w.strip('.,?!') for w in ASR_TEXTS[CORPUS.stem].split()} - {''})[:20]
     saved = config(paid)
     results = {}
+    spy = ('import sys; sent = []; clients = [m for n, m in list(sys.modules.items()) if n.endswith(".client") and hasattr(m, "_tts_body") and hasattr(m, "transcribe_audio")]; '
+           '[setattr(m, "transcribe_audio", (lambda o: lambda *a, **k: sent.append(len(a[3].get("keyterms", []))) or o(*a, **k))(m.transcribe_audio)) for m in clients]; ')
     try:
         for label, model in (('default', None), ('explicit', 'transcribe-2-pro')):
             altered = copy.deepcopy(saved)
@@ -1012,8 +1015,9 @@ def test_core_stt_transcribe_2_pro(paid, request):
             if model:
                 stt_cfg['model'] = model
             set_config(paid, altered)
-            result = core(paid, f'import importlib, importlib.util, json; transcribe_audio = importlib.import_module("speech.transcription.transcriber" if importlib.util.find_spec("speech") else "tools.transcription_tools").transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps(transcribe_audio({str(CORPUS)!r})))')
+            result = core(paid, spy + f'import importlib, importlib.util, json; transcribe_audio = importlib.import_module("speech.transcription.transcriber" if importlib.util.find_spec("speech") else "tools.transcription_tools").transcribe_audio; print("ACCEPTANCE_RESULT=" + json.dumps({{**transcribe_audio({str(CORPUS)!r}), "keyterms_sent": sent}}))')
             assert result.get('success'), scrub(result)
+            assert result['keyterms_sent'] == [len(words)], 'the vocabulary was not accepted: ' + scrub(result)
             results[label] = result
     finally:
         set_config(paid, saved)
