@@ -74,6 +74,19 @@ def test_profile_speed_in_voice_reply_and_read_aloud_payload(monkeypatch, tmp_pa
         assert all(json.loads(call.request.content)["prosody"]["speed"] == 1.35 for call in route.calls)
 
 
+@pytest.mark.parametrize("credit,model,prosody", [(0, "s3-pro-free", {}), (5, "s3-pro", {"speed": 1.35, "volume": 2})])
+def test_empty_wallet_voice_reply_leaves_out_speed_and_volume(monkeypatch, tmp_path, credit, model, prosody):
+    """With no model set, an empty wallet selects the free model, which rejects a custom speed or volume."""
+    monkeypatch.setattr(tts, "fish_api_key", lambda: "test-key")
+    monkeypatch.setattr(settings, "cached_wallet", lambda *args: Wallet(Decimal(credit), Decimal(0), False))
+    monkeypatch.setattr(settings, "_config", lambda: {"tts": {"fish-audio": {"speed": 1.35, "volume": 2}}})
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(settings.DEFAULT_BASE_URL + "/v1/tts").respond(content=b"ID3synthetic")
+        tts.FishAudioTTSProvider().synthesize("Voice reply", str(tmp_path / "reply.mp3"))
+        request = route.calls.last.request
+        assert request.headers["model"] == model and json.loads(request.content)["prosody"] == prosody
+
+
 def test_audio_dir_uses_active_hermes_home(monkeypatch, tmp_path):
     module = ModuleType("hermes_constants")
     homes = iter((tmp_path / "a", tmp_path / "b"))

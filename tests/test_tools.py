@@ -170,6 +170,19 @@ def test_speak_explicit_model_overrides_nested(monkeypatch, model, allow, expect
             assert json.loads(request.content)["reference_id"] == speakers
 
 
+@pytest.mark.parametrize("model,knobs,told", [
+    ("s3-pro-free", {"speed": 1.2}, True), ("s3-pro-free", {"volume": 2}, True),
+    ("s3-pro-free", {}, False), ("s3-pro", {"speed": 1.2}, False),
+])
+def test_speak_says_when_free_model_ignores_speed(monkeypatch, model, knobs, told):
+    monkeypatch.setattr(settings, "_config", lambda: {"tts": {"fish-audio": {"model": model, **knobs}}})
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(BASE + "/v1/tts").respond(content=b"OggSsynthetic")
+        result = call(tools.fish_speak, text="hello")
+        assert result["success"] and ("was not applied" in result.get("notice", "")) is told
+        assert ("speed" in json.loads(route.calls.last.request.content)["prosody"]) is (model == "s3-pro")
+
+
 @pytest.mark.parametrize("configured,expected", [(0.1, 0.5), (3, 2), (1.2, 1.2), ("invalid", 1.0)])
 def test_speak_configured_speed_clamped(monkeypatch, configured, expected):
     monkeypatch.setattr(settings, "_config", lambda: {"tts": {"fish-audio": {"speed": configured}}})
