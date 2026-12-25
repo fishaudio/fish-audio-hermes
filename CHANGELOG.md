@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed:** when Fish refuses a recording because it is longer than 60 minutes or too short, or because of a transcription setting, the message now says so instead of "could not decode this audio".
+
 ## 1.18.2 — 2026-12-17
 
 - **Windows:** audio files are now read and written in binary mode, so Windows can no longer change their bytes, and the plugin no longer relies on a file-permission call that Windows Python before 3.13 lacks. The unit tests now run on Windows in CI. The native Windows Hermes app is not tested yet, so Hermes Market still lists the plugin for macOS and Linux only (#208).

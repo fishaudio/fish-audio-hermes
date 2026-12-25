@@ -29,6 +29,14 @@ class FishAudioError(Exception):
                 + (f" (Fish trace {self.trace_id})" if self.trace_id else ""))
 
 
+# Transcription refusals that are not about decoding the audio, by Fish's error code.
+ASR_REFUSALS = {
+    "audio_too_long": "This recording is longer than Fish Audio's 60-minute limit. Split it into shorter parts.",
+    "audio_too_short": "This recording is too short for Fish Audio to transcribe.",
+    "invalid_parameter": "Fish Audio rejected a transcription setting. Check the transcription options.",
+}
+
+
 def response_error(status, headers=None, body=b"", model=None, key="", *, defaulted=False):
     try:
         from . import settings  # Lazy: settings also uses response_error through account.
@@ -71,6 +79,8 @@ def response_error(status, headers=None, body=b"", model=None, key="", *, defaul
     kind, message = messages.get(status, ("availability", "Fish Audio is unavailable. Try again later."))
     code = next((v for v in (headers.get("x-fish-error-code"), data.get("code"))
                  if isinstance(v, str) and re.fullmatch(r"[a-z_]{1,64}", v)), None)
+    if status == 400 and model in ASR_MODEL_IDS and code in ASR_REFUSALS:
+        message = ASR_REFUSALS[code]
     by_kind = {k: m for k, m in messages.values()}
     by_kind["availability"] = "Fish Audio is unavailable. Try again later."
     by_kind["voice_not_found"] = ("The voice id was not found, or is private to another account. "
