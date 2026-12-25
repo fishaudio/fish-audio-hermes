@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **Fixed:** speech no longer fails on `s3-pro-free` when a reading speed or volume is set. Fish now rejects both on that model, so the plugin leaves them out and speaks at normal speed and volume; `fish_speak` says so in its result.
+- **Fixed:** `s3-pro-free` does not support a custom speed or volume, so the plugin now leaves both out of requests to it. A reading speed or volume you set can no longer make speech fail on that model: it speaks at normal speed and volume, and `fish_speak` says so in its result.
 
 ## 1.18.2 — 2026-12-17
 

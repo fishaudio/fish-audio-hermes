@@ -118,7 +118,7 @@ def _tts_body(params):
         if body.get("latency") == "low":
             body["latency"] = "balanced"
         if "prosody" in body:
-            # Fish answers 400 to a custom speed or volume on the free model; speak at its defaults instead.
+            # The free model does not support a custom speed or volume; leave them out so it speaks at its defaults.
             body["prosody"] = {k: v for k, v in body["prosody"].items() if k not in {"speed", "volume"}}
     body["text"] = adapt_tags(body["text"], family)
     return body

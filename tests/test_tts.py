@@ -76,7 +76,7 @@ def test_profile_speed_in_voice_reply_and_read_aloud_payload(monkeypatch, tmp_pa
 
 @pytest.mark.parametrize("credit,model,prosody", [(0, "s3-pro-free", {}), (5, "s3-pro", {"speed": 1.35, "volume": 2})])
 def test_empty_wallet_voice_reply_leaves_out_speed_and_volume(monkeypatch, tmp_path, credit, model, prosody):
-    """With no model set, an empty wallet selects the free model, which rejects a custom speed or volume."""
+    """With no model set, an empty wallet selects the free model, which does not support a custom speed or volume."""
     monkeypatch.setattr(tts, "fish_api_key", lambda: "test-key")
     monkeypatch.setattr(settings, "cached_wallet", lambda *args: Wallet(Decimal(credit), Decimal(0), False))
     monkeypatch.setattr(settings, "_config", lambda: {"tts": {"fish-audio": {"speed": 1.35, "volume": 2}}})
