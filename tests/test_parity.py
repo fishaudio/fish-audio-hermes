@@ -1,5 +1,6 @@
 import copy
 import hashlib
+import json
 from pathlib import Path
 
 import yaml
@@ -16,9 +17,18 @@ def inputs():
 def test_committed_parity_map_passes():
     spec, mapping = inputs()
     assert parity.check(spec, mapping) == []
-    assert len(spec["paths"]) == 19 and all(not p.startswith("/v1/agent/") for p in spec["paths"])
+    assert len(spec["paths"]) == 21 and all(not p.startswith("/v1/agent/") for p in spec["paths"])
     if (ROOT / "specs/vendor/fish-openapi.json").exists():
         assert spec["x-source"]["sha256"] == hashlib.sha256((ROOT / "specs/vendor/fish-openapi.json").read_bytes()).hexdigest()
+
+
+def test_prune_leaves_out_code_examples(tmp_path):
+    source = tmp_path / "openapi.json"
+    source.write_text(json.dumps({"openapi": "3.1.0", "info": {}, "paths": {"/v1/x": {"parameters": [], "post": {
+        "summary": "kept", "x-codeSamples": [{"lang": "python", "source": "import httpx"}]}}}}))
+    paths = parity.prune(source, destination=tmp_path / "pruned.json")["paths"]
+    assert paths == {"/v1/x": {"parameters": [], "post": {"summary": "kept"}}}
+    assert "x-codeSamples" not in (ROOT / "parity/fish-openapi.pruned.json").read_text()
 
 
 def test_missing_entry_is_rejected():

@@ -97,7 +97,10 @@ def prune(source, fetch_date=None, destination=None):
     fetch_date = fetch_date or datetime.now(timezone.utc).date().isoformat()
     raw = Path(source).read_bytes()
     spec = json.loads(raw)
-    paths = {p: op for p, op in spec["paths"].items() if not p.startswith("/v1/agent/")}
+    # Fish's code examples are not API fields, and Hermes's plugin scan can mistake them for plugin code.
+    paths = {p: {method: {k: v for k, v in op.items() if k != "x-codeSamples"} if isinstance(op, dict) else op
+                 for method, op in item.items()}
+             for p, item in spec["paths"].items() if not p.startswith("/v1/agent/")}
     schemas = {}
     def visit(value):
         if isinstance(value, dict):
