@@ -2,11 +2,14 @@
 
 ## Unreleased
 
+- **Fixed:** one dictation vocabulary term that Fish refuses for recordings, such as `C<T>` or `[draft]`, no longer makes every voice note and `fish_transcribe` call fail. The plugin leaves such terms out, and if Fish still refuses the list it transcribes without the vocabulary.
+- **Fixed:** when Fish refuses a recording because it is longer than 60 minutes or too short, or because of a transcription setting, the message now says so instead of "could not decode this audio".
 - **Fixed:** `s3-pro-free` does not support a custom speed or volume, so the plugin now leaves both out of requests to it. A reading speed or volume you set can no longer make speech fail on that model: it speaks at normal speed and volume, and `fish_speak` says so in its result.
 
 ## 1.18.2 — 2026-12-17
 
 - **Windows:** audio files are now read and written in binary mode, so Windows can no longer change their bytes, and the plugin no longer relies on a file-permission call that Windows Python before 3.13 lacks. The unit tests now run on Windows in CI. The native Windows Hermes app is not tested yet, so Hermes Market still lists the plugin for macOS and Linux only (#208).
+- **Updating from 1.17.0 or older:** the first update can take longer, because Hermes rebuilds its Python environment once. Later plugin updates don't need this.
 
 ## 1.18.1 — 2026-12-14
 

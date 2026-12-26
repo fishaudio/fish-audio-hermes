@@ -8,7 +8,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import account_tool, client, media, models, settings
-from .stt import MODEL_PRO, MODEL_T1, keyterm_fields
+from .stt import MODEL_PRO, MODEL_T1, keyterm_fields, transcribe_audio
 from .tool_support import require, integer
 from .voices import MIMES, KINDS
 
@@ -156,8 +156,8 @@ def execute(args, key, base, session):
     fields.update(keyterm_fields(model))
     if "language" in args:
         fields["language"] = args["language"]
-    data = client.transcribe_audio(audio, path.name, MIMES.get(kind, "audio/aac"), fields,
-                                  key=key, base_url=base, model=model, read_timeout=900)
+    data = transcribe_audio(audio, path.name, MIMES.get(kind, "audio/aac"), fields,
+                            key=key, base_url=base, model=model, read_timeout=900)
     segments = data.get("segments", [])
     result = {"text": data["text"], "language_code": data.get("language_code"), "duration": data.get("duration"),
               "segments": segments[:500], "speaker_turns": data.get("speaker_turns", [])}

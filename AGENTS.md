@@ -22,7 +22,7 @@ Fish Audio is a standalone Hermes Agent plugin for expressive speech, transcript
 
 CI is `.github/workflows/ci.yml`. Run the same suites locally.
 
-Python unit suite (CI runs Python 3.11, 3.13 and 3.14). The `msgpack` package is a test-only dependency:
+Python unit suite (CI runs Python 3.11, 3.13 and 3.14 on macOS and Linux, and 3.13 on Windows). The `msgpack` package is a test-only dependency:
 
 ```bash
 python -m pip install "httpx>=0.27,<1" "websockets>=15,<16" "msgpack>=1.0,<2" "pyyaml>=6,<7" "pytest==9.0.3" "respx==0.22.0" "fastapi==0.133.1" "starlette==1.3.1"
@@ -42,7 +42,7 @@ npm run check:bundle   # the committed desktop bundle must match the source
 
 CI also checks the plugin inside pinned Hermes builds (`hermes plugins validate`, SDK and loader checks). Leave those to CI.
 
-Required checks on main (ruleset `required-ci`): the six `Unit (…)` jobs, `Desktop half (types, tests, bundle, SDK surface, loader scan)`, `Offline acceptance harness`, and `Against Hermes (catalog)`, `(floor)`, `(release)` and `(main)`. Renaming any of these jobs means updating the ruleset in the same change.
+Required checks on main (ruleset `required-ci`): the six `Unit (…)` jobs, `Desktop half (types, tests, bundle, SDK surface, loader scan)`, `Offline acceptance harness`, and `Against Hermes (catalog)`, `(floor)`, `(release)` and `(main)`. The Windows unit job runs too but is not a required check. Renaming any of these jobs means updating the ruleset in the same change.
 
 ## Rules
 
@@ -52,9 +52,15 @@ Required checks on main (ruleset `required-ci`): the six `Unit (…)` jobs, `Des
 - Do not run the billed benchmark, the acceptance suite or network drift jobs as routine local checks. The acceptance suite is a maintainer release step.
 - A new user-visible feature adds its row to `acceptance/rows.yaml`, plus the check that proves it.
 - Regenerate `desktop/plugin.js` with the build script when Desktop source changes; CI's bundle check must pass. Do not hand-edit generated files.
+- Keep `dependencies = []` in `pyproject.toml`, and use only libraries that Hermes ships. When a plugin's package list changes, Hermes rebuilds the Python environment that all its profiles share.
 - Preserve per-profile secret/config scopes and Hermes approval gates. Do not expose API keys in output.
 - Never commit secrets, tokens, real user data, or machine-specific paths.
 - Tests use a temporary `HERMES_HOME`, never a real one.
+
+## Releases (maintainers)
+
+- At most one release a day; bundle merged changes. Urgent fixes are the exception.
+- Every release gets a pull request that updates the plugin's entry in the Hermes plugin catalog (`plugin-catalog/fish-audio.yaml` in NousResearch/hermes-agent) to the new version and commit. Start from the live entry, not an old copy.
 
 ## Release closeout (required after every release, rc promoted to stable, or GA tag)
 

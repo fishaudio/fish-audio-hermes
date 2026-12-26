@@ -327,3 +327,39 @@ def test_dictation_terms_become_keyterms_on_transcribe_2_pro(tmp_path, monkeypat
         keyterms = [part.get_payload(decode=True) for part in body.iter_parts()
                     if part.get_param("name", header="content-disposition") == "keyterms"]
         assert keyterms == ([b"Fish Audio", b"Zephyr"] if sent else [])
+
+
+@pytest.mark.parametrize("terms,sent", [
+    ("C<T>, [draft], a\\b, {x}, Tags: x, Fish Audio", ["Fish Audio"]),
+    (["one, two", "Fish Audio"], ["Fish Audio"]),
+    ("a b c d e f g h, a b c d e f g h i", ["a b c d e f g h"]),
+    ("Zeph\u200byr, Fish Audio", ["Fish Audio"]),
+    ("ABC, \uff21\uff22\uff23", ["ABC"]),
+    ("\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645, format, C++", ["\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645", "format", "C++"]),
+])
+def test_terms_fish_refuses_stay_out_of_keyterms(monkeypatch, caplog, terms, sent):
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"dictation_terms": terms})
+    monkeypatch.setattr(stt, "_keyterms_warned", [0])
+    assert stt.keyterm_fields("transcribe-2-pro") == {"keyterms": sent}
+    skipped = len(stt.dictation_terms({"dictation_terms": terms})) - len(sent)
+    assert ("Left %d dictation terms out" % skipped in caplog.text) is bool(skipped)
+    assert "draft" not in caplog.text and "Zeph" not in caplog.text
+
+
+@pytest.mark.parametrize("code,terms,calls,ok", [
+    ("invalid_parameter", "Fish Audio", 2, True), ("invalid_parameter", "", 1, False), ("invalid_audio", "Fish Audio", 1, False),
+])
+def test_refused_vocabulary_never_costs_the_transcript(tmp_path, monkeypatch, code, terms, calls, ok):
+    monkeypatch.setattr(stt, "transport_settings", lambda: {"dictation_terms": terms})
+    path = tmp_path / "sample.mp3"
+    path.write_bytes(b"synthetic audio")
+
+    def reply(request):
+        refused = b'name="keyterms"' in request.content or not ok
+        return httpx.Response(400, json={"status": 400, "message": "x", "code": code}) if refused else httpx.Response(200, json={"text": "hi"})
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(URL).mock(side_effect=reply)
+        result = stt.FishAudioTranscriptionProvider().transcribe(path)
+        assert route.call_count == calls and result["success"] is ok
+        assert result["transcript"] == ("hi" if ok else "")
+        assert b"synthetic audio" in route.calls.last.request.content

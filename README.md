@@ -287,7 +287,7 @@ All settings are per profile.
 | Pronunciation dictionaries | `tts.fish-audio.pronunciation_dictionary`; `fish_pronunciations use` | Up to three pinned dictionaries for ordinary voice replies. |
 | Streaming | `plugins.entries.fish-audio.settings.streaming` | `auto` streams sentence by sentence on Hermes 0.21.6+; `"off"` uses whole-file speech. |
 | Live dictation | `stt.streaming: true`; `live_transcription` | `realtime` (Preview, word by word) or `compat` (phrase captions). |
-| Dictation vocabulary | `dictation_terms` | Names, products and jargon for live dictation to recognize, separated by commas (or a YAML list): up to 100 terms of up to 32 characters each; longer or extra terms are skipped. Realtime endpoint only. |
+| Dictation vocabulary | `dictation_terms` | Names, products and jargon for live dictation to recognize, separated by commas (or a YAML list): up to 100 terms of up to 32 characters each; longer or extra terms are skipped. Used by the realtime endpoint and by `transcribe-2-pro` file transcription. |
 | Free-model policy | `allow_free_model` | `false` substitutes `s3-pro` for any free model, even when named. |
 | API endpoint | `base_url` | Fish's API by default; any https URL, or http on loopback, for a self-hosted endpoint. |
 | Operator mode | `operator_account` | The operator manages the key and billing; the agent hides amounts and account links. |
@@ -365,7 +365,9 @@ Set `dictation_terms` to a comma-separated list of names, products and jargon (u
 characters) and the plugin sends it to the realtime endpoint as custom vocabulary when each session opens; blank,
 repeated, over-long and extra terms are skipped (lengths count characters as Unicode code points), so the list
 stays inside Fish's limits. The same list goes with `transcribe-2-pro` voice notes and `fish_transcribe` calls as
-Fish's `keyterms`. The compat endpoint and the older file models take no vocabulary.
+Fish's `keyterms`, without the terms Fish refuses there: any with a comma, `\ < > [ ] { }` or more than 8 words,
+or starting with a reserved word such as `tags:`. If Fish still refuses the list, the recording is transcribed
+without it. The compat endpoint and the older file models take no vocabulary.
 Remote self-hosted endpoints and plugin-host isolation keep file transcription; a loopback `base_url` receives
 live audio. On `transcribe-stream-2` the Hermes language hint is sent as Fish's `language_hints`; prompt hints are
 ignored on both endpoints.

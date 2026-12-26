@@ -744,6 +744,20 @@
             "BearerAuth": []
           }
         ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "include_agent_context",
+            "description": "Resolve the team name and the key owner's effective workspace for creating agents. Requires agents:read or agents:write for these extra fields.",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Agent Context",
+              "type": "boolean"
+            },
+            "deprecated": false
+          }
+        ],
         "responses": {
           "200": {
             "description": "Request fulfilled, document follows",
@@ -775,6 +789,32 @@
                     "team_id": {
                       "title": "Team Id",
                       "type": "string"
+                    },
+                    "team_name": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "Team display name when the requested agent context is available.",
+                      "title": "Team Name"
+                    },
+                    "agent_workspace_id": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "description": "Workspace used for new agents. Available with include_agent_context and Agent read or write access.",
+                      "title": "Agent Workspace Id"
                     },
                     "key_type": {
                       "enum": [
@@ -1167,6 +1207,25 @@
               ],
               "default": null,
               "title": "Team Id"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "product",
+            "description": "Optional comma-separated product slugs, e.g. `fish_audio,fish_ai`. Omit to receive events across all products for the team.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Product"
             },
             "deprecated": false
           }
@@ -1994,23 +2053,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Edit a Take",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'audio=@take.wav' \\\n  --form-string 'transcript=Next, load the wafer into chamber B and run the standard CVD recipe.' \\\n  --form 'prefix_frames=45' \\\n  --form 'suffix_frames=62' \\\n  --form 'format=mp3' \\\n  --output edited.mp3"
-          },
-          {
-            "lang": "bash",
-            "label": "Edit a Take (Seconds)",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'audio=@take.wav' \\\n  --form-string 'transcript=Next, load the wafer into chamber B and run the standard CVD recipe.' \\\n  --form 'prefix_seconds=2.1' \\\n  --form 'suffix_seconds=2.9' \\\n  --form 'format=mp3' \\\n  --output edited.mp3"
-          },
-          {
-            "lang": "bash",
-            "label": "Join Two Clips",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/audio/infill \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'model: drama-3' \\\n  --form 'prefix_audio=@first.wav' \\\n  --form 'suffix_audio=@second.wav' \\\n  --form-string 'transcript=Close the chamber door. Wait for the pressure to stabilize. Then start the recipe.' \\\n  --form 'format=mp3' \\\n  --output joined.mp3"
-          }
         ]
       }
     },
@@ -2121,6 +2163,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2158,6 +2212,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2195,6 +2261,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2232,6 +2310,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2258,6 +2348,13 @@
                       "title": "Message",
                       "type": "string"
                     },
+                    "errors": {
+                      "items": {
+                        "$ref": "#/components/schemas/ValidationErrorItem"
+                      },
+                      "title": "Errors",
+                      "type": "array"
+                    },
                     "reason": {
                       "anyOf": [
                         {
@@ -2269,11 +2366,24 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
                     "status",
-                    "message"
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
@@ -2306,6 +2416,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2343,6 +2465,18 @@
                       ],
                       "default": null,
                       "title": "Reason"
+                    },
+                    "code": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Code"
                     }
                   },
                   "required": [
@@ -2363,6 +2497,7 @@
     "/v1/asr": {
       "post": {
         "summary": "Speech to Text",
+        "description": "Transcribe one audio file. Send the audio as `multipart/form-data` (a file\nupload) or `application/msgpack`, with the same field names in both;\nmultipart values are text, MessagePack values are typed. The request is\nsynchronous: the response arrives when the whole file has been transcribed.\n\n## Select a model\n\nChoose the model with the `model` HTTP header, written exactly, in\nlowercase. A `model` field in the body is ignored.\n\n- `transcribe-2-pro`: recommended. Recordings up to 60 minutes, with\n  speaker markers, speaker turns and emotion and vocal-event cues. Adds\n  `text_format`, `verbatim` and `keyterms`, and passes your `language`\n  hint to the model.\n- `transcribe-1-pro`: the previous Pro model. Recordings up to 60 minutes,\n  with speaker markers, speaker turns and cues.\n- `transcribe-1`: deprecated, retiring on December 31, 2026. General\n  transcription of short recordings, up to 50 MiB per request.\n\nIf the header is missing or its value is not an exact match (for example\n`Transcribe-1-Pro` or `transcribe-2`), the request is served and billed as\n`transcribe-1`, without an error; `text_format`, `verbatim` and\n`keyterms` are then ignored. With `transcribe-1`, send only `audio`,\n`language` and `ignore_timestamps`: the other fields are for the Pro\nmodels.\n\n## Validation\n\n`tag_audio_events`, `diarize`, the speaker counts, `text_format`,\n`verbatim` and `keyterms` are validated strictly. In multipart forms, send\neach of them at most once, except `keyterms`, which is sent once per term.\nAny other value, a repeated field or a conflicting combination returns 400\n`invalid_parameter`.\n\n## Limits\n\nUp to 60 minutes of audio per request with either Pro model (longer audio\nreturns 400 `audio_too_long`). For long recordings, send compressed audio\nsuch as MP3, Opus or AAC; a request that is too large returns 413.\nProcessing time grows with the length of the recording and can take\nseveral minutes, so set a generous client timeout. Send a whole\nconversation as one request: speaker labels are consistent only within one\nresponse. Each request holds one of your account's concurrent request\nslots until it is answered. Requests that return an error are not billed.\n\nSee [Speech to Text](https://docs.fish.audio/api-reference/endpoint/openapi-v1/speech-to-text)\nfor the full reference.",
         "security": [
           {
             "BearerAuth": []
@@ -2372,7 +2507,7 @@
           {
             "in": "header",
             "name": "model",
-            "description": "Specify which speech-to-text model to use.",
+            "description": "The speech-to-text model. `transcribe-2-pro` is recommended. `transcribe-1-pro` is the previous Pro model. `transcribe-1` is deprecated and retires on December 31, 2026. If the header is missing or its value is not an exact match, the request is served and billed as `transcribe-1`, without an error. Send it for multipart and MessagePack requests alike; a `model` field in the body is ignored.",
             "required": false,
             "schema": {
               "default": "transcribe-1",
@@ -2394,7 +2529,7 @@
               "schema": {
                 "properties": {
                   "audio": {
-                    "description": "Audio file to be converted to text",
+                    "description": "The recording, exactly one per request: a file part in a multipart form, or binary (`bin`) bytes in MessagePack. The format is detected from the contents, not the file name. The Pro models accept WAV, MP3, AAC (including M4A/MP4), FLAC, Ogg (Opus or Vorbis), WebM/Matroska and MOV (the first audio track of a video); `transcribe-1` accepts WAV, MP3, AAC, FLAC and Ogg. AIFF, Core Audio Format, WMA, AMR, AC-3 and raw (headerless) PCM are not supported. Base64 audio in a JSON body is not supported either.",
                     "format": "binary",
                     "title": "Audio",
                     "type": "string"
@@ -2409,14 +2544,116 @@
                       }
                     ],
                     "default": null,
-                    "description": "Optional hint. The language is auto-detected regardless; the detected language is returned as `language_code`.",
+                    "description": "Optional language hint, such as `en`, `ja` or `es`. An empty multipart value counts as unset. With `transcribe-1-pro`, send a lowercase ISO 639-1 code: the language is detected automatically either way, and the hint does not force the transcript into it. `transcribe-2-pro` passes the hint to the model as guidance and takes ISO 639-1 and ISO 639-3 codes, English language names and locales such as `pt-BR`, in any letter case. A hint that model does not recognize, such as `auto`, is ignored without an error. Send the language that is actually spoken: a wrong hint can change the transcript.",
                     "title": "Language"
                   },
                   "ignore_timestamps": {
                     "default": true,
-                    "description": "Whether to return precise timestamps in the text, this will increase the latency in audio shorter than 30 seconds",
+                    "description": "`true` (the default): no timestamps. `false`: return word-level `segments` and, with the Pro models, `speaker_turns`; timestamps add processing time. In multipart forms, any value other than `true` (case-insensitive), including `1` or an empty value, is read as `false`. In MessagePack, send a boolean.",
                     "title": "Ignore Timestamps",
                     "type": "boolean"
+                  },
+                  "tag_audio_events": {
+                    "default": true,
+                    "description": "Pro models only. `true` (the default): bracketed emotion and vocal-event cues such as `[laughter]` stay in `text` and in `speaker_turns`. `false`: the cues are removed. Timestamps, `duration` and billing do not change.",
+                    "title": "Tag Audio Events",
+                    "type": "boolean"
+                  },
+                  "diarize": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "enum": [
+                          "auto",
+                          "true",
+                          "false"
+                        ],
+                        "type": "string"
+                      }
+                    ],
+                    "default": "auto",
+                    "description": "Pro models only. `auto` (the default) or `true`: return `speaker_turns` when timestamps are requested, and speaker markers in `text`. `false`: omit `speaker_turns` and the speaker markers in `text`; the rest of the transcript does not change. In multipart forms, send `auto`, `true` or `false`, in any letter case; in MessagePack, a boolean or one of those lowercase strings.",
+                    "title": "Diarize"
+                  },
+                  "num_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The expected number of speakers. Cannot be combined with `min_speakers` or `max_speakers`, or sent with `diarize=false`. Speaker-count hints are best effort: they guide speaker identification on longer recordings and may have no effect on short ones. In multipart forms, digits only; in MessagePack, an integer, not a float or a string.",
+                    "title": "Num Speakers"
+                  },
+                  "min_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The lowest number of speakers to expect; must not exceed `max_speakers`. Cannot be sent with `diarize=false`. Best effort, as `num_speakers`.",
+                    "title": "Min Speakers"
+                  },
+                  "max_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The highest number of speakers to expect; must not be less than `min_speakers`. Cannot be sent with `diarize=false`. Best effort, as `num_speakers`.",
+                    "title": "Max Speakers"
+                  },
+                  "text_format": {
+                    "default": "written",
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. How numbers, dates, times and amounts are written, for the whole recording. `written` (the default): in digits and symbols, such as `3:30` or `20%`. `spoken`: in words, as they were said, such as `twenty-five dollars`. With `keyterms`, `spoken` is not always followed; for spoken numbers, send the request without key terms. In multipart forms, any letter case.",
+                    "enum": [
+                      "written",
+                      "spoken"
+                    ],
+                    "title": "Text Format",
+                    "type": "string"
+                  },
+                  "verbatim": {
+                    "default": true,
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. `true` (the default): filler words, stutters, repetitions and false starts stay in the transcript. `false`: filler sounds, stutters, accidental repetitions and short false starts are left out; nothing is reworded, and meaningful words and short replies such as `Mm-hmm` stay. In multipart forms, `true` or `false` in any letter case; in MessagePack, a boolean.",
+                    "title": "Verbatim",
+                    "type": "boolean"
+                  },
+                  "keyterms": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 128,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. Up to 128 words or short phrases that may be spoken, such as names, products and technical terms, for the transcript to spell as you list them. List only terms likely to occur. In multipart forms, repeat the field once per term; in MessagePack, send an array of strings (`nil` or an empty array means none). Each term, once leading and trailing whitespace is removed and each run of whitespace inside it is read as one space, is at most 50 characters and 8 words; it cannot be empty, contain an ASCII comma, any of `\\ < > [ ] { }`, or control and invisible formatting characters (the zero-width non-joiner and joiner aside), or start with `style:`, `format:`, `verbatim:`, `tags:`, `language hint:` or `glossary:` in any letter case. A term listed twice is used once; two that differ only in letter case or character width are refused. All the terms together must fit in the model's limit of 1024 tokens. A term that breaks a rule returns 400 `invalid_parameter`, naming its position (such as `keyterms[3]`). Key terms do not change the price.",
+                    "title": "Keyterms"
                   }
                 },
                 "required": [
@@ -2429,7 +2666,7 @@
               "schema": {
                 "properties": {
                   "audio": {
-                    "description": "Audio file to be converted to text",
+                    "description": "The recording, exactly one per request: a file part in a multipart form, or binary (`bin`) bytes in MessagePack. The format is detected from the contents, not the file name. The Pro models accept WAV, MP3, AAC (including M4A/MP4), FLAC, Ogg (Opus or Vorbis), WebM/Matroska and MOV (the first audio track of a video); `transcribe-1` accepts WAV, MP3, AAC, FLAC and Ogg. AIFF, Core Audio Format, WMA, AMR, AC-3 and raw (headerless) PCM are not supported. Base64 audio in a JSON body is not supported either.",
                     "format": "binary",
                     "title": "Audio",
                     "type": "string"
@@ -2444,14 +2681,116 @@
                       }
                     ],
                     "default": null,
-                    "description": "Optional hint. The language is auto-detected regardless; the detected language is returned as `language_code`.",
+                    "description": "Optional language hint, such as `en`, `ja` or `es`. An empty multipart value counts as unset. With `transcribe-1-pro`, send a lowercase ISO 639-1 code: the language is detected automatically either way, and the hint does not force the transcript into it. `transcribe-2-pro` passes the hint to the model as guidance and takes ISO 639-1 and ISO 639-3 codes, English language names and locales such as `pt-BR`, in any letter case. A hint that model does not recognize, such as `auto`, is ignored without an error. Send the language that is actually spoken: a wrong hint can change the transcript.",
                     "title": "Language"
                   },
                   "ignore_timestamps": {
                     "default": true,
-                    "description": "Whether to return precise timestamps in the text, this will increase the latency in audio shorter than 30 seconds",
+                    "description": "`true` (the default): no timestamps. `false`: return word-level `segments` and, with the Pro models, `speaker_turns`; timestamps add processing time. In multipart forms, any value other than `true` (case-insensitive), including `1` or an empty value, is read as `false`. In MessagePack, send a boolean.",
                     "title": "Ignore Timestamps",
                     "type": "boolean"
+                  },
+                  "tag_audio_events": {
+                    "default": true,
+                    "description": "Pro models only. `true` (the default): bracketed emotion and vocal-event cues such as `[laughter]` stay in `text` and in `speaker_turns`. `false`: the cues are removed. Timestamps, `duration` and billing do not change.",
+                    "title": "Tag Audio Events",
+                    "type": "boolean"
+                  },
+                  "diarize": {
+                    "anyOf": [
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "enum": [
+                          "auto",
+                          "true",
+                          "false"
+                        ],
+                        "type": "string"
+                      }
+                    ],
+                    "default": "auto",
+                    "description": "Pro models only. `auto` (the default) or `true`: return `speaker_turns` when timestamps are requested, and speaker markers in `text`. `false`: omit `speaker_turns` and the speaker markers in `text`; the rest of the transcript does not change. In multipart forms, send `auto`, `true` or `false`, in any letter case; in MessagePack, a boolean or one of those lowercase strings.",
+                    "title": "Diarize"
+                  },
+                  "num_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The expected number of speakers. Cannot be combined with `min_speakers` or `max_speakers`, or sent with `diarize=false`. Speaker-count hints are best effort: they guide speaker identification on longer recordings and may have no effect on short ones. In multipart forms, digits only; in MessagePack, an integer, not a float or a string.",
+                    "title": "Num Speakers"
+                  },
+                  "min_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The lowest number of speakers to expect; must not exceed `max_speakers`. Cannot be sent with `diarize=false`. Best effort, as `num_speakers`.",
+                    "title": "Min Speakers"
+                  },
+                  "max_speakers": {
+                    "anyOf": [
+                      {
+                        "maximum": 4294967295,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "Pro models only. The highest number of speakers to expect; must not be less than `min_speakers`. Cannot be sent with `diarize=false`. Best effort, as `num_speakers`.",
+                    "title": "Max Speakers"
+                  },
+                  "text_format": {
+                    "default": "written",
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. How numbers, dates, times and amounts are written, for the whole recording. `written` (the default): in digits and symbols, such as `3:30` or `20%`. `spoken`: in words, as they were said, such as `twenty-five dollars`. With `keyterms`, `spoken` is not always followed; for spoken numbers, send the request without key terms. In multipart forms, any letter case.",
+                    "enum": [
+                      "written",
+                      "spoken"
+                    ],
+                    "title": "Text Format",
+                    "type": "string"
+                  },
+                  "verbatim": {
+                    "default": true,
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. `true` (the default): filler words, stutters, repetitions and false starts stay in the transcript. `false`: filler sounds, stutters, accidental repetitions and short false starts are left out; nothing is reworded, and meaningful words and short replies such as `Mm-hmm` stay. In multipart forms, `true` or `false` in any letter case; in MessagePack, a boolean.",
+                    "title": "Verbatim",
+                    "type": "boolean"
+                  },
+                  "keyterms": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "type": "string"
+                        },
+                        "maxItems": 128,
+                        "type": "array"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "default": null,
+                    "description": "`transcribe-2-pro` only; `transcribe-1-pro` ignores it. Up to 128 words or short phrases that may be spoken, such as names, products and technical terms, for the transcript to spell as you list them. List only terms likely to occur. In multipart forms, repeat the field once per term; in MessagePack, send an array of strings (`nil` or an empty array means none). Each term, once leading and trailing whitespace is removed and each run of whitespace inside it is read as one space, is at most 50 characters and 8 words; it cannot be empty, contain an ASCII comma, any of `\\ < > [ ] { }`, or control and invisible formatting characters (the zero-width non-joiner and joiner aside), or start with `style:`, `format:`, `verbatim:`, `tags:`, `language hint:` or `glossary:` in any letter case. A term listed twice is used once; two that differ only in letter case or character width are refused. All the terms together must fit in the model's limit of 1024 tokens. A term that breaks a rule returns 400 `invalid_parameter`, naming its position (such as `keyterms[3]`). Key terms do not change the price.",
+                    "title": "Keyterms"
                   }
                 },
                 "required": [
@@ -2464,61 +2803,29 @@
         },
         "responses": {
           "200": {
-            "description": "Request fulfilled, document follows",
-            "headers": {},
+            "description": "The transcript. The request is synchronous: the response arrives when the whole file has been transcribed.",
+            "headers": {
+              "x-request-id": {
+                "description": "Pro models only: the request's ID, the same value as `request_id` in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "text": {
-                      "title": "Text",
-                      "type": "string"
-                    },
-                    "duration": {
-                      "description": "Duration of the audio in seconds",
-                      "title": "Duration",
-                      "type": "number"
-                    },
-                    "segments": {
-                      "items": {
-                        "$ref": "#/components/schemas/ASRSegment"
-                      },
-                      "title": "Segments",
-                      "type": "array"
-                    },
-                    "language_code": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "description": "Detected language as an ISO 639-1 code (e.g. `en`, `ja`). Omitted if no language is detected.",
-                      "title": "Language Code"
-                    },
-                    "language": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "description": "Detected language name (e.g. `English`). For display only; use `language_code` in code.",
-                      "title": "Language"
-                    }
-                  },
-                  "required": [
-                    "text",
-                    "duration",
-                    "segments"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/ASRResponseEntity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The request was refused; do not retry it unchanged. Pro model `code` values: `invalid_request` (the body could not be parsed, `audio` is missing, or more than one `audio` was sent), `invalid_parameter` (a parameter has a value it does not accept, or parameters conflict), `invalid_audio` (the audio could not be decoded, or the format is not supported, including base64 audio in a JSON body), `audio_too_long` (longer than 60 minutes), `audio_too_short` and, rarely, `upstream_rejected` (the request was rejected during transcription; this code can come with another 4xx status too). A 400 without a `code` means the request body could not be read.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
                 }
               }
             }
@@ -2634,39 +2941,72 @@
               }
             }
           },
-          "503": {
-            "description": "The server cannot process the request due to a high load",
-            "headers": {},
+          "413": {
+            "description": "The request is too large (`request_too_large`). It may come from the network edge without a JSON body. Send long recordings as compressed audio, such as MP3, Opus or AAC.",
             "content": {
               "application/json": {
                 "schema": {
-                  "properties": {
-                    "status": {
-                      "title": "Status",
-                      "type": "integer"
-                    },
-                    "message": {
-                      "title": "Message",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ],
-                      "default": null,
-                      "title": "Reason"
-                    }
-                  },
-                  "required": [
-                    "status",
-                    "message"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported `Content-Type` (`unsupported_media_type`). Send `multipart/form-data` or `application/msgpack`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Usually your account is at its concurrency limit; rarely `upstream_rejected`. No `Retry-After` header is sent: retry with exponential backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal error (`internal_error`). Retry with exponential backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The service could not be reached. Retry with exponential backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable; retry with exponential backoff. Pro model `code` values: `upstream_unavailable`, `upstream_timeout` (processing took too long), `excessive_repetition` (the transcription produced unusable repeated output) and `diarization_failed` (speaker identification failed for this recording). A 503 without a `code` also means the service is temporarily unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Timed out connecting to the service. Retry with exponential backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRErrorEntity"
                 }
               }
             }
@@ -2675,6 +3015,305 @@
         "tags": [
           "OpenAPI v1"
         ]
+      }
+    },
+    "/v1/asr/realtime": {
+      "get": {
+        "summary": "Realtime Speech to Text (WebSocket)",
+        "description": "Stream audio over a WebSocket and receive transcripts turn by turn, with\nturn detection, live drafts and conversation context. Connect to\n`wss://api.fish.audio/v1/asr/realtime`; this is a WebSocket upgrade, not a\nplain HTTP request. The full protocol, with every field, message, limit,\nerror and close code, is on the\n[WebSocket Realtime Speech to Text](https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime)\npage. To transcribe a complete file, use `POST /v1/asr` instead.\n\n## Handshake\n\nFrom a server, send the same headers as any other API call:\n\n- `Authorization: Bearer <your-api-key>`, an API key with the `stt:write`\n  scope (or a Classic key).\n- `model: <model>`, optional: `transcribe-stream-2` (recommended) or\n  `transcribe-stream-1` (the default). A well-formed name that is not\n  exactly one of these runs on `transcribe-stream-1`;\n  `session_started.config.model` names the model that serves the session.\n\nA browser cannot send headers, and a long-lived `sk-fish-` key must never\nreach a client. Mint a short-lived single-use `ek-fish-` token on your\nbackend with `POST /v1/auth/tokens`, pass it in the WebSocket subprotocol\nlist (`[\"bearer\", token]`), and name the model in the URL\n(`?model=transcribe-stream-2`) or as the subprotocol pair\n`\"model\", \"<name>\"`. Different models named in different places are\nrefused with 400 (`conflicting_model`).\n\nA refused upgrade is a plain HTTP response with a JSON body\n`{\"status\", \"message\"}`; most refusals also name the reason in the\n`x-fish-error-code` header. Each open connection counts against your\nconcurrency limit until it closes, and sessions are billed per second of\nsession duration.\n\n## Framing\n\nEvery message in both directions is one MessagePack map in a **binary**\nframe, with a `type` field. Do not send text frames or JSON. Times are\n`*_ms` integers: milliseconds of session audio since the first audio byte.\n\n## Client to server\n\n- `config`: the first message, within 10 seconds of connecting. Sets the\n  audio format (`pcm_s16le`, mono, at 8000, 12000, 16000, 22050, 24000,\n  32000, 44100 or 48000 Hz), the turn detection mode (`auto`, the default;\n  `vad`; or `manual`), the result options and the conversation context.\n  Wait for `session_started` before you send audio.\n- `audio`: raw PCM bytes in `data`, as MessagePack `bin`. For live audio,\n  20 to 40 ms per message.\n- `finalize`: commit the current turn now.\n- `configure`: change settings during the session; answered by\n  `configured`.\n- `context_add`: add conversation lines, such as what your agent said.\n- `agent_speaking`: in `auto` mode, tell the server when your agent's reply\n  is playing, so a short acknowledgement does not take the turn.\n- `keepalive`: keep an idle session open. A session closes after 30\n  seconds without any client message.\n- `audio_done`: no more audio. The server commits the open turn, sends\n  `session_done` and closes the connection with 1000.\n\n## Server to client\n\nEvery server message carries `seq`, which increases by one per message.\n\n- `session_started`: the effective configuration and the limits.\n- `speech_start`: a turn opened.\n- `user_turn_taken`: in `auto` mode, the user is taking their turn.\n- `draft`: with `results.drafts`, the whole turn so far, not final; each\n  draft replaces the previous one. Its `settled_text`, the beginning of\n  `text`, is updated when the server is confident.\n- `eager_end_of_turn`: with `turn_detection.eager`, the turn has probably\n  ended; `turn_resumed` cancels it.\n- `user_backchannel`: the user acknowledged without taking the turn while\n  your agent was speaking.\n- `committed`: the final transcript of the turn. Decide whether to answer\n  it by `user_turn`.\n- `vad` and `eot_prob`: optional voice-activity and end-of-turn scores.\n- `configured`: the reply to `configure`.\n- `progress`: watermarks, while the client sends nothing.\n- `error`: `error_type`, `code`, `message` and `recoverable`. Match on\n  `error_type`.\n- `session_done`: sent after `audio_done`, before the server closes the\n  connection with 1000.\n\nIgnore fields and message types you do not know: version 1 only ever adds\nthem.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "model",
+            "description": "The realtime speech-to-text model. `transcribe-stream-2` is recommended; `transcribe-stream-1` is the default. A well-formed name that is not exactly one of these runs on `transcribe-stream-1`. A browser, which cannot send headers, names the model with `?model=` or the `\"model\", \"<name>\"` subprotocol pair instead.",
+            "required": false,
+            "schema": {
+              "default": "transcribe-stream-1",
+              "enum": [
+                "transcribe-stream-1",
+                "transcribe-stream-2"
+              ],
+              "title": "Model",
+              "type": "string"
+            },
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "WebSocket handshake accepted (the server answers `101 Switching Protocols` on the wire, with an `x-request-id` header). Every frame the server then sends is one MessagePack map in a binary frame, with a `type` and a `seq`. A refused upgrade is a plain HTTP response with a JSON body `{\"status\", \"message\"}`; most refusals also name the reason in the `x-fish-error-code` header.",
+            "content": {
+              "application/msgpack": {
+                "schema": {
+                  "$ref": "#/components/schemas/ASRRealtimeServerMessage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a valid WebSocket upgrade request; different models named in the `model` header, `?model=` and the subprotocol list (`conflicting_model`); a `?model=` or subprotocol model that is repeated, missing, malformed or looks like a credential (`invalid_model_parameter`); or anything other than an `ek-fish-` token in `?token=`, or an `sk-fish-` key in the subprotocol list (`long_lived_key_in_query_forbidden`). Send a long-lived key only in the `Authorization` header, from a server.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "The API key or token is missing or invalid, or the `Authorization` header does not start with `Bearer `. For an `ek-fish-` token: `invalid_ephemeral_token`, `ephemeral_token_expired` or `ephemeral_token_already_used`.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Insufficient API credit (`insufficient_balance`), or the API key reached its USD spend limit (`api_key_spend_limit_exceeded`).",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The API key lacks the `stt:write` scope (`insufficient_scope`), or the request's `Origin` is not in the token's `allowed_origins` (`origin_not_allowed`).",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Your team is at its concurrency limit, or the service is at capacity. Retry with backoff, and honor `Retry-After` when present.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The service could not be reached (`upstream_connect_failed`). Retry with backoff.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The service is restarting or temporarily unavailable, or token authentication is temporarily unavailable (`ephemeral_auth_unavailable`). Retry with backoff.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The service did not answer in time (`upstream_timeout`). Retry with backoff.",
+            "headers": {
+              "x-fish-error-code": {
+                "description": "The reason, on most refusals.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "integer"
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "OpenAPI v1"
+        ],
+        "externalDocs": {
+          "description": "The full WebSocket protocol",
+          "url": "https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime"
+        },
+        "x-fish-websocket": {
+          "url": "wss://api.fish.audio/v1/asr/realtime",
+          "encoding": "application/msgpack",
+          "protocol": "https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime",
+          "clientEvents": {
+            "description": "Messages the client sends, one MessagePack map per binary frame: `config` first, then `audio` messages, plus `finalize`, `configure`, `context_add`, `keepalive` and `agent_speaking` at any time, and `audio_done` at the end.",
+            "schema": {
+              "$ref": "#/components/schemas/ASRRealtimeClientMessage"
+            }
+          }
+        }
       }
     },
     "/v1/pronunciation-dictionaries": {
@@ -4999,6 +5638,516 @@
         "description": "Return a row-level diff between the target version and `base_version_id`: added, removed, changed, moved and unchanged rules."
       }
     },
+    "/v1/billing/usage": {
+      "get": {
+        "summary": "Get daily billing usage and cost breakdown",
+        "description": "Returns account-wide daily UTC usage costs in USD dollars broken down by\nmodel/SKU (or product) for the authenticated team across all API keys.\n\nRequires an API key with the `billing:read` scope (or a classic key held by\nan active `owner`, `admin`, or `billing` team member). `cost_usd` reflects\nmetered usage valued at effective rates (after refunds and contracted, tier,\nor promotional discounts), before credit packages or prepaid balance, with\nfunding broken out into `covered_by_credits_usd`, `paid_from_balance_usd`,\n`overage_usd`, and `net_of_credits_usd`.\n\nPast days may be restated due to refunds, late usage settlement, or credit\nadjustments; scheduled jobs should re-pull the trailing 7 days and use\n`days[].last_changed_at` to detect updates. Invoices remain authoritative\nfor minimums, fixed fees, overage premiums, deferred invoice lines, and\nadjustments.",
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "description": "Inclusive start UTC date (`YYYY-MM-DD`). Defaults to 29 days before `to` (a 30-day window). Lookback is limited to 730 days.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "From"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "description": "Inclusive end UTC date (`YYYY-MM-DD`). Defaults to today (UTC). Maximum range is 90 days.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "To"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "group_by",
+            "description": "Breakdown granularity within each day: `sku` (per model/SKU, default) or `product` (rolled up per product family).",
+            "required": false,
+            "schema": {
+              "default": "sku",
+              "enum": [
+                "sku",
+                "product"
+              ],
+              "title": "Group By",
+              "type": "string"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "product",
+            "description": "Optional comma-separated product filter, e.g. `tts,asr`.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Product"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "model",
+            "description": "Optional comma-separated canonical model filter, e.g. `s3-pro,s2-pro`.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Model"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "include_empty_days",
+            "description": "When true (default), emit a zero-cost day object for every UTC date in `[from, to]` with no usage.",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Include Empty Days",
+              "type": "boolean"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
+            "name": "team_id",
+            "description": "Optional team assertion. An API key always reads its own team; passing a different `team_id` returns `403 team_mismatch`.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Team Id"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "header",
+            "name": "x-team-id",
+            "description": "Optional team ID header for session callers; for API keys, if supplied it must match the key's team.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "X-Team-Id"
+            },
+            "deprecated": false
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Request fulfilled, document follows",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "schema_version": {
+                      "const": "1",
+                      "default": "1",
+                      "description": "Response schema version.",
+                      "title": "Schema Version",
+                      "type": "string"
+                    },
+                    "team_id": {
+                      "description": "Team ID whose account-wide usage is returned.",
+                      "title": "Team Id",
+                      "type": "string"
+                    },
+                    "from": {
+                      "description": "Inclusive start UTC date (`YYYY-MM-DD`).",
+                      "title": "From",
+                      "type": "string"
+                    },
+                    "to": {
+                      "description": "Inclusive end UTC date (`YYYY-MM-DD`).",
+                      "title": "To",
+                      "type": "string"
+                    },
+                    "timezone": {
+                      "const": "UTC",
+                      "default": "UTC",
+                      "description": "Day boundary timezone used to bucket `days[]` (`UTC`).",
+                      "title": "Timezone",
+                      "type": "string"
+                    },
+                    "invoice_timezone": {
+                      "default": "UTC",
+                      "description": "IANA timezone used by this team's enterprise contract billing calendar (or `UTC` when no contract overrides it). Informational hint when reconciling UTC daily figures against contract invoices.",
+                      "title": "Invoice Timezone",
+                      "type": "string"
+                    },
+                    "currency": {
+                      "const": "USD",
+                      "default": "USD",
+                      "description": "Currency of all monetary fields (`USD`).",
+                      "title": "Currency",
+                      "type": "string"
+                    },
+                    "amount_unit": {
+                      "const": "dollars",
+                      "default": "dollars",
+                      "description": "Unit of all monetary fields (`dollars`, exact decimal strings).",
+                      "title": "Amount Unit",
+                      "type": "string"
+                    },
+                    "pricing_basis": {
+                      "$ref": "#/components/schemas/BillingUsagePricingBasis",
+                      "description": "Definition of discount, credit, invoice, and restatement semantics."
+                    },
+                    "as_of": {
+                      "description": "UTC timestamp when this response snapshot was produced.",
+                      "format": "date-time",
+                      "title": "As Of",
+                      "type": "string"
+                    },
+                    "summary": {
+                      "$ref": "#/components/schemas/BillingUsageSummary",
+                      "description": "Totals across all days returned in `days[]`."
+                    },
+                    "days": {
+                      "description": "Daily UTC cost and model breakdown ordered ascending by `date`.",
+                      "items": {
+                        "$ref": "#/components/schemas/BillingUsageDay"
+                      },
+                      "title": "Days",
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "team_id",
+                    "from",
+                    "to",
+                    "as_of",
+                    "summary"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No permission -- see authorization schemes",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Request forbidden -- authorization will not help",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The user has sent too many requests in a given amount of time (\"rate limiting\")",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The server cannot process the request due to a high load",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Billing"
+        ]
+      }
+    },
     "/v1/tts": {
       "post": {
         "summary": "Text to Speech",
@@ -5054,6 +6203,69 @@
                   "type": "string"
                 },
                 "description": "chunked"
+              }
+            },
+            "content": {
+              "audio/mpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/wav": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/pcm": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "audio/opus": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
               }
             }
           },
@@ -5168,6 +6380,43 @@
               }
             }
           },
+          "415": {
+            "description": "Entity body in unsupported format",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
           "503": {
             "description": "The server cannot process the request due to a high load",
             "headers": {},
@@ -5208,18 +6457,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Single Speaker",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"Hello! Welcome to Fish Audio.\",\n    \"reference_id\": \"model-id\",\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
-          },
-          {
-            "lang": "bash",
-            "label": "Multi Speaker (not available on s1)",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/tts \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\",\n    \"reference_id\": [\"speaker-a-id\", \"speaker-b-id\"],\n    \"temperature\": 0.7,\n    \"top_p\": 0.7,\n    \"prosody\": {\n      \"speed\": 1,\n      \"volume\": 0,\n      \"normalize_loudness\": true\n    },\n    \"chunk_length\": 300,\n    \"normalize\": true,\n    \"format\": \"mp3\",\n    \"sample_rate\": 44100,\n    \"mp3_bitrate\": 128,\n    \"latency\": \"normal\",\n    \"max_new_tokens\": 1024,\n    \"repetition_penalty\": 1.2,\n    \"min_chunk_length\": 50,\n    \"condition_on_previous_chunks\": true,\n    \"early_stop_threshold\": 1\n  }'"
-          }
         ]
       }
     },
@@ -6212,13 +7449,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Stream With Timestamps",
-            "source": "curl --no-buffer --request POST \\\n  --url https://api.fish.audio/v1/tts/stream/with-timestamp \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: s3-pro' \\\n  --data '{\n    \"text\": \"[happy] I can\u2019t believe it\u2019s been this long. It feels like forever since we last really talked. I\u2019ve missed hearing your voice, your stories, even the little things you used to say. How have you been? I\u2019ve thought about calling you so many times, but I never knew where to start. Seeing you again now makes me realize just how much I\u2019ve missed you. We have so much to catch up on, and I don\u2019t even know which part of my life to tell you about first.\",\n    \"format\": \"opus\",\n    \"normalize\": true,\n    \"temperature\": 0.9,\n    \"chunk_length\": 100,\n    \"top_p\": 0.9,\n    \"latency\": \"balanced\",\n    \"sample_rate\": 48000,\n    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\"\n  }'"
-          }
         ]
       }
     },
@@ -6434,13 +7664,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "python",
-            "label": "Live WebSocket With Timestamps",
-            "source": "import asyncio\n\nimport ormsgpack\nimport websockets\n\nTEXT = \"Hello there. This is a live synthesis, streamed word by word.\"\n\n\nasync def send_text(socket) -> None:\n    # `request` takes the same fields as POST /v1/tts. Leave `text` empty and\n    # stream the words in as they become available.\n    await socket.send(\n        ormsgpack.packb(\n            {\n                \"event\": \"start\",\n                \"request\": {\n                    \"text\": \"\",\n                    \"format\": \"opus\",\n                    \"latency\": \"balanced\",\n                    \"chunk_length\": 100,\n                    \"reference_id\": \"fbe02f8306fc4d3d915e9871722a39d5\",\n                },\n            }\n        )\n    )\n    for word in TEXT.split(\" \"):\n        await socket.send(ormsgpack.packb({\"event\": \"text\", \"text\": word + \" \"}))\n    await socket.send(ormsgpack.packb({\"event\": \"stop\"}))\n\n\nasync def main() -> None:\n    async with websockets.connect(\n        \"wss://api.fish.audio/v1/tts/live/with-timestamp\",\n        additional_headers={\n            \"Authorization\": \"Bearer <token>\",\n            \"model\": \"s3-pro\",\n        },\n        max_size=None,\n    ) as socket:\n        # Send and receive concurrently. Sending everything before reading can\n        # stall on flow control once the audio outpaces your receive buffer.\n        sender = asyncio.create_task(send_text(socket))\n\n        audio = bytearray()\n        alignments: dict[int, dict] = {}\n        offsets: dict[int, float] = {}\n\n        try:\n            async for frame in socket:\n                if isinstance(frame, str):\n                    continue\n                message = ormsgpack.unpackb(frame)\n                if message[\"event\"] == \"audio\":\n                    audio += message[\"audio\"]\n                    offsets[message[\"chunk_seq\"]] = message[\"chunk_audio_offset_sec\"]\n                    if message[\"alignment\"] is not None:\n                        # Cumulative snapshot: replace the chunk, never append.\n                        alignments[message[\"chunk_seq\"]] = message[\"alignment\"]\n                elif message[\"event\"] == \"finish\":\n                    if message[\"reason\"] == \"error\":\n                        raise RuntimeError(message.get(\"message\", \"synthesis failed\"))\n                    break\n                elif message[\"event\"] == \"error\":\n                    raise RuntimeError(message[\"error\"])\n        finally:\n            sender.cancel()\n\n        with open(\"output.opus\", \"wb\") as f:\n            f.write(audio)\n\n        # Segment times are chunk-relative; fold in the offset to get absolute.\n        for chunk_seq in sorted(alignments):\n            offset = offsets[chunk_seq]\n            for segment in alignments[chunk_seq][\"segments\"]:\n                start = offset + segment[\"start\"]\n                end = offset + segment[\"end\"]\n                print(f\"{start:6.2f}s -> {end:6.2f}s  {segment['text']}\")\n\n\nasyncio.run(main())"
-          }
         ],
         "x-fish-websocket": {
           "url": "wss://api.fish.audio/v1/tts/live/with-timestamp",
@@ -6685,13 +7908,6 @@
         },
         "tags": [
           "OpenAPI v1"
-        ],
-        "x-codeSamples": [
-          {
-            "lang": "bash",
-            "label": "Voice Design",
-            "source": "curl --request POST \\\n  --url https://api.fish.audio/v1/voice-design \\\n  --header 'Authorization: Bearer <token>' \\\n  --header 'Content-Type: application/json' \\\n  --header 'model: voice-design-1' \\\n  --data '{\n    \"instruction\": \"Warm, confident studio narrator with a natural tone\",\n    \"reference_text\": \"Welcome to Fish Audio.\",\n    \"language\": \"en\",\n    \"n\": 2,\n    \"speed\": 1,\n    \"num_step\": 32,\n    \"guidance_scale\": 2,\n    \"instruct_guidance_scale\": 0,\n    \"seed\": 42\n  }'"
-          }
         ]
       }
     },
@@ -6809,7 +8025,7 @@
           {
             "in": "query",
             "name": "language",
-            "description": "Language to filter models",
+            "description": "Language to filter models. Repeatable; a voice in any of the given languages is returned.",
             "required": false,
             "schema": {
               "anyOf": [
@@ -6894,6 +8110,43 @@
           },
           {
             "in": "query",
+            "name": "source",
+            "description": "Filter by how a voice was made: pvc (professional voice clone), licensed, voice_design (AI-designed from a text description), or normal (everything else). Repeatable; a voice matching any value is returned. Combines with the other filters; ignored if self is True. With the default sort_by=score and no title, the results are the 200 top-ranked matches; sort by created_at or task_count to page past them.",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "enum": [
+                      "pvc",
+                      "licensed",
+                      "voice_design",
+                      "normal"
+                    ],
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "enum": [
+                    "pvc",
+                    "licensed",
+                    "voice_design",
+                    "normal"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Source"
+            },
+            "deprecated": false
+          },
+          {
+            "in": "query",
             "name": "sort_by",
             "description": "",
             "required": false,
@@ -6928,6 +8181,7 @@
                         }
                       ],
                       "default": null,
+                      "description": "A page must start at a zero-based item offset below this value. A page that starts at or past it comes back with no items. `null` when the list sets no such limit.",
                       "title": "Max Offset"
                     },
                     "accessible_upper_bound": {
@@ -6940,19 +8194,23 @@
                         }
                       ],
                       "default": null,
+                      "description": "The most items you can reach by paging with this page size. The last allowed page can end past `max_offset`. `null` when the list sets no such limit.",
                       "title": "Accessible Upper Bound"
                     },
                     "window_limited": {
                       "default": false,
+                      "description": "`true` when the requested page starts at or past `max_offset`, or when the list found more items past the last page you can reach. A list that does not count every item may report this only on its last reachable page. To reach the rest, narrow the query with a filter or search where the list offers one.",
                       "title": "Window Limited",
                       "type": "boolean"
                     },
                     "total_is_exact": {
                       "default": true,
+                      "description": "`true` when `total` is the exact number of items in this result. When `false`, `total` is only a paging hint: use `has_more` to decide whether to request another page, and do not show `total` as a count.",
                       "title": "Total Is Exact",
                       "type": "boolean"
                     },
                     "total": {
+                      "description": "Number of items in this result when `total_is_exact` is `true` (a search may keep only its best matches). Otherwise only a paging hint that can be capped, a minimum or a placeholder; do not show it as a count.",
                       "title": "Total",
                       "type": "integer"
                     },
@@ -6973,6 +8231,7 @@
                         }
                       ],
                       "default": null,
+                      "description": "Whether you can request the next page. `false` on the last page paging can reach, even when more items exist (see `window_limited`). `null` when the list does not report it.",
                       "title": "Has More"
                     }
                   },
@@ -6992,6 +8251,7 @@
       },
       "post": {
         "summary": "Create Model for Users via API",
+        "description": "Send multipart/form-data with one binary voices part per clip. Let the\nHTTP client set the multipart boundary. A 415 means the request was\nrejected before creation. Correct the encoding before resubmitting.",
         "security": [
           {
             "BearerAuth": []
@@ -7000,496 +8260,7 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
-              "schema": {
-                "properties": {
-                  "visibility": {
-                    "default": "private",
-                    "description": "Model visibility. Public requests are downgraded to private; use the web publish flow to publish publicly. Unlist allows anyone with the link to access, while private is visible only to the creator.",
-                    "enum": [
-                      "public",
-                      "unlist",
-                      "private"
-                    ],
-                    "title": "Visibility",
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "tts",
-                    "description": "Model type, tts is for text to speech",
-                    "title": "Type",
-                    "type": "string"
-                  },
-                  "title": {
-                    "description": "Model title or name",
-                    "title": "Title",
-                    "type": "string"
-                  },
-                  "description": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model description",
-                    "title": "Description"
-                  },
-                  "cover_image": {
-                    "anyOf": [
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model cover image, this is required if the model is public",
-                    "title": "Cover Image"
-                  },
-                  "train_mode": {
-                    "const": "fast",
-                    "description": "Model train mode, for TTS model, fast means model instantly available after creation",
-                    "title": "Train Mode",
-                    "type": "string"
-                  },
-                  "voices": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "format": "binary",
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "minItems": 1,
-                        "type": "array"
-                      },
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      }
-                    ],
-                    "description": "Upload voices files that will be used to tune the model",
-                    "title": "Voices"
-                  },
-                  "texts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Texts corresponding to the voices, if unspecified, ASR will be performed on the voices",
-                    "title": "Texts"
-                  },
-                  "voice_design_signatures": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Signatures from /v1/voice-design candidates, one per voice in the same order. When every uploaded voice verifies, the model is stamped source=voice_design; an invalid signature rejects the request.",
-                    "title": "Voice Design Signatures"
-                  },
-                  "tags": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Model tags",
-                    "title": "Tags"
-                  },
-                  "enhance_audio_quality": {
-                    "default": true,
-                    "description": "Enhance audio quality",
-                    "title": "Enhance Audio Quality",
-                    "type": "boolean"
-                  },
-                  "generate_sample": {
-                    "anyOf": [
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
-                    "title": "Generate Sample"
-                  }
-                },
-                "required": [
-                  "type",
-                  "title",
-                  "train_mode",
-                  "voices"
-                ],
-                "type": "object"
-              }
-            },
-            "application/x-www-form-urlencoded": {
-              "schema": {
-                "properties": {
-                  "visibility": {
-                    "default": "private",
-                    "description": "Model visibility. Public requests are downgraded to private; use the web publish flow to publish publicly. Unlist allows anyone with the link to access, while private is visible only to the creator.",
-                    "enum": [
-                      "public",
-                      "unlist",
-                      "private"
-                    ],
-                    "title": "Visibility",
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "tts",
-                    "description": "Model type, tts is for text to speech",
-                    "title": "Type",
-                    "type": "string"
-                  },
-                  "title": {
-                    "description": "Model title or name",
-                    "title": "Title",
-                    "type": "string"
-                  },
-                  "description": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model description",
-                    "title": "Description"
-                  },
-                  "cover_image": {
-                    "anyOf": [
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model cover image, this is required if the model is public",
-                    "title": "Cover Image"
-                  },
-                  "train_mode": {
-                    "const": "fast",
-                    "description": "Model train mode, for TTS model, fast means model instantly available after creation",
-                    "title": "Train Mode",
-                    "type": "string"
-                  },
-                  "voices": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "format": "binary",
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "minItems": 1,
-                        "type": "array"
-                      },
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      }
-                    ],
-                    "description": "Upload voices files that will be used to tune the model",
-                    "title": "Voices"
-                  },
-                  "texts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Texts corresponding to the voices, if unspecified, ASR will be performed on the voices",
-                    "title": "Texts"
-                  },
-                  "voice_design_signatures": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Signatures from /v1/voice-design candidates, one per voice in the same order. When every uploaded voice verifies, the model is stamped source=voice_design; an invalid signature rejects the request.",
-                    "title": "Voice Design Signatures"
-                  },
-                  "tags": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Model tags",
-                    "title": "Tags"
-                  },
-                  "enhance_audio_quality": {
-                    "default": true,
-                    "description": "Enhance audio quality",
-                    "title": "Enhance Audio Quality",
-                    "type": "boolean"
-                  },
-                  "generate_sample": {
-                    "anyOf": [
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
-                    "title": "Generate Sample"
-                  }
-                },
-                "required": [
-                  "type",
-                  "title",
-                  "train_mode",
-                  "voices"
-                ],
-                "type": "object"
-              }
-            },
             "multipart/form-data": {
-              "schema": {
-                "properties": {
-                  "visibility": {
-                    "default": "private",
-                    "description": "Model visibility. Public requests are downgraded to private; use the web publish flow to publish publicly. Unlist allows anyone with the link to access, while private is visible only to the creator.",
-                    "enum": [
-                      "public",
-                      "unlist",
-                      "private"
-                    ],
-                    "title": "Visibility",
-                    "type": "string"
-                  },
-                  "type": {
-                    "const": "tts",
-                    "description": "Model type, tts is for text to speech",
-                    "title": "Type",
-                    "type": "string"
-                  },
-                  "title": {
-                    "description": "Model title or name",
-                    "title": "Title",
-                    "type": "string"
-                  },
-                  "description": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model description",
-                    "title": "Description"
-                  },
-                  "cover_image": {
-                    "anyOf": [
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Model cover image, this is required if the model is public",
-                    "title": "Cover Image"
-                  },
-                  "train_mode": {
-                    "const": "fast",
-                    "description": "Model train mode, for TTS model, fast means model instantly available after creation",
-                    "title": "Train Mode",
-                    "type": "string"
-                  },
-                  "voices": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "format": "binary",
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "minItems": 1,
-                        "type": "array"
-                      },
-                      {
-                        "format": "binary",
-                        "type": "string"
-                      }
-                    ],
-                    "description": "Upload voices files that will be used to tune the model",
-                    "title": "Voices"
-                  },
-                  "texts": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "maxItems": 20,
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Texts corresponding to the voices, if unspecified, ASR will be performed on the voices",
-                    "title": "Texts"
-                  },
-                  "voice_design_signatures": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Signatures from /v1/voice-design candidates, one per voice in the same order. When every uploaded voice verifies, the model is stamped source=voice_design; an invalid signature rejects the request.",
-                    "title": "Voice Design Signatures"
-                  },
-                  "tags": {
-                    "anyOf": [
-                      {
-                        "items": {
-                          "type": "string"
-                        },
-                        "type": "array"
-                      },
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "description": "Model tags",
-                    "title": "Tags"
-                  },
-                  "enhance_audio_quality": {
-                    "default": true,
-                    "description": "Enhance audio quality",
-                    "title": "Enhance Audio Quality",
-                    "type": "boolean"
-                  },
-                  "generate_sample": {
-                    "anyOf": [
-                      {
-                        "type": "boolean"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ],
-                    "default": null,
-                    "description": "Verified Voice Design uploads reuse the first preview unless false. Other uploads generate a new sample only when true.",
-                    "title": "Generate Sample"
-                  }
-                },
-                "required": [
-                  "type",
-                  "title",
-                  "train_mode",
-                  "voices"
-                ],
-                "type": "object"
-              }
-            },
-            "application/msgpack": {
               "schema": {
                 "properties": {
                   "visibility": {
@@ -7937,6 +8708,24 @@
               }
             }
           },
+          "400": {
+            "description": "Bad request syntax or unsupported method",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorMessage"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ModelProtectedNameError"
+                    }
+                  ]
+                }
+              }
+            }
+          },
           "401": {
             "description": "No permission -- see authorization schemes",
             "headers": {},
@@ -8005,6 +8794,187 @@
                   "required": [
                     "status",
                     "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Nothing matches the given URI",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Request timed out; try again later",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Entity is too large",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Entity body in unsupported format",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "default": null,
+                      "title": "Reason"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message"
+                  ],
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "status": {
+                      "title": "Status",
+                      "type": "integer"
+                    },
+                    "message": {
+                      "title": "Message",
+                      "type": "string"
+                    },
+                    "errors": {
+                      "items": {
+                        "$ref": "#/components/schemas/ValidationErrorItem"
+                      },
+                      "title": "Errors",
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "message",
+                    "errors"
                   ],
                   "type": "object"
                 }
@@ -8533,6 +9503,7 @@
                       }
                     ],
                     "default": null,
+                    "description": "Model tags. Omit to keep the current tags; send an empty list to clear them.",
                     "title": "Tags"
                   }
                 },
@@ -8612,6 +9583,7 @@
                       }
                     ],
                     "default": null,
+                    "description": "Model tags. Omit to keep the current tags; send an empty list to clear them.",
                     "title": "Tags"
                   }
                 },
@@ -8691,6 +9663,7 @@
                       }
                     ],
                     "default": null,
+                    "description": "Model tags. Omit to keep the current tags; send an empty list to clear them.",
                     "title": "Tags"
                   }
                 },
@@ -8770,6 +9743,7 @@
                       }
                     ],
                     "default": null,
+                    "description": "Model tags. Omit to keep the current tags; send an empty list to clear them.",
                     "title": "Tags"
                   }
                 },
@@ -8779,8 +9753,8 @@
           }
         },
         "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
+          "204": {
+            "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
           "401": {
@@ -8920,8 +9894,8 @@
           }
         ],
         "responses": {
-          "200": {
-            "description": "Request fulfilled, document follows",
+          "204": {
+            "description": "Request fulfilled, nothing follows",
             "headers": {}
           },
           "401": {
@@ -9145,6 +10119,12 @@
             "title": "Team Id",
             "type": "string"
           },
+          "product": {
+            "default": "fish_audio",
+            "description": "Normalized product slug, e.g. fish_audio or fish_ai.",
+            "title": "Product",
+            "type": "string"
+          },
           "occurred_at": {
             "description": "When the action happened (UTC).",
             "format": "date-time",
@@ -9285,14 +10265,15 @@
       "AuditLogV1Actor": {
         "properties": {
           "type": {
-            "description": "user, api_key, deploy_token, system or anonymous.",
+            "description": "user, api_key, deploy_token, service_account, system, anonymous or support.",
             "enum": [
               "user",
               "api_key",
               "deploy_token",
               "system",
               "anonymous",
-              "support"
+              "support",
+              "service_account"
             ],
             "title": "Type",
             "type": "string"
@@ -9307,7 +10288,7 @@
               }
             ],
             "default": null,
-            "description": "The user, API key or deploy token ID. Never a secret.",
+            "description": "The user, API key, deploy token or service account ID. Never a secret.",
             "title": "Id"
           },
           "label": {
@@ -9465,17 +10446,140 @@
         "title": "CreateEphemeralTokenRequest",
         "type": "object"
       },
-      "ASRSegment": {
+      "ValidationErrorItem": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "in": {
+            "enum": [
+              "body",
+              "query",
+              "header",
+              "cookie"
+            ],
+            "title": "In",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "in",
+          "code",
+          "message"
+        ],
+        "title": "ValidationErrorItem",
+        "type": "object"
+      },
+      "ASRResponseEntity": {
+        "description": "A transcript. A field that is not returned is absent from the JSON, never `null`; do not depend on the order of the keys. With `transcribe-1`, rely on `text`, `duration`, `segments`, `language` and `language_code`: speaker markers, `speaker_turns` and `request_id` are features of the Pro models (`transcribe-1-pro`, `transcribe-2-pro`).",
         "properties": {
           "text": {
+            "description": "The full transcript. With the Pro models it carries inline speaker markers such as `<|speaker:0|>` (none with `diarize=false`) and, unless `tag_audio_events=false`, bracketed emotion and vocal-event cues such as `[laughter]`. Text before the first marker belongs to the first turn, and unless you send `diarize=false`, a transcript without markers comes from one speaker (speaker 0). Do not depend on the exact spacing around markers.",
+            "title": "Text",
+            "type": "string"
+          },
+          "duration": {
+            "description": "Length of the audio in seconds, including silence.",
+            "title": "Duration",
+            "type": "number"
+          },
+          "segments": {
+            "description": "Word-level timestamps. Empty (`[]`) when `ignore_timestamps` is `true` (the default), when no speech was found, or when timing is temporarily unavailable.",
+            "items": {
+              "$ref": "#/components/schemas/ASRSegment"
+            },
+            "title": "Segments",
+            "type": "array"
+          },
+          "speaker_turns": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ASRSpeakerTurn"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pro models only. The transcript as timed speaker turns, in order. Returned when `ignore_timestamps` is `false` and `diarize` is not `false`, and absent otherwise; `[]` when no speech was found. When you request timestamps, prefer it over parsing the markers in `text`.",
+            "title": "Speaker Turns"
+          },
+          "language_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language as a two-letter ISO 639-1 code, such as `en`. Omitted when unknown. If the language cannot be determined and you sent a `language` hint, this reports your hint. With `transcribe-2-pro` it reports the language of a hint the model recognizes, such as `pt` for `pt-BR`, when the transcript agrees with it. A response reports one language, even for a recording that switches languages.",
+            "title": "Language Code"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The language's English name, such as `English`, for display; use `language_code` in code. With `transcribe-2-pro`, the language of your `language` hint when the model recognizes it and the transcript agrees with it. Omitted when it cannot be determined.",
+            "title": "Language"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pro models only. A unique ID for this request, also returned in the `x-request-id` response header and in Pro model error bodies. Include it when you contact support.",
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "text",
+          "duration",
+          "segments"
+        ],
+        "title": "ASRResponseEntity",
+        "type": "object"
+      },
+      "ASRSegment": {
+        "description": "One timed unit of the transcript, usually a word (a character or a few in languages written without spaces). It has no punctuation, speaker markers or cues, and can be normalized (`35` for `3.5`), so it does not always match `text` character for character. `start` can equal `end`. Segments carry no speaker.",
+        "properties": {
+          "text": {
+            "description": "The text of the unit.",
             "title": "Text",
             "type": "string"
           },
           "start": {
+            "description": "Start time, in seconds.",
             "title": "Start",
             "type": "number"
           },
           "end": {
+            "description": "End time, in seconds.",
             "title": "End",
             "type": "number"
           }
@@ -9486,6 +10590,194 @@
           "end"
         ],
         "title": "ASRSegment",
+        "type": "object"
+      },
+      "ASRSpeakerTurn": {
+        "description": "One speaker turn: who said which part of `text`, and when. Turns are listed in the order they occur; consecutive turns can have the same speaker, and turns are not guaranteed to be contiguous or non-overlapping.",
+        "properties": {
+          "speaker": {
+            "description": "The speaker label, `speaker:N`, where `N` matches the `<|speaker:N|>` marker in `text`. Labels identify speakers within one response only: they are not names, and the same label in two responses is not the same person.",
+            "examples": [
+              "speaker:0"
+            ],
+            "title": "Speaker",
+            "type": "string"
+          },
+          "text": {
+            "description": "The turn's speech, without speaker markers. Keeps emotion and vocal-event cues unless `tag_audio_events` is `false`.",
+            "title": "Text",
+            "type": "string"
+          },
+          "start": {
+            "description": "Start of the turn, in seconds, from the word timestamps. When word timing is unavailable (`segments` is empty) turn times are approximate and can cover the whole recording.",
+            "title": "Start",
+            "type": "number"
+          },
+          "end": {
+            "description": "End of the turn, in seconds.",
+            "title": "End",
+            "type": "number"
+          }
+        },
+        "required": [
+          "speaker",
+          "text",
+          "start",
+          "end"
+        ],
+        "title": "ASRSpeakerTurn",
+        "type": "object"
+      },
+      "ASRErrorEntity": {
+        "description": "An error. Errors from the Pro models carry `status`, `message`, `code` and `request_id`; platform errors (authentication, credit, concurrency) and `transcribe-1` errors carry `status` and `message` only. Some errors from the network edge, such as some 413 and 5xx responses, have no JSON body: handle them by HTTP status.",
+        "properties": {
+          "status": {
+            "description": "The HTTP status code.",
+            "title": "Status",
+            "type": "integer"
+          },
+          "message": {
+            "description": "A human-readable description of the problem. Do not parse it.",
+            "title": "Message",
+            "type": "string"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pro models only. A stable, machine-readable error class: branch on it, not on `message`. One of `invalid_request`, `invalid_parameter`, `invalid_audio`, `audio_too_long`, `audio_too_short`, `request_too_large`, `unsupported_media_type`, `upstream_rejected`, `internal_error`, `upstream_unavailable`, `upstream_timeout`, `excessive_repetition` or `diarization_failed`. New codes may be added: handle an unknown code by its HTTP status.",
+            "title": "Code"
+          },
+          "request_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pro models only. The request's ID, as in a successful response.",
+            "title": "Request Id"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ASRErrorEntity",
+        "type": "object"
+      },
+      "ASRRealtimeServerMessage": {
+        "additionalProperties": true,
+        "description": "A message the server sends: one MessagePack map in a binary frame. `type` names the message; its other fields are described on the protocol page (https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime). Ignore fields and message types you do not know: version 1 only ever adds them.",
+        "examples": [
+          {
+            "audio_end_ms": 2880,
+            "audio_start_ms": 300,
+            "degraded": false,
+            "language": "English",
+            "language_code": "en",
+            "reason": "eot",
+            "seq": 6,
+            "text": "What's the weather like?",
+            "turn_index": 0,
+            "turn_kind": "user",
+            "type": "committed",
+            "user_turn": true
+          }
+        ],
+        "properties": {
+          "type": {
+            "description": "The message type: one of `session_started`, `speech_start`, `user_turn_taken`, `draft`, `eager_end_of_turn`, `turn_resumed`, `user_backchannel`, `committed`, `vad`, `eot_prob`, `configured`, `progress`, `error`, `session_done`. New types may be added; ignore a type you do not know.",
+            "examples": [
+              "session_started",
+              "speech_start",
+              "user_turn_taken",
+              "draft",
+              "eager_end_of_turn",
+              "turn_resumed",
+              "user_backchannel",
+              "committed",
+              "vad",
+              "eot_prob",
+              "configured",
+              "progress",
+              "error",
+              "session_done"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "seq": {
+            "description": "Increases by one per server message within the session.",
+            "minimum": 0,
+            "title": "Seq",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type",
+          "seq"
+        ],
+        "title": "ASRRealtimeServerMessage",
+        "type": "object"
+      },
+      "ASRRealtimeClientMessage": {
+        "additionalProperties": true,
+        "description": "A message the client sends: one MessagePack map in a binary frame. `type` names the message; its other fields are described on the protocol page (https://docs.fish.audio/api-reference/endpoint/websocket/asr-realtime).",
+        "examples": [
+          {
+            "audio": {
+              "channels": 1,
+              "format": "pcm_s16le",
+              "sample_rate": 16000
+            },
+            "results": {
+              "drafts": true
+            },
+            "turn_detection": {
+              "eager": true,
+              "mode": "auto"
+            },
+            "type": "config"
+          },
+          {
+            "data": "<raw PCM bytes>",
+            "type": "audio"
+          },
+          {
+            "type": "audio_done"
+          }
+        ],
+        "properties": {
+          "type": {
+            "description": "`config` first, within 10 seconds of connecting; then `audio` (raw 16-bit little-endian PCM in `data`, as MessagePack `bin`), plus `finalize`, `configure`, `context_add`, `keepalive` and `agent_speaking` at any time; `audio_done` when there is no more audio.",
+            "enum": [
+              "config",
+              "audio",
+              "finalize",
+              "configure",
+              "context_add",
+              "keepalive",
+              "audio_done",
+              "agent_speaking"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "ASRRealtimeClientMessage",
         "type": "object"
       },
       "PronunciationDictionaryV1Entity": {
@@ -10076,6 +11368,390 @@
         "title": "PronunciationDictionaryV1CompareRow",
         "type": "object"
       },
+      "BillingUsagePricingBasis": {
+        "properties": {
+          "discounts": {
+            "const": "after_discounts",
+            "default": "after_discounts",
+            "description": "Effective rates already reflect contracted, tier, and promotional discounts.",
+            "title": "Discounts",
+            "type": "string"
+          },
+          "credits": {
+            "const": "broken_out",
+            "default": "broken_out",
+            "description": "cost_usd is reported before credits; covered_by_credits_usd, paid_from_balance_usd, overage_usd, and net_of_credits_usd break out funding.",
+            "title": "Credits",
+            "type": "string"
+          },
+          "invoice_authoritative": {
+            "const": true,
+            "default": true,
+            "description": "Invoices remain authoritative and may include minimums, fixed fees, overage premiums, deferred lines, offsets, and adjustments.",
+            "title": "Invoice Authoritative",
+            "type": "boolean"
+          },
+          "description": {
+            "default": "cost_usd is metered usage valued at your effective rates (after refunds and contracted, tier, or promotional rate discounts), before applying credit packages or prepaid balance. covered_by_credits_usd is the portion covered by included, contract, grant, or trial credit packages; paid_from_balance_usd is debited from prepaid API credit; overage_usd is metered usage beyond credits and balance; net_of_credits_usd equals paid_from_balance_usd + overage_usd. Invoices are authoritative and may additionally include monthly minimums, fixed platform fees, overage premiums, deferred usage lines (pricing='deferred_to_invoice'), invoice offsets, and adjustments. Past days may be restated due to refunds, late usage settlement, or credit adjustments; re-pull the trailing 7 days on each scheduled run. Days with source='legacy_stats' come from pre-ledger historical usage counters where credit/balance/overage splits are null.",
+            "description": "Human-readable explanation of how costs, credits, and restatements are defined.",
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "title": "BillingUsagePricingBasis",
+        "type": "object"
+      },
+      "BillingUsageSummary": {
+        "properties": {
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total metered usage cost in USD across available days in the requested window (after rate discounts and refunds, before credits). Null when no requested day has available usage data.",
+            "title": "Cost Usd"
+          },
+          "covered_by_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total USD covered by credit packages across the window. Null when any available day in the window lacks ledger funding breakdown.",
+            "title": "Covered By Credits Usd"
+          },
+          "paid_from_balance_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total USD debited from prepaid API credit balance across the window. Null when any available day in the window lacks ledger funding breakdown.",
+            "title": "Paid From Balance Usd"
+          },
+          "overage_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total metered overage in USD beyond credits and balance across the window. Null when any available day in the window lacks ledger funding breakdown.",
+            "title": "Overage Usd"
+          },
+          "net_of_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Total USD not covered by credit packages (paid_from_balance_usd + overage_usd). Null when any available day in the window lacks ledger funding breakdown.",
+            "title": "Net Of Credits Usd"
+          }
+        },
+        "required": [
+          "cost_usd",
+          "covered_by_credits_usd",
+          "paid_from_balance_usd",
+          "overage_usd",
+          "net_of_credits_usd"
+        ],
+        "title": "BillingUsageSummary",
+        "type": "object"
+      },
+      "BillingUsageDay": {
+        "properties": {
+          "date": {
+            "description": "UTC calendar date (`YYYY-MM-DD`).",
+            "title": "Date",
+            "type": "string"
+          },
+          "available": {
+            "description": "True when usage data is available for this UTC day; false for dates prior to retained billing history.",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ledger",
+                  "legacy_stats"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Backing data source for this day (`ledger` or `legacy_stats`); null when `available` is false.",
+            "title": "Source"
+          },
+          "is_partial": {
+            "description": "True only for the current in-progress UTC day; false for completed UTC days.",
+            "title": "Is Partial",
+            "type": "boolean"
+          },
+          "last_changed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "UTC timestamp when this day's figures were last materialized or computed live. Changes when a past day is restated.",
+            "title": "Last Changed At"
+          },
+          "cost_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Total metered usage cost for this UTC day in USD dollars; null when `available` is false.",
+            "title": "Cost Usd"
+          },
+          "covered_by_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Total USD covered by credit packages on this day; null for `legacy_stats` or unavailable days.",
+            "title": "Covered By Credits Usd"
+          },
+          "paid_from_balance_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Total USD debited from prepaid API credit balance on this day; null for `legacy_stats` or unavailable days.",
+            "title": "Paid From Balance Usd"
+          },
+          "overage_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Total metered overage in USD on this day; null for `legacy_stats` or unavailable days.",
+            "title": "Overage Usd"
+          },
+          "net_of_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Total USD not covered by credit packages (`paid_from_balance_usd + overage_usd`); null for `legacy_stats` or unavailable days.",
+            "title": "Net Of Credits Usd"
+          },
+          "items": {
+            "description": "Per-model/SKU (or per-product when `group_by=product`) breakdown for this UTC day.",
+            "items": {
+              "$ref": "#/components/schemas/BillingUsageItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "available",
+          "is_partial"
+        ],
+        "title": "BillingUsageDay",
+        "type": "object"
+      },
+      "BillingUsageItem": {
+        "properties": {
+          "product": {
+            "description": "Product family (for example `tts`, `asr`, `agent`, `agent-llm`, `voice-design`, `sound-effects`).",
+            "title": "Product",
+            "type": "string"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Canonical model or channel name within the product; null when grouped by product or not applicable.",
+            "title": "Model"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional billing subcategory (such as token category for `agent-llm` items).",
+            "title": "Category"
+          },
+          "sku": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Canonical billing SKU (`<product>:<model>` or `<product>:<model>:<category>`); null when grouped by product.",
+            "title": "Sku"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Metering unit for `quantity` (for example `bytes`, `chars`, `seconds`, `tokens`, `requests`, `usd`); null when mixed across a product rollup.",
+            "title": "Unit"
+          },
+          "pricing": {
+            "description": "How this line was priced: `metered` (ordinary priced usage), `included_free` (free tier or contracted free window), or `deferred_to_invoice` (metered at $0 at call time and priced on the period-end invoice).",
+            "enum": [
+              "metered",
+              "included_free",
+              "deferred_to_invoice"
+            ],
+            "title": "Pricing",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Refund-adjusted metered quantity in `unit` as an exact decimal string; null when unavailable or mixed across units.",
+            "title": "Quantity"
+          },
+          "cost_usd": {
+            "description": "Effective usage cost in USD dollars (exact decimal string, after rate discounts and refunds, before credits).",
+            "title": "Cost Usd",
+            "type": "string"
+          },
+          "covered_by_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Portion of `cost_usd` covered by credit packages (exact decimal string; null for `legacy_stats` days).",
+            "title": "Covered By Credits Usd"
+          },
+          "paid_from_balance_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Portion of `cost_usd` debited from prepaid API credit balance (exact decimal string; null for `legacy_stats` days).",
+            "title": "Paid From Balance Usd"
+          },
+          "overage_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Portion of `cost_usd` recorded as overage beyond credits and balance (exact decimal string; null for `legacy_stats` days).",
+            "title": "Overage Usd"
+          },
+          "net_of_credits_usd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Portion of `cost_usd` not covered by credits (`paid_from_balance_usd + overage_usd`; null for `legacy_stats` days).",
+            "title": "Net Of Credits Usd"
+          }
+        },
+        "required": [
+          "product",
+          "pricing",
+          "cost_usd"
+        ],
+        "title": "BillingUsageItem",
+        "type": "object"
+      },
       "TTSRequest": {
         "description": "Request body for text-to-speech synthesis. Supports single-speaker synthesis on all compatible TTS models. Multi-speaker dialogue synthesis is available with `s3-pro`, `s3-pro-free`, the S2 family (`s2-pro`, `s2.1-pro`), and `drama-3`, not `s1`.\n\n## Single Speaker\nProvide either `reference_id` (string) pointing to a voice model, or `references` (array of ReferenceAudio) for zero-shot cloning.\n\n## Multiple Speakers (Dialogue \u2014 `s3-pro`, `s3-pro-free`, S2 family and `drama-3`)\nFor multi-speaker synthesis, provide:\n- `reference_id`: array of voice model IDs, e.g., [\"speaker-0-id\", \"speaker-1-id\"]\n- `text`: use speaker tags `<|speaker:0|>`, `<|speaker:1|>`, etc. to indicate speaker changes, e.g., \"<|speaker:0|>Hello!<|speaker:1|>Hi there!\"\n\nAlternatively, for zero-shot multi-speaker:\n- `references`: 2D array where each inner array contains references for one speaker\n- `reference_id`: array of identifiers (can be arbitrary strings for zero-shot)\n\n## Example (Multi-Speaker with Model IDs)\n```json\n{\n  \"text\": \"<|speaker:0|>Good morning!<|speaker:1|>Good morning! How are you?<|speaker:0|>I'm great, thanks!\",\n  \"reference_id\": [\"model-id-alice\", \"model-id-bob\"]\n}\n```",
         "properties": {
@@ -10352,7 +12028,7 @@
         "type": "object"
       },
       "ProsodyControl": {
-        "description": "Controls for adjusting the prosody (rhythm and intonation) of generated speech.",
+        "description": "Controls for adjusting the prosody (rhythm and intonation) of generated speech. Free developer models (`s3-pro-free`, `s2.1-pro-free`) only support default speed (1.0) and volume (0.0) and return 400 if custom speed or volume values are passed.",
         "properties": {
           "speed": {
             "default": 1,
@@ -12068,6 +13744,60 @@
         ],
         "title": "AuthorEntity",
         "type": "object"
+      },
+      "ErrorMessage": {
+        "properties": {
+          "status": {
+            "title": "Status",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "ErrorMessage",
+        "type": "object"
+      },
+      "ModelProtectedNameError": {
+        "properties": {
+          "code": {
+            "const": "protected_name",
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "name"
+        ],
+        "title": "ModelProtectedNameError",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -12079,7 +13809,7 @@
   },
   "x-source": {
     "url": "https://docs.fish.audio/api-reference/openapi.json",
-    "sha256": "522e8ca9a4129a1965919c88ff403372f6d20fb712828ce7d32d5c2a94f42577",
-    "fetch_date": "2026-12-15"
+    "sha256": "3656da44736ae50f9c31aaf5f350315ef915265c6f3f32aab5e569e77a641bc6",
+    "fetch_date": "2026-12-25"
   }
 }
