@@ -73,10 +73,12 @@ synthesis, but never applying it without the user's approval), and leave the old
 For multi-voice casting and timeline editing, hand off to Fish Audio's Story Studio through
 Fish's own MCP server or web app. It signs in to the user's Fish account with OAuth, not this
 plugin's API key, and spends the Fish app plan's credits, separate from API credits.
-On Hermes 0.21.7 or newer, the README's MCP setup command is:
+On Hermes 1.0 or newer, the README's MCP setup command is:
 
 ```sh
-hermes mcp add fish-audio --url https://api.fish.audio/mcp --auth oauth --connect-timeout 180
+hermes mcp add fish-audio --url https://api.fish.audio/mcp --auth oauth
 ```
+
+On Hermes 0.21.7 to 0.23.6, add `--connect-timeout 180`.
 
 Let the user choose that handoff; do not synthesize the same chapter through both tools.
