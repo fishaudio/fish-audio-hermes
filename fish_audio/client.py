@@ -114,8 +114,12 @@ def _tts_body(params):
     body = {k: v for k, v in params.items() if k not in {"model", "model_defaulted", "base_url", "streaming"}}
     model = models.effective_model(params["model"])
     family = next(row["family"] for row in models.MODELS if row["id"] == model)
-    if body.get("latency") == "low" and models.is_free_model(model):
-        body["latency"] = "balanced"
+    if models.is_free_model(model):
+        if body.get("latency") == "low":
+            body["latency"] = "balanced"
+        if "prosody" in body:
+            # The free model does not support a custom speed or volume; leave them out so it speaks at its defaults.
+            body["prosody"] = {k: v for k, v in body["prosody"].items() if k not in {"speed", "volume"}}
     body["text"] = adapt_tags(body["text"], family)
     return body
 

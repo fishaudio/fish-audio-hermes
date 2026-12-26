@@ -133,6 +133,10 @@ def _speak(args, key, base, session, *, record_media=True):
         del result["model"]  # A wallet-chosen default follows the operator's wallet, which the agent's users don't see.
     elif defaulted and models.is_free_model(model):
         result["notice"] = settings.free_model_notice()
+    if models.is_free_model(model) and "model" in result and (
+            params["prosody"]["speed"] != 1 or params["prosody"].get("volume", 0) != 0):
+        result["notice"] = " ".join(filter(None, (result.get("notice"),
+                                    f"{model} speaks at normal speed and volume; the speed or volume setting was not applied.")))
     try:
         usage = account_tool.estimate({"text": params["text"], "model": model}, operator=settings.operator_account())
         result["usage"] = {k: v for k, v in usage.items() if k in {"model", "billable_bytes", "usd_estimate", "unit_price"}}

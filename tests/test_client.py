@@ -179,6 +179,21 @@ def test_error_body_bounded_and_closed(tmp_path):
     assert stream.closed
 
 
+@pytest.mark.parametrize("model,sent", [
+    ("s3-pro", {"speed": 1.4, "volume": 3, "normalize_loudness": False}),
+    ("s3-pro-free", {"normalize_loudness": False}), ("s2.1-pro-free", {"normalize_loudness": False}),
+])
+def test_free_model_omits_speed_and_volume(tmp_path, model, sent):
+    prosody = {"speed": 1.4, "volume": 3, "normalize_loudness": False}
+    params = {**PARAMS, "model": model, "prosody": prosody}
+    with respx.mock(assert_all_called=True) as mock:
+        route = mock.post(URL).respond(content=b"audio")
+        call(tmp_path / "out.mp3", params)
+        assert b"".join(client.tts_pcm(params, "test-key", "https://api.fish.audio")) == b"audio"
+        assert [json.loads(c.request.content)["prosody"] for c in route.calls] == [sent, sent]
+    assert prosody == {"speed": 1.4, "volume": 3, "normalize_loudness": False}
+
+
 def test_client_zero_and_cap(tmp_path, monkeypatch):
     monkeypatch.setattr(client, "atomic_write", lambda path, chunks: media.atomic_write(path, chunks, cap=4))
     for content in (b"", b"12345"):

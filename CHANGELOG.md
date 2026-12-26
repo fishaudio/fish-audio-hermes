@@ -4,6 +4,7 @@
 
 - **Fixed:** one dictation vocabulary term that Fish refuses for recordings, such as `C<T>` or `[draft]`, no longer makes every voice note and `fish_transcribe` call fail. The plugin leaves such terms out, and if Fish still refuses the list it transcribes without the vocabulary.
 - **Fixed:** when Fish refuses a recording because it is longer than 60 minutes or too short, or because of a transcription setting, the message now says so instead of "could not decode this audio".
+- **Fixed:** `s3-pro-free` does not support a custom speed or volume, so the plugin now leaves both out of requests to it. A reading speed or volume you set can no longer make speech fail on that model: it speaks at normal speed and volume, and `fish_speak` says so in its result.
 
 ## 1.18.2 — 2026-12-17
 
