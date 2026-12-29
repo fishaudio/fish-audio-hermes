@@ -6,9 +6,57 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { nav } from './desktop/cdp.mjs'
 
 const source = name => fs.readFileSync(new URL(`./desktop/${name}`, import.meta.url), 'utf8')
 const conv = source('conv.mjs'), run = source('run.mjs')
+
+test('first-run setup waits for the new document before opening Plugins', async () => {
+  const start = run.indexOf('async function setup('), end = run.indexOf('async function enableDesktopHalf(', start)
+  let loaded = false
+  const page = {
+    async evaluate(fn) { return typeof fn === 'function' },
+    async waitForLoadState() {}, // The old document has already loaded.
+    async reload({ waitUntil }) {
+      assert.equal(waitUntil, 'domcontentloaded')
+      await new Promise(resolve => setImmediate(resolve))
+      loaded = true
+    },
+  }
+  const setup = vm.runInNewContext(run.slice(start, end) + '\nsetup', {
+    SHIM: '', SKIP_FIRST_RUN: '', c: { clickText: async () => {} },
+    enableDesktopHalf: () => assert.equal(loaded, true),
+  })
+  await setup({ page, cdp: { send: async () => {} } })
+})
+
+test('nav retries the same hash once after a reload destroys the page context', async () => {
+  const hash = '#/capabilities?tab=plugins&plugin=fish-audio'
+  const steps = []
+  const page = {
+    async evaluate(fn, target) {
+      steps.push(target)
+      if (steps.length === 1) throw Error('page.evaluate: Execution context was destroyed, most likely because of a navigation')
+    },
+    async waitForLoadState(state) { steps.push(state) },
+  }
+  await nav({ page }, hash)
+  assert.deepEqual(steps, [hash, 'domcontentloaded', hash])
+})
+
+test('nav propagates unrelated errors and stops after a second reload', async () => {
+  for (const [message, attempts] of [['page closed', 1], ['Execution context was destroyed', 2]]) {
+    let calls = 0
+    const error = Error(message)
+    const page = {
+      async evaluate() { calls++; throw error },
+      async waitForLoadState() {},
+    }
+    await assert.rejects(nav({ page }, '#/'), err => err === error)
+    assert.equal(calls, attempts)
+  }
+})
+
 function renderer() {
   let now = 0, tick
   class Context extends EventTarget {
