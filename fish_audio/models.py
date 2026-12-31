@@ -21,10 +21,6 @@ MODEL_CATALOG = [
 # TTS picker view of the single catalog; other model kinds never enter synthesis.
 MODELS = [row for row in MODEL_CATALOG if row["kind"] == "tts"]
 PRICE_AS_OF = "2026-12-05"
-# Fish's launch prices for the transcribe-2 models run "through December 31, 2026"; Fish dates the realtime list price
-# from 2027-01-01 08:00 UTC, and the batch model uses the same instant here.
-STT2_LAUNCH_ENDS = datetime(2027, 1, 1, 8, 0, tzinfo=timezone.utc)
-STT2_LAUNCH_USD = {"transcribe-2-pro": 0.06, "transcribe-stream-2": 0.12}
 DRAMA3_LAUNCH_ENDS = datetime(2026, 12, 15, 8, 0, tzinfo=timezone.utc)
 PRICE_SOURCE = "https://docs.fish.audio/developer-guide/models-pricing/pricing-and-rate-limits"
 MODEL_ALIASES = {"drama-3-preview": "drama-3", "s2.1-pro-free": FREE_MODEL}
@@ -78,17 +74,13 @@ def pricing(now=None, *, include_prices=True):
                  "Free under fair-use limits; requests may improve Fish's models." if is_free_model(ident) else
                  "From 2026-12-31 served and billed as s3-pro." if ident == "s1" else
                  "From 2026-12-31 served and billed as transcribe-2-pro." if ident == "transcribe-1" else
-                 f"List price ${row['usd']}; launch price ${STT2_LAUNCH_USD[ident]} until 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else
-                 "Preview." if row["kind"] == "realtime_stt" else "")
+                 "Preview." if ident == "transcribe-stream-1" else "")
         result = {k: row[k] for k in ("id", "kind", "use", "retires") if k in row}
         result["notes"] = notes if include_prices else (
             "Deprecated; from 2026-12-31 use s3-pro." if ident == "s1" else
-            "Launch period ends 2026-12-15T08:00:00Z." if ident == "drama-3" else
-            "Launch period ends 2027-01-01T08:00:00Z." if ident in STT2_LAUNCH_USD else notes)
+            "Launch period ends 2026-12-15T08:00:00Z." if ident == "drama-3" else notes)
         if include_prices:
             usd = 10 if ident == "drama-3" and now < DRAMA3_LAUNCH_ENDS else row["usd"]
-            if ident in STT2_LAUNCH_USD and now < STT2_LAUNCH_ENDS:
-                usd = STT2_LAUNCH_USD[ident]
             result.update(price={"usd": usd, "unit": row["unit"]}, price_as_of=PRICE_AS_OF, source=PRICE_SOURCE)
         rows.append(result)
     return rows

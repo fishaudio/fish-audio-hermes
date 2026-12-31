@@ -356,9 +356,8 @@ including a degraded turn, an early close or no final answer within 15 seconds o
 The session opens with the first audio and closes once Fish confirms the last words, usually about a second after
 you stop; if Fish never confirms, the plugin stops waiting after 15 seconds (a recording Hermes cancels or discards
 closes 30 seconds after its last audio, because Hermes gives the plugin no cancel signal). Fish bills per hour of
-open session, per second, including silence and that final wait: `transcribe-stream-2` is $0.12 per session hour
-until 2027-01-01 08:00 UTC and $0.26 after (about $0.0007 for a 10-second dictation plus its final second at the
-later price); `transcribe-stream-1` is $0.36. Microphone PCM streams to
+open session, per second, including silence and that final wait: `transcribe-stream-2` is $0.26 per session hour
+(about $0.0008 for a 10-second dictation plus its final second); `transcribe-stream-1` is $0.36. Microphone PCM streams to
 `wss://api.fish.audio/v1/asr/realtime`. Set `plugins.entries.fish-audio.settings.live_transcription: compat` to use
 the old ElevenLabs-compatible endpoint with phrase captions and billing per committed phrase.
 Set `dictation_terms` to a comma-separated list of names, products and jargon (up to 100 terms of up to 32
@@ -372,7 +371,7 @@ Remote self-hosted endpoints and plugin-host isolation keep file transcription; 
 live audio. On `transcribe-stream-2` the Hermes language hint is sent as Fish's `language_hints`; prompt hints are
 ignored on both endpoints.
 
-File transcription defaults to `transcribe-2-pro` ($0.06 per audio hour until 2027-01-01 08:00 UTC, then $0.16);
+File transcription defaults to `transcribe-2-pro` ($0.16 per audio hour);
 `transcribe-1-pro` ($0.36) stays available. `transcribe-1` is deprecated and retires on 2026-12-31; from then Fish
 serves and bills its requests as `transcribe-2-pro`. Choose `transcribe-2-pro`. The plugin never rewrites your
 configured model.

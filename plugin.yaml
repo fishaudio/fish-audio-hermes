@@ -42,7 +42,7 @@ config_schema:
     choices: [transcribe-stream-2, transcribe-stream-1]
     default: transcribe-stream-2
     label: "Live dictation model"
-    description: "Fish model for the realtime endpoint. transcribe-stream-2 (recommended): $0.12 per session hour until 2027-01-01, then $0.26. transcribe-stream-1 (Preview): $0.36 per session hour."
+    description: "Fish model for the realtime endpoint. transcribe-stream-2 (recommended): $0.26 per session hour. transcribe-stream-1 (Preview): $0.36 per session hour."
   dictation_terms:
     type: str
     default: ""

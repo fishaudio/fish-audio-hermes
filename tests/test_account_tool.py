@@ -106,18 +106,19 @@ def test_units_and_asr_estimates(config):
     assert call("estimate", audio_seconds=1)["model"] == "transcribe-2-pro"
 
 
-@pytest.mark.parametrize("when,pro,stream", [("2026-12-03T00:00:00+00:00", .06, .12),
-                                             ("2027-01-01T07:59:59+00:00", .06, .12),
-                                             ("2027-01-01T08:00:00+00:00", .16, .26),
-                                             ("2027-01-01T17:00:00+09:00", .16, .26)])
-def test_transcribe_2_launch_price_cutoff(config, when, pro, stream):
+@pytest.mark.parametrize("when", ["2026-12-31T23:59:59+00:00", "2027-01-01T07:59:59+00:00", "2027-01-01T08:00:00+00:00",
+                                  "2027-01-01T17:00:00+09:00"])
+def test_transcribe_2_list_prices(config, when):
     now = datetime.fromisoformat(when)
     rows = {r["id"]: r for r in models.pricing(now)}
-    assert rows["transcribe-2-pro"]["price"] == {"usd": pro, "unit": "audio hour"}
-    assert rows["transcribe-stream-2"]["price"] == {"usd": stream, "unit": "session hour"}
-    assert "launch price" in rows["transcribe-2-pro"]["notes"]
-    assert account_tool.estimate({"audio_seconds": 3600, "asr_model": "transcribe-2-pro"}, now=now)["usd_estimate"] == pytest.approx(pro)
+    assert rows["transcribe-2-pro"]["price"] == {"usd": .16, "unit": "audio hour"}
+    assert rows["transcribe-stream-2"]["price"] == {"usd": .26, "unit": "session hour"}
+    assert rows["transcribe-2-pro"]["notes"] == rows["transcribe-stream-2"]["notes"] == ""
+    assert rows["transcribe-stream-1"]["notes"] == "Preview."
+    assert account_tool.estimate({"audio_seconds": 3600, "asr_model": "transcribe-2-pro"}, now=now)["usd_estimate"] == pytest.approx(.16)
     assert rows["transcribe-1"]["notes"] == "From 2026-12-31 served and billed as transcribe-2-pro."
+    hidden = {r["id"]: r for r in models.pricing(now, include_prices=False)}
+    assert hidden["transcribe-2-pro"]["notes"] == hidden["transcribe-stream-2"]["notes"] == ""
 
 
 @pytest.mark.parametrize("args", [{}, {"text": "hi", "bytes": 2}, {"text": 3}, {"characters": -1},
