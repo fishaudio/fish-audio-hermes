@@ -12,7 +12,7 @@ from uuid import uuid4
 from . import client, hooks, media, settings
 from .errors import FishAudioError
 from .secrets import redact
-from .tool_support import ToolInputError, require, integer, voice_id
+from .tool_support import ToolInputError, require, integer, voice_id, delivery_note
 
 KINDS = {"mp3", "wav", "ogg", "webm", "flac", "mp4"}
 MIMES = {"mp3": "audio/mpeg", "wav": "audio/wav", "ogg": "audio/ogg",
@@ -185,7 +185,7 @@ def execute(args, key, base, session):
             require(settings._valid("language", args["language"]),
                     "language must be a BCP-47 tag such as en, es-MX or zh-CN: letters, digits, - and _, at most 35 characters.")
         result = {"clips": [], "text": text.strip(), "billing": "fish-audio",
-                  "note": "Include each media_tag verbatim on its own line, labelled with the voice name, and add one short line of text."}
+                  "note": delivery_note(audition=True)}
         options = {name: args[name] for name in ("model", "language") if name in args}
         for ident in resolved:
             try:

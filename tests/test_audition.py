@@ -45,7 +45,8 @@ def test_two_voices_and_saved_name_record_all_clips():
         assert [p for p, voice, _ in hooks.take("audition") if voice] == paths
         assert all(c["media_tag"] == "[[audio_as_voice]]\nMEDIA:" + c["file_path"] for c in result["clips"])
         assert "each media_tag verbatim on its own line" in result["note"]
-        assert "voice name" in result["note"] and "one short line of text" in result["note"]
+        assert "voice name" in result["note"] and "Only on Telegram streaming" in result["note"]
+        assert "separate text message" in result["note"]
 
 
 @pytest.mark.parametrize("args,error", [

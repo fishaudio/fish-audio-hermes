@@ -8,7 +8,7 @@ from . import pronunciations as pronunciation_tools
 from .models import MODELS
 from .output import _destination, _outputs, _copy_output
 from .secrets import fish_api_key
-from .tool_support import require, voice_id, run_tool, ToolInputError
+from .tool_support import require, voice_id, run_tool, ToolInputError, delivery_note, with_delivery_surface
 
 BILLING = " Calls are billed to the user's Fish Audio account."
 SPEAK_DESCRIPTION = ("Use for expressive or multi-speaker speech with Fish Audio emotion cues like [excited] "
@@ -127,8 +127,7 @@ def _speak(args, key, base, session, *, record_media=True):
         hooks.record(session, path, delivery)
     result = {"file_path": str(path), "media_tag": tag, "model": model, "voice": voice, "billing": "fish-audio",
               "delivery": delivery or "file",
-              "note": ("Include media_tag verbatim on its own line so the user receives the audio, and add one short line "
-                       "of text: a reply that is only media_tag can leave a stray \"MEDIA\" message in streaming chats.")}
+              "note": delivery_note()}
     if source == "wallet" and settings.operator_account():
         del result["model"]  # A wallet-chosen default follows the operator's wallet, which the agent's users don't see.
     elif defaulted and models.is_free_model(model):
@@ -284,5 +283,8 @@ def register(ctx):
         description = DESCRIPTIONS[name].removesuffix(BILLING) if operator else DESCRIPTIONS[name]
         schema = {"name": name, "description": description,
                   "parameters": {"type": "object", "properties": SCHEMAS[name], "required": REQUIRED[name]}}
-        ctx.register_tool(name=name, toolset="fish_audio", schema=schema, handler=globals()[name],
+        handler = globals()[name]
+        if name in {"fish_speak", "fish_voices"}:
+            handler = with_delivery_surface(handler, ctx)
+        ctx.register_tool(name=name, toolset="fish_audio", schema=schema, handler=handler,
                           check_fn=lambda: bool(fish_api_key()), description=description, emoji="🐟")

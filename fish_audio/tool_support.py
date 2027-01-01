@@ -1,12 +1,50 @@
 """Shared validation and JSON envelopes for model-facing tools."""
 import json
 import re
+from contextvars import ContextVar
+from functools import wraps
 
 from . import settings
 from .errors import FishAudioError
 from .media import InputFileError
 from .secrets import fish_api_key, redact
 from .tts import setup_message
+
+_delivery_surface = ContextVar("fish_audio_delivery_surface", default="")
+
+
+def delivery_note(*, audition=False):
+    prefix = ("Include each media_tag verbatim on its own line. " if audition else
+              "Include media_tag verbatim on its own line so the user receives the audio. ")
+    surface = _delivery_surface.get()
+    if surface == "telegram":
+        instruction = ('For Telegram streaming, add one short line of text to avoid a stray "MEDIA" message. ')
+        if audition:
+            instruction += "Label each clip with its voice name."
+    else:
+        instruction = ("Keep an audio-only reply free of accompanying text; send any text as a separate message.")
+        if audition:
+            instruction += " Send each clip separately and identify its voice name in a separate text message."
+        if not surface:
+            instruction += (' Only on Telegram streaming, add one short line of text beside the tag '
+                            'to avoid a stray "MEDIA" message; this workaround does not apply to desktop/mobile.')
+    return prefix + instruction
+
+
+def with_delivery_surface(handler, ctx):
+    """Resolve the host surface per call, keeping concurrent profiles and turns isolated."""
+    @wraps(handler)
+    def wrapped(*args, **kwargs):
+        try:
+            surface = str(ctx.session_surface() or "").strip().lower()
+        except Exception:
+            surface = ""  # Older hosts lack this optional SDK capability.
+        token = _delivery_surface.set(surface)
+        try:
+            return handler(*args, **kwargs)
+        finally:
+            _delivery_surface.reset(token)
+    return wrapped
 
 
 class ToolInputError(ValueError):
