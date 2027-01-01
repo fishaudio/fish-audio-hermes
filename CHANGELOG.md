@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Changed:** Fish's Transcribe 2 launch prices ended on 2027-01-01 at 08:00 UTC. `fish_account` notes, the README and the **Live dictation model** setting now give only the list prices: $0.16 per audio hour for `transcribe-2-pro` and $0.26 per session hour for `transcribe-stream-2`. Estimates already switched to these prices at that time.
+
 ## 1.18.3 — 2026-12-31
 
 - **Fixed:** one dictation vocabulary term that Fish refuses for recordings, such as `C<T>` or `[draft]`, no longer makes every voice note and `fish_transcribe` call fail. The plugin leaves such terms out, and if Fish still refuses the list it transcribes without the vocabulary.
