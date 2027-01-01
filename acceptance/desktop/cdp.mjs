@@ -46,7 +46,15 @@ export async function shot({ cdp }, file) {
 }
 
 export async function nav({ page }, hash) {
-  await page.evaluate(h => { location.hash = h }, hash)
+  const setHash = () => page.evaluate(h => { location.hash = h }, hash)
+  try {
+    await setHash()
+  } catch (error) {
+    // The first-run reload can interrupt setup. Only repeat the hash assignment.
+    if (!error?.message?.includes('Execution context was destroyed')) throw error
+    await page.waitForLoadState('domcontentloaded', { timeout: 60000 })
+    await setHash()
+  }
   await sleep(900)
 }
 

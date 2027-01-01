@@ -104,8 +104,8 @@ async function setup(s) {
   await s.page.evaluate(SHIM)
   if (await s.page.evaluate(() => localStorage.getItem('hermes-onboarding-skipped-v1') !== '1')) {
     await s.page.evaluate(SKIP_FIRST_RUN)
-    await s.page.evaluate(() => location.reload())
-    await s.page.waitForLoadState('domcontentloaded', { timeout: 60000 }).catch(() => {})
+    // Wait for the new document. The current one may already be loaded.
+    await s.page.reload({ waitUntil: 'domcontentloaded', timeout: 60000 })
   }
   await c.clickText(s, 'No thanks', { timeout: 1500 }).catch(() => {})
   return enableDesktopHalf(s)
