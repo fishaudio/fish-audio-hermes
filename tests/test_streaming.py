@@ -65,7 +65,7 @@ def test_http_stream_yields_aligned_pcm_with_resolved_settings(monkeypatch, mode
     assert request.headers["authorization"] == f"Bearer {KEY}"
     body = json.loads(request.content)
     assert body == {"text": "[excited] Hello there.", "reference_id": VOICE, "format": "pcm", "sample_rate": 24000,
-                    "latency": latency, "temperature": 0.5, "prosody": {"speed": 1.35}}
+                    "latency": latency, "temperature": 0.5, "prosody": {} if latency == "balanced" else {"speed": 1.35}}
     assert request.headers["model"] == ("s3-pro-free" if latency == "balanced" else model)
     assert streaming.SAMPLE_RATE == tts.FishAudioTTSProvider.stream_sample_rate == 24000
 
