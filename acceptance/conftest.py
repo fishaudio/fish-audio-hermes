@@ -9,6 +9,7 @@ import secrets
 import shutil
 import signal
 import socket
+import stat
 import subprocess
 import sys
 import tarfile
@@ -19,6 +20,12 @@ CACHE = Path.home() / '.cache/fish-audio-acceptance'
 FAKE = 'sk-fish-acceptance-fake-000000'
 PIN = 'evaos-runtime-es.12-v0.21.5-r34.15'
 REPOS = {'upstream': 'NousResearch/hermes-agent', 'evaos': 'electricsheephq/evaOS-hermes-desktop-app-adapter'}
+KEEP_UPSTREAM = 2
+KEEP_EVAOS_DESKTOP = 1
+SOURCE_DIR = re.compile(r'^(upstream|evaos)-(.+)-([0-9a-f]{12})$')
+DESKTOP_DIR = re.compile(r'^desktop-(upstream|evaos)-(.+)$')
+VERSION_REF = re.compile(r'^v?(\d+)\.(\d+)(?:\.(\d+))?(?:-(alpha|beta|rc)\.?(\d+))?$')
+PRE_RANK = {'alpha': 0, 'beta': 1, 'rc': 2}
 
 
 TRANSIENT = re.compile(r'(?i)Fish Audio is unavailable|try again later|concurrency limit|rate.?limit|\bHTTP (429|500|502|503|504):')
@@ -111,6 +118,147 @@ def archive(repo, ref, dest):
             raise RuntimeError('git archive failed')
 
 
+def pinned_refs(ci_path=ROOT / '.github/workflows/ci.yml'):
+    """Return (refs, sha12s) keyed by host for the floor and evaOS pins."""
+    refs = {'upstream': set(), 'evaos': {PIN}}
+    sha12s = {'upstream': set(), 'evaos': set()}
+    if ci_path.exists():
+        text = ci_path.read_text(encoding='utf-8')
+        for var, host in (('HERMES_FLOOR_SHA', 'upstream'), ('HERMES_FORK_SHA', 'evaos')):
+            match = re.search(rf'^\s*{var}:\s*([0-9a-f]{{40}})\b(?:[^\n#]*#\s*([^\n=]+))?', text, re.M)
+            if not match:
+                continue
+            sha, note = match.group(1), match.group(2) or ''
+            refs[host].add(sha)
+            sha12s[host].add(sha[:12])
+            tokens = note.split()
+            if tokens and re.match(r'^(?:v\d|evaos-)', tokens[0]):
+                refs[host].add(tokens[0].replace('/', '_'))
+    return refs, sha12s
+
+
+def _declared_version(path):
+    for rel in ('hermes_cli/__init__.py', 'src/hermes_cli/__init__.py'):
+        init = path / rel
+        if not init.is_file():
+            continue
+        match = re.search(r'__version__\s*=\s*[\"\']([\d.]+)', init.read_text(encoding='utf-8'))
+        if match:
+            parts = tuple(int(p) for p in match.group(1).split('.'))
+            return parts + (0,) * max(0, 3 - len(parts))
+    return None
+
+
+def _version_key(host, ref, path):
+    if host == 'evaos':
+        nums = tuple(map(int, re.findall(r'\d+', ref)))
+        return (1, nums, 3, ()) if nums else (0, (), 0, ())
+    match = VERSION_REF.fullmatch(ref)
+    if not match:
+        return (0, (), 0, ())
+    major, minor, patch = int(match.group(1)), int(match.group(2)), int(match.group(3) or 0)
+    pre, pre_n = match.group(4), match.group(5)
+    if major >= 2000:
+        # Upstream used CalVer (e.g. v2026.9.24 = 0.21.5) before switching to SemVer.
+        declared = _declared_version(path)
+        if declared is not None:
+            return (2, declared, 3, ())
+        return (1, (major, minor, patch), 3, ())
+    return (2, (major, minor, patch), PRE_RANK[pre] if pre else 3, (int(pre_n),) if pre_n else ())
+
+
+def _protected_names(cache_root, keep):
+    names = set()
+    for item in keep:
+        if not item:
+            continue
+        try:
+            rel = Path(item).resolve().relative_to(cache_root)
+        except ValueError:
+            continue
+        if rel.parts:
+            names.add(rel.parts[0])
+    return names
+
+
+def _remove_tree(path):
+    def _retry(func, target, exc):
+        if isinstance(exc, tuple):
+            exc = exc[1]
+        if isinstance(exc, FileNotFoundError):
+            return
+        if not os.path.islink(target):
+            os.chmod(target, stat.S_IRWXU if os.path.isdir(target) else (stat.S_IREAD | stat.S_IWRITE))
+        func(target)
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=_retry)
+    else:
+        shutil.rmtree(path, onerror=_retry)
+
+
+def prune_cache(cache=None, keep=(), keep_upstream=KEEP_UPSTREAM, keep_evaos_desktop=KEEP_EVAOS_DESKTOP,
+                ci_path=ROOT / '.github/workflows/ci.yml'):
+    """Remove old cached Hermes source trees and Desktop builds, preserving pins and newest versions."""
+    cache_root = Path(cache if cache is not None else CACHE).resolve()
+    if not cache_root.is_dir():
+        return []
+    pinned, pinned_shas = pinned_refs(ci_path)
+    protected = _protected_names(cache_root, keep)
+    buckets = {}
+    for entry in sorted(cache_root.iterdir(), key=lambda p: p.name):
+        if entry.is_symlink() or not entry.is_dir():
+            continue
+        desktop = DESKTOP_DIR.fullmatch(entry.name)
+        if desktop:
+            kind, host, ref, sha = 'desktop', desktop.group(1), desktop.group(2), None
+        else:
+            source = SOURCE_DIR.fullmatch(entry.name)
+            if not source:
+                continue
+            kind, host, ref, sha = 'source', source.group(1), source.group(2), source.group(3)
+        if ref.replace('/', '_') in pinned[host] or (sha is not None and sha in pinned_shas[host]):
+            continue
+        key = _version_key(host, ref, entry)
+        try:
+            mtime = entry.stat().st_mtime_ns
+        except FileNotFoundError:
+            continue
+        buckets.setdefault((kind, host), []).append((entry, ref, key, mtime))
+
+    to_remove = []
+    for (kind, host), items in sorted(buckets.items()):
+        limit = keep_upstream if host == 'upstream' else (keep_evaos_desktop if kind == 'desktop' else 0)
+        best = {}
+        for item in items:
+            entry, ref, key, mtime = item
+            dedup = ('ver', key) if key[0] > 0 else ('ref', ref)
+            rank = (key, mtime, entry.name)
+            prev = best.get(dedup)
+            if prev is None:
+                best[dedup] = (rank, item)
+            elif rank > prev[0]:
+                to_remove.append(prev[1][0])
+                best[dedup] = (rank, item)
+            else:
+                to_remove.append(entry)
+        winners = sorted(best.values(), key=lambda pair: pair[0], reverse=True)
+        for _, (entry, _, _, _) in winners[limit:]:
+            to_remove.append(entry)
+
+    removed = []
+    for entry in sorted(to_remove, key=lambda p: p.name):
+        if entry.name in protected:
+            continue
+        try:
+            _remove_tree(entry)
+            removed.append(entry)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            print(f'acceptance cache: could not remove {entry}: {exc}', file=sys.stderr)
+    return removed
+
+
 def build(host, ref):
     repo = CACHE / 'repos' / host
     local = Path(os.environ['FISH_ACCEPTANCE_EVAOS_REPO']).expanduser() if os.environ.get('FISH_ACCEPTANCE_EVAOS_REPO') else None
@@ -155,6 +303,7 @@ def build(host, ref):
             call(['npm', 'ci', '--workspace', 'web', '--include-workspace-root', '--ignore-scripts', '--no-audit', '--no-fund'], cwd=dest, env=jsenv, timeout=600)
         call([str(Path(node_dir) / 'node'), 'scripts/build/web.mjs', '--source', dest, '--icons', dest,
               '--out', dest / 'hermes_cli/web_dist'], cwd=dest, env=jsenv, timeout=600)
+    prune_cache(CACHE, keep=(dest,))
     return repo, dest, sha
 
 
@@ -502,6 +651,9 @@ if __name__ == '__main__':
     c.add_argument('action', choices=['up', 'down', 'restart-gateway', 'set-real-key', 'set-fake-key', 'clear-key', 'wallet'])
     w = sub.add_parser('gateway-worker')
     w.add_argument('--run-dir', type=Path, required=True)
+    pr = sub.add_parser('prune')
+    pr.add_argument('--cache', type=Path, default=CACHE)
+    pr.add_argument('--keep', type=Path, action='append', default=[])
     a = p.parse_args()
     if a.mode == 'run':
         if not set(a.layers.split(',')) <= {'a', 'b'} or a.budget_usd <= 0:
@@ -509,6 +661,10 @@ if __name__ == '__main__':
         raise SystemExit(run(a))
     if a.mode == 'gateway-worker':
         raise SystemExit(worker(a.run_dir))
+    if a.mode == 'prune':
+        for path in prune_cache(a.cache, keep=a.keep):
+            print(f'pruned {path}', file=sys.stderr)
+        raise SystemExit(0)
     h = Host(a.run_dir)
     if a.action.endswith('-key'):
         h.key({'set-real-key': 'real', 'set-fake-key': 'fake', 'clear-key': 'clear'}[a.action])

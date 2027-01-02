@@ -64,4 +64,9 @@ ln=$(grep -n "HERMES_ACCEPTANCE_FAKE_MIC === '1'" "$MAIN" | cut -d: -f1)
 [ -n "$ln" ] || { log "mic-access handler not found"; exit 1; }
 echo "apps/desktop/electron/main.ts:$ln requestMicrophoneAccess returns true when HERMES_ACCEPTANCE_FAKE_MIC=1" >> "$PATCHES"
 cat "$PATCHES" >&2
+PRUNE_PY="${FISH_ACCEPTANCE_PYTHON:-$(command -v python3 || true)}"
+[ -n "$PRUNE_PY" ] || PRUNE_PY=/usr/bin/python3
+KEEP_ARGS=(--keep "$BASE")
+[ -z "$SEED" ] || KEEP_ARGS+=(--keep "$SEED")
+"$PRUNE_PY" "$(dirname "$0")/../conftest.py" prune --cache "$CACHE" "${KEEP_ARGS[@]}"
 echo "$TREE"
