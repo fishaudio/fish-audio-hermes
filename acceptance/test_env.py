@@ -461,3 +461,169 @@ def test_gateway_control_socket_fits_a_private_runtime_dir(monkeypatch, tmp_path
     runtime = Path(host.env()['XDG_RUNTIME_DIR'])
     assert runtime == tmp_path / 'cache' / 'run' and runtime.stat().st_mode & 0o777 == 0o700
 
+
+def _make_cache_dir(root, name, mtime=None, version=None, desktop=False):
+    path = root / name
+    path.mkdir(parents=True, exist_ok=True)
+    if version:
+        init = path / ('src/hermes_cli/__init__.py' if desktop else 'hermes_cli/__init__.py')
+        init.parent.mkdir(parents=True, exist_ok=True)
+        init.write_text(f'__version__ = "{version}"\n', encoding='utf-8')
+    if mtime is not None:
+        os.utime(path, (mtime, mtime))
+    return path
+
+
+def test_pinned_refs_reads_floor_and_evaos_pins_from_ci():
+    refs, sha12s = harness.pinned_refs()
+    assert 'v2026.9.24' in refs['upstream']
+    assert 'f97608f178d1' in sha12s['upstream']
+    assert harness.PIN in refs['evaos']
+    assert '8cfaaa8e91c1' in sha12s['evaos']
+
+
+def test_prune_cache_keeps_newest_two_upstream_plus_pins_and_shared_dirs(tmp_path):
+    cache = tmp_path / 'cache'
+    keep_names = [
+        'repos', 'uv', 'npm', 'npm-cache', 'electron-cache', 'xdg', 'run', 'notes',
+        'upstream-v2026.9.24-f97608f178d1',
+        'upstream-floor-by-sha-f97608f178d1',
+        f'evaos-{harness.PIN}-8cfaaa8e91c1',
+        'evaos-fork-by-sha-8cfaaa8e91c1',
+        'upstream-v1.0.2-222222222222',
+        'upstream-v1.0.4-333333333333',
+        'desktop-upstream-v2026.9.24',
+        'desktop-upstream-v1.0.2',
+        'desktop-upstream-v1.0.4',
+        'desktop-evaos-v2026.10.15-es.21',
+    ]
+    drop_names = [
+        'upstream-v0.23.0-000000000000',
+        'upstream-v1.0.0-111111111111',
+        'upstream-main-444444444444',
+        'evaos-evaos-runtime-es.12-v0.21.5-r34.14-555555555555',
+        'desktop-upstream-v0.23.0',
+        'desktop-upstream-v1.0.0',
+        'desktop-evaos-v2026.10.14-es.20',
+    ]
+    for name in keep_names + drop_names:
+        _make_cache_dir(cache, name)
+    outside = tmp_path / 'outside'
+    outside.mkdir()
+    link = cache / 'upstream-v0.20.0-999999999999'
+    try:
+        link.symlink_to(outside, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        link = None
+
+    removed = harness.prune_cache(cache)
+
+    assert {p.name for p in removed} == set(drop_names)
+    for name in keep_names:
+        assert (cache / name).is_dir(), name
+    for name in drop_names:
+        assert not (cache / name).exists(), name
+    assert outside.is_dir()
+    if link is not None:
+        assert link.is_symlink()
+
+
+def test_prune_cache_protects_current_and_seed_and_counts_current_in_top_two(tmp_path):
+    cache = tmp_path / 'cache'
+    v100 = _make_cache_dir(cache, 'desktop-upstream-v1.0.0')
+    v102 = _make_cache_dir(cache, 'desktop-upstream-v1.0.2')
+    v104 = _make_cache_dir(cache, 'desktop-upstream-v1.0.4')
+    seed_src = (v100 / 'src')
+    seed_src.mkdir()
+
+    # Building v1.0.4 over v1.0.2 and v1.0.0 keeps v1.0.4 and v1.0.2; v1.0.0 stays only because --seed points inside it.
+    removed = harness.prune_cache(cache, keep=(v104, seed_src, tmp_path / 'external-seed'))
+    assert removed == []
+    assert v100.is_dir() and v102.is_dir() and v104.is_dir()
+
+    # Without --seed protecting v1.0.0, building v1.0.4 immediately evicts v1.0.0.
+    removed = harness.prune_cache(cache, keep=(v104,))
+    assert {p.name for p in removed} == {'desktop-upstream-v1.0.0'}
+
+    # Re-running an older ref keeps it for the active run without evicting the newest two.
+    old = _make_cache_dir(cache, 'desktop-upstream-v0.23.0')
+    removed = harness.prune_cache(cache, keep=(old,))
+    assert removed == []
+    assert old.is_dir() and v102.is_dir() and v104.is_dir()
+
+
+def test_prune_cache_orders_calver_prerelease_and_deduplicates_same_version(tmp_path):
+    cache = tmp_path / 'cache'
+    _make_cache_dir(cache, 'upstream-v2026.9.20-aaaaaaaaaaaa', mtime=500, version='0.21.4')
+    _make_cache_dir(cache, 'upstream-v2026.9.19-bbbbbbbbbbbb', mtime=600)
+    _make_cache_dir(cache, 'upstream-v1.0.0-rc.1-cccccccccccc', mtime=700)
+    _make_cache_dir(cache, 'upstream-v1.0.0-dddddddddddd', mtime=100)
+    _make_cache_dir(cache, 'upstream-v1.0.0-eeeeeeeeeeee', mtime=200)
+    _make_cache_dir(cache, 'upstream-v1.0.2-ffffffffffff', mtime=150)
+
+    removed = harness.prune_cache(cache)
+
+    assert {p.name for p in removed} == {
+        'upstream-v2026.9.20-aaaaaaaaaaaa',
+        'upstream-v2026.9.19-bbbbbbbbbbbb',
+        'upstream-v1.0.0-rc.1-cccccccccccc',
+        'upstream-v1.0.0-dddddddddddd',
+    }
+    assert {p.name for p in cache.iterdir()} == {
+        'upstream-v1.0.0-eeeeeeeeeeee',
+        'upstream-v1.0.2-ffffffffffff',
+    }
+
+
+def test_prune_cache_removes_readonly_files(tmp_path):
+    import stat
+    cache = tmp_path / 'cache'
+    old = _make_cache_dir(cache, 'upstream-v0.22.0-000000000000')
+    _make_cache_dir(cache, 'upstream-v1.0.0-111111111111')
+    _make_cache_dir(cache, 'upstream-v1.0.2-222222222222')
+    readonly = old / 'readonly.txt'
+    readonly.write_text('locked', encoding='utf-8')
+    readonly.chmod(stat.S_IREAD)
+
+    removed = harness.prune_cache(cache)
+
+    assert {p.name for p in removed} == {'upstream-v0.22.0-000000000000'}
+    assert not old.exists()
+
+
+def test_prune_cli_logs_to_stderr_only_and_build_prunes_on_success_only(monkeypatch, tmp_path):
+    cache = tmp_path / 'cache'
+    monkeypatch.setattr(harness, 'CACHE', cache)
+    monkeypatch.setattr(harness, 'node_bin', lambda: Path('/synthetic/node26/bin'))
+    (cache / 'repos/upstream').mkdir(parents=True)
+    old = _make_cache_dir(cache, 'upstream-v0.22.0-000000000000')
+    _make_cache_dir(cache, 'upstream-v1.0.0-111111111111')
+    dest = _make_cache_dir(cache, 'upstream-v1.0.2-123456789abc')
+    (dest / 'pyproject.toml').touch()
+
+    def failing_call(args, **kw):
+        if args[0] == 'git':
+            return '123456789abcdef'
+        raise RuntimeError('synthetic uv failure')
+
+    monkeypatch.setattr(harness, 'call', failing_call)
+    with pytest.raises(RuntimeError, match='synthetic uv failure'):
+        harness.build('upstream', 'v1.0.2')
+    assert old.is_dir()
+
+    monkeypatch.setattr(harness, 'call', lambda args, **kw: '123456789abcdef')
+    harness.build('upstream', 'v1.0.2')
+    assert not old.exists()
+    assert dest.is_dir() and (cache / 'upstream-v1.0.0-111111111111').is_dir()
+
+    stale = _make_cache_dir(cache, 'desktop-upstream-v0.22.0')
+    _make_cache_dir(cache, 'desktop-upstream-v1.0.0')
+    _make_cache_dir(cache, 'desktop-upstream-v1.0.2')
+    proc = subprocess.run(
+        [sys.executable, str(HERE / 'conftest.py'), 'prune', '--cache', str(cache), '--keep', str(cache / 'desktop-upstream-v1.0.2')],
+        capture_output=True, text=True, check=True,
+    )
+    assert proc.stdout == ''
+    assert 'desktop-upstream-v0.22.0' in proc.stderr
+    assert not stale.exists()
+

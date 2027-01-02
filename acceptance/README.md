@@ -21,6 +21,8 @@ and passes it only to Layer B as `--vite-port`. Before Desktop launches, Layer B
 The upstream release resolves at run time. Runtime and candidate commit identities
 are in `host.json`; evaOS Desktop resolves the newest app tag independently.
 Host archives and venvs are cached under `~/.cache/fish-audio-acceptance/`.
+When the harness adds or reuses a build, it keeps the newest two upstream versions, the floor and evaOS pins,
+the newest evaOS Desktop build, and the build in use (plus any `--seed` tree), and removes older cached builds.
 Only the cache clone is fetched; existing evaOS and plugin checkouts are read-only.
 Set `FISH_ACCEPTANCE_EVAOS_REPO` to use a local evaOS checkout; otherwise the cache clone is used.
 
