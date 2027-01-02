@@ -491,14 +491,15 @@ Which to use:
   `fish_transcribe`, `fish_settings`, `fish_account` and `fish_pronunciations` tools: this plugin. An MCP server cannot be Hermes's speech provider.
 - Story Studio audiobooks and podcasts, images and video: Fish's MCP server.
 
-In Hermes 0.21.7 or newer, add the MCP server with:
+In Hermes 1.0 or newer, add the MCP server with:
 
 ```sh
-hermes mcp add fish-audio --url https://api.fish.audio/mcp --auth oauth --connect-timeout 180
+hermes mcp add fish-audio --url https://api.fish.audio/mcp --auth oauth
 ```
 
 Hermes opens Fish's sign-in page: choose the team whose credits to use, then allow access. Fish may email a 6-digit
-code first, and Hermes waits only 30 seconds for the sign-in unless you pass `--connect-timeout`.
+code first. On Hermes 0.21.7 to 0.23.6, add `--connect-timeout 180` to the command: those versions wait only 30 seconds
+for the sign-in without it. Hermes 1.0 and newer wait long enough and refuse the option.
 `hermes mcp login fish-audio` signs in again later.
 Ask for each piece of speech through one tool only.
 Fish's [official plugin](https://github.com/fishaudio/fish-audio-plugin) connects Claude Code, claude.ai, Codex and ChatGPT to its MCP server.
